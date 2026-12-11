@@ -115,7 +115,12 @@ ESSENTIALS = [
     (".local/bin", "the mono-* scripts your keybinds call"),
     (".local/state/mono", "colors.json, the colourscheme everything reads"),
     (".config/systemd/user", "the auto-sync units"),
-    (".config/mono", "the mirrored copies of /etc files"),
+    (".config/mono", "the colourscheme source and the mirrored /etc files"),
+    (".config/mono-dots", "what to track and which /etc paths to mirror"),
+    (".config/kitty", "your terminal, which the shell and the keybinds launch"),
+    (".config/mimeapps.list", "default applications, e.g. dolphin for folders"),
+    (".icons/default/index.theme", "the default XCursor theme"),
+    (".config/fontconfig", "font rendering and substitution rules"),
 ]
 
 

@@ -1,0 +1,19 @@
+#  Paths tracked by mono-dots, relative to your home directory.
+#  Edit with `mono-dots include` / `mono-dots exclude`.
+.config/Kvantum
+.config/gtk-3.0
+.config/gtk-4.0
+.config/hypr
+.config/kitty
+.config/mimeapps.list
+.config/mono
+.config/mono-dots
+.config/nwg-look
+.config/qt5ct
+.config/qt6ct
+.config/quickshell
+.config/systemd/user
+.config/user-dirs.dirs
+.config/user-dirs.locale
+.local/bin
+.local/state/mono

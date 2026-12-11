@@ -1,0 +1,12 @@
+[Added Associations]
+text/plain=org.kde.kate.desktop;org.xfce.mousepad.desktop;
+x-scheme-handler/http=firefox.desktop;
+x-scheme-handler/https=firefox.desktop;
+x-scheme-handler/sms=org.gnome.Shell.Extensions.GSConnect.desktop;
+x-scheme-handler/tel=org.kde.kdeconnect.app.desktop;org.gnome.Shell.Extensions.GSConnect.desktop;
+
+[Default Applications]
+x-scheme-handler/http=firefox.desktop;
+x-scheme-handler/https=firefox.desktop;
+x-scheme-handler/tel=org.kde.kdeconnect.app.desktop;
+inode/directory=org.kde.dolphin.desktop
