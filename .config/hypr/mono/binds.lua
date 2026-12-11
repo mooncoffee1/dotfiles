@@ -114,7 +114,7 @@ hl.bind(mod .. " + B",       hl.dsp.exec_cmd(cmd.emoji),        { description = 
 hl.bind(mod .. " + N",       hl.dsp.exec_cmd(cmd.notif_centre), { description = "Notification centre" })
 
 --  Every bind in this file, listed from the compositor itself.
-hl.bind("ALT + F1",          hl.dsp.exec_cmd(cmd.cheatsheet),   { description = "Keybind cheat sheet" })
+hl.bind(mod .. " + Space",          hl.dsp.exec_cmd(cmd.cheatsheet),   { description = "Keybind cheat sheet" })
 hl.bind(shift .. " + D",     hl.dsp.exec_cmd(cmd.dots),         { description = "Dotfiles manager" })
 
 --  The Copilot/AI key. On these laptops it arrives as F23 with SUPER
