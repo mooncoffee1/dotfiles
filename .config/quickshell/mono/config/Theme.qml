@@ -29,7 +29,11 @@ Singleton {
             "fgFaint": "#4a4a4a",
             "accent": "#ffffff",
             "urgent": "#ffffff",
-            "urgentBg": "#3a0f0f"
+            "urgentBg": "#3a0f0f",
+            //  Without these, a scheme that omits them resolves good and
+            //  bad to the string "undefined", which is not a colour.
+            "good": "#7bb87b",
+            "bad": "#d46a6a"
         })
 
     property var scheme: root.fallback

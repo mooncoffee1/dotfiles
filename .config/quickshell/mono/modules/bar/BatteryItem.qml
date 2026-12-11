@@ -21,12 +21,18 @@ BarItem {
             return Theme.fg;
         if (Battery.charging)
             return Theme.good;
-        if (Battery.percent <= 15)
+        if (root.warning)
             return Theme.bad;
         if (Battery.percent <= 35)
             return Theme.fgDim;
         return Theme.good;
     }
+
+    //  Running down and low enough to care about. Charging never warns:
+    //  20% on the way up is good news.
+    readonly property bool warning: Config.batteryColorCoded
+        && !Battery.charging
+        && Battery.percent <= Config.batteryWarnPercent
 
     //  A meter made of characters: [=====] full, [-----] empty.
     //
@@ -46,10 +52,12 @@ BarItem {
     MonoText {
         text: "BAT " + (Battery.charging ? "+" : "") + Battery.percent
         color: {
+            //  Critical inverts the whole item, so the text takes the
+            //  background colour to stay legible against it.
             if (root.active)
                 return Theme.bg;
-            if (Battery.low)
-                return Theme.urgent;
+            if (root.warning)
+                return Theme.bad;
             return Theme.fg;
         }
     }

@@ -118,8 +118,22 @@ ShellRoot {
         name: "peek"
         description: "Preview workspace contents while held"
 
-        onPressed: Peek.active = true
-        onReleased: Peek.active = false
+        //  Armed on press, fired only if the key is still down after the
+        //  delay. A chord like SUPER+SHIFT+F23 puts Super down and takes
+        //  it up again in a few milliseconds, so it never arms.
+        onPressed: peekDelay.restart()
+        onReleased: {
+            peekDelay.stop();
+            Peek.active = false;
+        }
+    }
+
+    Timer {
+        id: peekDelay
+
+        interval: Config.workspacePeekDelayMs
+
+        onTriggered: Peek.active = true
     }
 
     //  ---- one overlay at a time -----------------------------------------

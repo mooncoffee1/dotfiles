@@ -117,6 +117,9 @@ Singleton {
     readonly property int popupPadding: 14
     //  Colour the battery meter green/red instead of monochrome.
     readonly property bool batteryColorCoded: true
+    //  Below this, on battery, the bar item itself goes red - not just the
+    //  meter inside the popup you have to hover to see.
+    readonly property int batteryWarnPercent: 25
     //  Segments in the text level meter: [==========] full, [----------]
     //  empty. Ten means one segment per 10%, which is the easiest to read
     //  at a glance.
@@ -206,6 +209,13 @@ Singleton {
     //  Keep it under twice barItemPadding plus a digit, or neighbouring
     //  workspaces will touch.
     readonly property int workspacePeekSize: 20
+
+    //  How long the key has to be held before the preview appears. Super
+    //  goes down first in every one of your shortcuts, so without this the
+    //  marks flash on SUPER+E, SUPER+D and the AI key. Long enough that a
+    //  chord never triggers it, short enough that a deliberate hold feels
+    //  immediate.
+    readonly property int workspacePeekDelayMs: 220
 
     //  ---- dotfiles --------------------------------------------------------
     //  The picker is a front end for the `mono-dots` CLI, which is where the

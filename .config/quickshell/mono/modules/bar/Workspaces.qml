@@ -195,11 +195,11 @@ Row {
                     columns: item.peekWindows.length > 1 ? 2 : 1
                     spacing: 2
 
-                    //  One mark fills the square; more than one and they
-                    //  halve to fit it.
-                    readonly property int cell: item.peekWindows.length > 1
-                        ? Math.floor((Config.workspacePeekSize - spacing) / 2)
-                        : Config.workspacePeekSize
+                    //  Always the same size, however many there are: one
+                    //  window should look like one of four, not like a
+                    //  different kind of thing.
+                    readonly property int cell:
+                        Math.floor((Config.workspacePeekSize - spacing) / 2)
 
                     visible: item.peeking
                     opacity: item.peeking ? 1 : 0
