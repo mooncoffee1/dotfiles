@@ -103,9 +103,17 @@ BarItem {
         }
     }
 
+    //  ">" playing, "||" paused. Fixed width and centred, because the two
+    //  are a different number of characters and this sits at the left end
+    //  of the bar - letting it resize would shove the window title sideways
+    //  every time playback toggled.
     MonoText {
-        text: "♪"
+        width: 11
+        horizontalAlignment: Text.AlignHCenter
+        text: root.playing ? ">" : "||"
         color: root.playing ? Theme.fg : Theme.fgFaint
+        font.family: Config.fontMono
+        font.letterSpacing: 0
     }
 
     MonoText {

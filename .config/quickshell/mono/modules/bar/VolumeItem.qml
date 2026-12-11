@@ -1,4 +1,5 @@
-// Left-click mute, scroll volume, right-click native audio device selector.
+// Left-click opens the panel like every other item, right-click mutes,
+// scroll adjusts without opening anything.
 import QtQuick
 import Quickshell
 import Quickshell.Services.Pipewire
@@ -8,8 +9,8 @@ import qs.services
 
 BarItem {
     id: root
-    onClicked: Audio.toggleMute()
-    onRightClicked: popup.toggle()
+    onClicked: popup.toggle()
+    onRightClicked: Audio.toggleMute()
     onScrolled: delta => Audio.addVolume(delta > 0 ? 0.02 : -0.02)
     MonoText {
         text: !Audio.ready || Audio.muted

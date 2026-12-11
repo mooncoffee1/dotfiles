@@ -123,6 +123,7 @@ BarItem {
                 font.family: Config.fontFamily
                 font.pixelSize: Config.fontSize
                 echoMode: TextInput.Password
+                passwordCharacter: "*"
                 clip: true
                 inputMethodHints: Qt.ImhHiddenText | Qt.ImhSensitiveData | Qt.ImhNoPredictiveText
                 cursorDelegate: TextCursor { active: password.activeFocus }
