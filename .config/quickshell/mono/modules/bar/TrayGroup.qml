@@ -83,7 +83,6 @@ Row {
         MonoText {
             text: root.expanded ? ">" : "<"
             color: root.expanded ? Theme.fg : Theme.fgFaint
-            font.pixelSize: Config.fontSmall
 
             Behavior on color {
                 ColorAnimation {

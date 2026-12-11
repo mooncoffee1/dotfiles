@@ -11,6 +11,5 @@ BarItem {
     MonoText {
         text: "PHONE"
         color: Theme.fgDim
-        font.pixelSize: Config.fontSmall
     }
 }

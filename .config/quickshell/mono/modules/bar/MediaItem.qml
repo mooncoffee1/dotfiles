@@ -117,6 +117,7 @@ BarItem {
         horizontalAlignment: Text.AlignHCenter
         text: root.playing ? ">" : "::"
         color: root.playing ? Theme.fg : Theme.fgFaint
+        font.letterSpacing: 0
     }
 
     MonoText {
