@@ -240,6 +240,34 @@ Scope {
         Qt.callLater(root.restore);
     }
 
+    //  Health, rather than bookkeeping: whether a fresh clone of the repo
+    //  would actually rebuild the desktop. Run on demand - it walks the
+    //  tracked paths, so it is not something to do on every keypress.
+    property int verifyProblems: -1
+
+    Process {
+        id: verifier
+
+        command: [root.bin, "verify", "--json"]
+
+        stdout: StdioCollector {
+            id: verifyOut
+
+            onStreamFinished: {
+                try {
+                    const d = JSON.parse(verifyOut.text);
+                    root.verifyProblems = Number(d.problems?.length ?? 0);
+                    root.message = root.verifyProblems === 0
+                        ? "verify: a fresh clone would rebuild the desktop"
+                        : "verify: " + String(d.problems[0]);
+                } catch (e) {
+                    root.verifyProblems = -1;
+                    root.message = "verify failed to run";
+                }
+            }
+        }
+    }
+
     //  `gh auth login --web` prints a one-time code and waits for you to
     //  press Enter before it opens the browser, so it needs a terminal
     //  rather than a captured pipe.
@@ -346,6 +374,7 @@ Scope {
 
             Keys.onPressed: event => {
                 if (event.key === Qt.Key_S) {
+                    root.verifyProblems = -1;
                     root.run(["sync"]);
                     event.accepted = true;
                 } else if (event.key === Qt.Key_G) {
@@ -353,6 +382,15 @@ Scope {
                     event.accepted = true;
                 } else if (event.key === Qt.Key_R) {
                     root.refresh();
+                    event.accepted = true;
+                } else if (event.key === Qt.Key_V) {
+                    root.message = "checking...";
+                    verifier.running = true;
+                    event.accepted = true;
+                } else if (event.key === Qt.Key_P) {
+                    //  Refresh the mirrored copies of /etc before syncing,
+                    //  so a greeter edited with sudo reaches the repo.
+                    root.run(["system", "pull"]);
                     event.accepted = true;
                 } else if (event.key === Qt.Key_PageDown) {
                     list.currentIndex = Math.min(root.entries.length - 1, list.currentIndex + 8);
@@ -413,8 +451,17 @@ Scope {
                         anchors.right: parent.right
                         anchors.rightMargin: 14
                         y: 27
-                        text: root.busy ? "working" : String(root.state?.branch ?? "")
-                        color: Theme.fgFaint
+                        text: {
+                            if (root.busy)
+                                return "working";
+                            if (root.verifyProblems === 0)
+                                return "reproducible";
+                            if (root.verifyProblems > 0)
+                                return root.verifyProblems + " problem"
+                                    + (root.verifyProblems === 1 ? "" : "s");
+                            return String(root.state?.branch ?? "");
+                        }
+                        color: root.verifyProblems > 0 ? Theme.fg : Theme.fgFaint
                         font.pixelSize: Config.fontSmall
                     }
                 }
@@ -575,7 +622,8 @@ Scope {
                                 return "S to commit and push what you have ticked";
                             if (!root.state?.remote)
                                 return "G to sign in to GitHub and create the repository";
-                            return "SPACE track   S sync   G connect github   R reload   ESC close";
+                            return "SPACE track   S sync   V verify   P pull /etc   "
+                                + "G github   R reload   ESC close";
                         }
                         color: root.message !== "" ? Theme.fgDim : Theme.fgFaint
                         font.pixelSize: Config.fontSmall
