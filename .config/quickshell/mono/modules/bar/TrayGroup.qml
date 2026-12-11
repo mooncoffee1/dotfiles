@@ -1,0 +1,172 @@
+//  mono :: system tray
+//
+//  Folded down to a single chevron, the way the Windows overflow works:
+//  click it and the icons unfold inline in the bar. The tray sits at the
+//  left end of the right-hand section, and that section is anchored to the
+//  right edge, so the group grows leftwards as it opens - which is why the
+//  glyph is "<" to open and ">" to close rather than an up arrow.
+//
+//  Left click on an icon opens the app's own menu, middle click is the
+//  secondary action, right click activates.
+
+import QtQuick
+import Quickshell.Services.SystemTray
+import Quickshell.Widgets
+import qs.config
+import qs.components
+
+Row {
+    id: root
+
+    //  The bar window, needed as the anchor for tray menus.
+    required property var barWindow
+
+    readonly property int count: SystemTray.items?.values?.length ?? 0
+
+    property bool expanded: !Config.trayCollapsed
+
+    //  A tray menu is a window of its own, so opening one takes the pointer
+    //  out of the bar - which would fold the tray up from under the menu
+    //  that is still open. Cleared when the pointer comes back, so
+    //  auto-collapse picks up again after you are done with the menu.
+    property bool menuOpened: false
+
+    height: Config.barHeight
+    spacing: 2
+    visible: root.count > 0
+
+    function toggle(): void {
+        root.expanded = !root.expanded;
+        root.menuOpened = false;
+    }
+
+    //  Nothing left to unfold: go back to the configured resting state
+    //  rather than leaving a chevron that opens onto nothing.
+    onCountChanged: if (root.count === 0)
+        root.expanded = !Config.trayCollapsed;
+
+    //  A handler rather than a MouseArea: this only needs to know where the
+    //  pointer is, and it must not take clicks away from the icons.
+    HoverHandler {
+        id: groupHover
+
+        onHoveredChanged: {
+            if (groupHover.hovered) {
+                root.menuOpened = false;
+                collapse.stop();
+            } else if (Config.trayAutoCollapse && root.expanded && !root.menuOpened) {
+                collapse.restart();
+            }
+        }
+    }
+
+    Timer {
+        id: collapse
+
+        interval: Config.trayCollapseDelay
+
+        onTriggered: if (!groupHover.hovered && !root.menuOpened)
+            root.expanded = false;
+    }
+
+    BarItem {
+        id: chevron
+
+        padding: Config.trayPadding + 1
+
+        onClicked: root.toggle()
+
+        //  The glyph flip already says which way this goes, so the state
+        //  does not also need a filled block: open is just brighter. The
+        //  filled treatment is reserved for states that persist, the way
+        //  DND does on the notification item.
+        MonoText {
+            text: root.expanded ? ">" : "<"
+            color: root.expanded ? Theme.fg : Theme.fgFaint
+            font.pixelSize: Config.fontSmall
+
+            Behavior on color {
+                ColorAnimation {
+                    duration: Config.animFast
+                }
+            }
+        }
+    }
+
+    Item {
+        id: overflow
+
+        width: root.expanded ? items.implicitWidth : 0
+        height: Config.barHeight
+
+        //  Folded away costs nothing to draw, and an invisible child is
+        //  left out of the Row, so the spacing beside it goes too. The
+        //  icons stay loaded, so unfolding is instant.
+        visible: overflow.width > 0
+
+        //  Only pay for the scissor while something is actually cut off.
+        clip: overflow.width < items.implicitWidth
+
+        Behavior on width {
+            NumberAnimation {
+                duration: Config.animNormal
+                easing.type: Easing.OutQuad
+            }
+        }
+
+        Row {
+            id: items
+
+            height: Config.barHeight
+            spacing: 2
+
+            Repeater {
+                model: SystemTray.items
+
+                BarItem {
+                    id: item
+
+                    required property var modelData
+
+                    padding: Config.trayPadding
+
+                    //  Left click opens the app's own menu, which is what you
+                    //  usually want from a tray icon. Right click activates it.
+                    onClicked: {
+                        if (item.modelData.hasMenu)
+                            item.showMenu(item.width / 2, Config.barHeight);
+                        else
+                            item.modelData.activate();
+                    }
+
+                    onMiddleClicked: item.modelData.secondaryActivate()
+
+                    onRightClicked: {
+                        if (item.modelData.onlyMenu)
+                            item.showMenu(item.width / 2, Config.barHeight);
+                        else
+                            item.modelData.activate();
+                    }
+
+                    onScrolled: delta => item.modelData.scroll(delta > 0 ? -1 : 1, false)
+
+                    function showMenu(x: real, y: real): void {
+                        if (!item.modelData.hasMenu)
+                            return;
+                        const p = item.mapToItem(null, x, y);
+                        root.menuOpened = true;
+                        item.modelData.display(root.barWindow, Math.round(p.x), Math.round(p.y));
+                    }
+
+                    IconImage {
+                        source: item.modelData?.icon ?? ""
+                        implicitSize: Config.trayIconSize
+                        width: Config.trayIconSize
+                        height: Config.trayIconSize
+                        asynchronous: true
+                    }
+                }
+            }
+        }
+    }
+}

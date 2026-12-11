@@ -1,0 +1,11 @@
+configuration {
+    modi:                "drun,run,window";
+    show-icons:          true;
+    icon-theme:          "Colloid-Dark";
+    drun-display-format: "{name}";
+    display-drun:        "Apps";
+    display-run:         "Run";
+    display-window:      "Win";
+}
+
+@theme "~/.config/rofi/kanagawa.rasi"

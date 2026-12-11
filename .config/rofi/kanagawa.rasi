@@ -1,0 +1,123 @@
+/* Kanagawa Wave — sharp.  ~/.config/rofi/kanagawa.rasi */
+
+* {
+    ink0:     #16161D;
+    ink1:     #181820;
+    ink3:     #1F1F28;
+    ink5:     #363646;
+    ink6:     #54546D;
+    wave1:    #223249;
+    fuji:     #DCD7BA;
+    old:      #C8C093;
+    gray:     #727169;
+    crystal:  #7E9CD8;
+    aqua:     #7AA89F;
+    red:      #E46876;
+
+    background-color: transparent;
+    text-color:       @fuji;
+    font:             "Inter 11";
+}
+
+window {
+    width:            620px;
+    location:         center;
+    anchor:           center;
+    background-color: @ink3;
+    border:           1px;
+    border-color:     @ink6;
+    border-radius:    0;
+    padding:          0;
+}
+
+mainbox {
+    children: [ inputbar, message, listview ];
+    spacing:  0;
+    padding:  0;
+}
+
+inputbar {
+    children:         [ prompt, entry ];
+    background-color: @ink1;
+    padding:          12px 14px;
+    spacing:          10px;
+    border:           0 0 1px 0;
+    border-color:     @ink5;
+}
+
+prompt {
+    text-color:     @crystal;
+    vertical-align: 0.5;
+}
+
+entry {
+    placeholder:       "Search";
+    placeholder-color: @gray;
+    vertical-align:    0.5;
+    cursor:            text;
+}
+
+message {
+    background-color: @ink1;
+    padding:          10px 14px;
+    border:           0 0 1px 0;
+    border-color:     @ink5;
+}
+
+textbox {
+    text-color: @old;
+}
+
+listview {
+    lines:        9;
+    columns:      1;
+    scrollbar:    false;
+    fixed-height: false;
+    dynamic:      true;
+    cycle:        true;
+    padding:      6px 0;
+    spacing:      0;
+}
+
+element {
+    padding:       8px 14px;
+    spacing:       10px;
+    border:        0 0 0 2px;
+    border-color:  transparent;
+    border-radius: 0;
+    cursor:        pointer;
+}
+
+element.normal.normal   { text-color: @fuji; }
+element.normal.urgent   { text-color: @red;  }
+element.normal.active   { text-color: @aqua; }
+element.alternate.normal { background-color: transparent; }
+
+element.selected.normal {
+    background-color: @wave1;
+    text-color:       @fuji;
+    border-color:     @crystal;
+}
+element.selected.urgent {
+    background-color: @wave1;
+    text-color:       @red;
+    border-color:     @red;
+}
+element.selected.active {
+    background-color: @wave1;
+    text-color:       @aqua;
+    border-color:     @aqua;
+}
+
+element-icon {
+    size:             20px;
+    vertical-align:   0.5;
+    background-color: transparent;
+}
+
+element-text {
+    vertical-align:   0.5;
+    background-color: transparent;
+    text-color:       inherit;
+    highlight:        bold #7E9CD8;
+}

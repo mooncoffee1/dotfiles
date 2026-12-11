@@ -1,0 +1,406 @@
+//@ pragma UseQApplication
+
+//  mono :: shell root
+//
+//  Start with:   qs -c mono
+//  Reload with:  save any file in this folder - the shell watches itself
+//
+//  IPC targets, callable as `qs -c mono ipc call <target> <function>`:
+//    launcher      toggle | open | close
+//    lock          lock | isLocked
+//    session       menu | close
+//    notifications toggle | clear | dnd | count
+//    screenshot    region | screen
+//    clipboard     toggle
+//    emoji         toggle
+//    cheatsheet    toggle | close
+//    dots          toggle | close
+//    brightness    refresh | up | down | set <0-100> | get
+//    audio         volumeUp | volumeDown | mute | micMute | get
+//    nightlight    toggle | get
+//    caffeine      toggle | get
+//    power         cycle | previous | get
+//    theme         current
+
+import QtQml
+import Quickshell
+import Quickshell.Io
+import qs.config
+import qs.services
+import qs.modules.bar
+import qs.modules.launcher
+import qs.modules.lock
+import qs.modules.notifications
+import qs.modules.osd
+import qs.modules.battery
+import qs.modules.cheatsheet
+import qs.modules.dots
+import qs.modules.pickers
+import qs.modules.screenshot
+import qs.modules.session
+
+ShellRoot {
+    id: shell
+
+    // mono-polkit-loader — only active when enabled by mono-session.
+    LazyLoader {
+        id: monoPolkitLoader
+        source: Qt.resolvedUrl("modules/polkit/PolkitDialog.qml")
+        active: Quickshell.env("MONO_NATIVE_POLKIT") === "1"
+    }
+    Binding {
+        target: monoPolkitLoader.item
+        property: "sessionLocked"
+        value: session.locked
+        when: monoPolkitLoader.active && monoPolkitLoader.item !== null
+    }
+
+
+    Bars {
+        centre: notifCentre
+    }
+
+    Notifications {}
+
+    Osd { id: osd }
+
+    NotificationCenter {
+        id: notifCentre
+    }
+
+    Launcher {
+        id: launcher
+    }
+
+    Lock {
+        id: session
+    }
+
+    SessionMenu {
+        id: sessionMenu
+
+        onLockRequested: session.activate()
+    }
+
+    RegionSelect {
+        id: screenshot
+    }
+
+    ClipboardPicker {
+        id: clipboard
+    }
+
+    EmojiPicker {
+        id: emoji
+    }
+
+    Cheatsheet {
+        id: cheatsheet
+    }
+
+    DotsManager {
+        id: dots
+    }
+
+    BatteryAlerts {}
+
+    //  ---- power profile follows the power source ------------------------
+    //  On a real transition only. Logging in, reloading the shell, and the
+    //  profile daemon answering late are none of them transitions, so the
+    //  profile you picked by hand is left exactly as you left it until you
+    //  actually plug in or unplug.
+    property bool powerAutoArmed: false
+    //  Deliberately not bound to Battery: this is the last state we acted
+    //  on, which is a different thing from the state right now.
+    property bool lastOnBattery: false
+
+    function applyPowerProfile(): void {
+        if (!Config.powerProfileAuto || !Profiles.available)
+            return;
+        Profiles.setNamed(shell.lastOnBattery ? Config.powerProfileOnBattery : Config.powerProfileOnAc);
+    }
+
+    //  UPower is probed asynchronously, so onBattery can read false and
+    //  then correct itself a moment later. Those first seconds are startup
+    //  noise, not you unplugging the laptop: watch, record, change nothing.
+    Timer {
+        interval: Config.powerProfileArmMs
+        running: true
+        onTriggered: {
+            shell.lastOnBattery = Battery.onBattery;
+            shell.powerAutoArmed = true;
+        }
+    }
+
+    Connections {
+        target: Battery
+
+        function onOnBatteryChanged() {
+            if (!shell.powerAutoArmed) {
+                shell.lastOnBattery = Battery.onBattery;
+                return;
+            }
+            if (Battery.onBattery === shell.lastOnBattery)
+                return;
+            shell.lastOnBattery = Battery.onBattery;
+            shell.applyPowerProfile();
+        }
+    }
+
+
+    //  Do Not Disturb also silences alert sounds, the way a desktop
+    //  environment would. Declarative, so it is correct at startup and
+    //  after a live reload, not only when dnd is toggled.
+    Binding {
+        target: Audio
+        property: "suppressEventSounds"
+        value: Config.dndMutesEventSounds && Notifs.dnd
+    }
+
+    IpcHandler {
+        target: "nightlight"
+        function toggle(): void { if (!session.locked) NightLight.toggle(); }
+        function get(): bool { return NightLight.active; }
+    }
+
+    IpcHandler {
+        target: "launcher"
+
+        function toggle(): void {
+            launcher.toggle();
+        }
+
+        function open(): void {
+            launcher.openLauncher();
+        }
+
+        function close(): void {
+            launcher.closeLauncher();
+        }
+    }
+
+    IpcHandler {
+        target: "lock"
+
+        function lock(): void {
+            session.activate();
+        }
+
+        function isLocked(): bool {
+            return session.locked;
+        }
+    }
+
+    IpcHandler {
+        target: "session"
+
+        function menu(): void {
+            sessionMenu.toggle();
+        }
+
+        function close(): void {
+            sessionMenu.close();
+        }
+    }
+
+    IpcHandler {
+        target: "notifications"
+
+        function toggle(): void {
+            notifCentre.toggle();
+        }
+
+        function open(): void {
+            notifCentre.open();
+        }
+
+        function clear(): void {
+            Notifs.dismissAll();
+            Notifs.clearHistory();
+        }
+
+        function dnd(): void {
+            Notifs.toggleDnd();
+        }
+
+        //  dnd() toggles, which is useless for scripting and for checking
+        //  what state you are actually in. These three are unambiguous.
+        function dndState(): bool {
+            return Notifs.dnd;
+        }
+
+        function dndOn(): void {
+            Notifs.dnd = true;
+        }
+
+        function dndOff(): void {
+            Notifs.dnd = false;
+        }
+
+        function count(): int {
+            return Notifs.count;
+        }
+    }
+
+    IpcHandler {
+        target: "screenshot"
+
+        function region(): void {
+            screenshot.start();
+        }
+
+        function screen(): void {
+            screenshot.shootFullScreen();
+        }
+    }
+
+    IpcHandler {
+        target: "clipboard"
+
+        function toggle(): void {
+            clipboard.toggle();
+        }
+    }
+
+    IpcHandler {
+        target: "emoji"
+
+        function toggle(): void {
+            emoji.toggle();
+        }
+    }
+
+    IpcHandler {
+        target: "cheatsheet"
+
+        function toggle(): void {
+            if (!session.locked)
+                cheatsheet.toggle();
+        }
+        function close(): void {
+            cheatsheet.close();
+        }
+    }
+
+    IpcHandler {
+        target: "dots"
+
+        function toggle(): void {
+            if (!session.locked)
+                dots.toggle();
+        }
+        function close(): void {
+            dots.close();
+        }
+    }
+
+
+    IpcHandler {
+        target: "brightness"
+
+        function refresh(): void {
+            Brightness.refresh();
+        }
+
+        function up(): void {
+            Brightness.add(5);
+        }
+
+        function down(): void {
+            Brightness.add(-5);
+        }
+
+        function set(value: int): void {
+            Brightness.set(value);
+        }
+
+        function get(): int {
+            return Brightness.percent;
+        }
+    }
+
+    IpcHandler {
+        target: "keyboardBacklight"
+        function display(percent: int): void {
+            osd.popup("KEYBOARD BACKLIGHT", Math.max(0, Math.min(100, percent)) / 100, true);
+        }
+    }
+
+    IpcHandler {
+        target: "refreshRate"
+        function display(hz: int): void {
+            osd.popup(hz + " HZ", 0, false);
+        }
+    }
+
+    IpcHandler {
+        target: "audio"
+
+        function volumeUp(): void {
+            Audio.addVolume(0.05);
+        }
+
+        function volumeDown(): void {
+            Audio.addVolume(-0.05);
+        }
+
+        function mute(): void {
+            Audio.toggleMute();
+        }
+
+        function micMute(): void {
+            Audio.toggleMicMute();
+        }
+
+        function get(): int {
+            return Audio.percent;
+        }
+
+        //  Diagnostics for Do Not Disturb muting: is suppression active at
+        //  all, and how many alert streams can the shell currently see.
+        function suppressing(): bool {
+            return Audio.suppressEventSounds;
+        }
+
+        function eventStreams(): int {
+            return Audio.eventNodes.length;
+        }
+
+        function mutedStreams(): int {
+            return Audio.mutedNodes.length;
+        }
+    }
+
+    Connections {
+        target: session
+        function onLockedChanged() {
+            if (!session.locked)
+                return;
+            Caffeine.active = false;
+            //  Nothing with exclusive keyboard focus may outlive the lock.
+            cheatsheet.close();
+            dots.close();
+        }
+    }
+
+    IpcHandler {
+        target: "caffeine"
+        function toggle(): void { Caffeine.toggle(); }
+        function get(): bool { return Caffeine.active; }
+    }
+
+    IpcHandler {
+        target: "power"
+        function cycle(): void { Profiles.cycle(false); }
+        function previous(): void { Profiles.cycle(true); }
+        function get(): string { return Profiles.label; }
+    }
+
+    IpcHandler {
+        target: "theme"
+
+        function current(): string {
+            return Theme.name;
+        }
+    }
+}
