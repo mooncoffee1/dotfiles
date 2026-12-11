@@ -10,6 +10,7 @@ BarItem {
     MonoText {
         text: Caffeine.active ? "AWAKE" : "IDLE"
         color: Caffeine.active ? Theme.fg : Theme.fgFaint
+        font.pixelSize: Config.fontSmall
     }
     BarPopup {
         anchorItem: root

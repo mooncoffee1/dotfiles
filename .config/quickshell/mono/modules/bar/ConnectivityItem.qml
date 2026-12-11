@@ -21,6 +21,7 @@ BarItem {
     MonoText {
         text: root.connected ? "NET" : root.wifiOn || root.btOn ? "NET~" : "NET-"
         color: root.connected || root.btOn ? Theme.fgDim : Theme.fgFaint
+        font.pixelSize: Config.fontSmall
     }
     // No explicit wireless scan is requested while the popup is closed.
     Binding {

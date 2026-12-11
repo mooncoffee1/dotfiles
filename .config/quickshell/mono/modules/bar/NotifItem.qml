@@ -25,18 +25,10 @@ BarItem {
     //  [-] quiet, [!] one waiting, [3] three waiting, [!+] something
     //  critical, [x] do not disturb.
     //
-    //  A fixed centred box, not the mono font: in Inter a bracket, a bang
-    //  and a digit are all different widths, so the item would change size
-    //  every time a notification arrived and shove the rest of the bar
-    //  sideways. The box holds it still instead, and keeps the glyph on the
-    //  same baseline as its neighbours - a different font family here would
-    //  not be, because the Row that lays the bar out top-aligns children.
-    //
-    //  Math.max rather than a hard width so a three-digit count cannot
-    //  clip; it grows, which only happens once and well past caring.
+    //  Monospace: in Inter a bracket, a bang and a digit are all different
+    //  widths, so the item would change size every time a notification
+    //  arrived and shove the rest of the bar sideways.
     MonoText {
-        width: Math.max(26, implicitWidth)
-        horizontalAlignment: Text.AlignHCenter
         text: {
             if (Notifs.dnd)
                 return "[x]";
@@ -57,8 +49,7 @@ BarItem {
                 return Theme.fg;
             return Theme.fgFaint;
         }
-        //  Zeroed because Qt puts letter spacing after the last character
-        //  too, which would shift the glyph off the centre of its box.
+        font.family: Config.fontMono
         font.letterSpacing: 0
     }
 }
