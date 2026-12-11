@@ -127,6 +127,22 @@ Row {
         return found;
     }
 
+    //  "" when the icon cannot be resolved, which the delegate turns into
+    //  a plain square rather than an empty slot.
+    function iconFor(cls: string): string {
+        if (!Config.workspacePeekIcons)
+            return "";
+        const entry = root.entryFor(cls);
+        const name = String(entry?.icon ?? "").trim();
+        if (name === "")
+            return "";
+        try {
+            return Quickshell.iconPath(name, true);
+        } catch (e) {
+            return "";
+        }
+    }
+
     function shortName(cls: string): string {
         const raw = String(cls).trim();
         if (raw === "")
