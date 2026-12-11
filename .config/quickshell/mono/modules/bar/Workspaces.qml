@@ -69,6 +69,12 @@ Row {
             //  to decide whether a popup is worth showing at all.
             readonly property int windowCount: item.modelData?.toplevels?.values?.length ?? 0
 
+            onClicked: {
+                Attention.clear(item.modelData.id);
+                Hyprland.dispatch('hl.dsp.focus({ workspace = ' + item.modelData.id + ' })');
+            }
+            onScrolled: delta => root.step(delta > 0)
+
             MonoText {
                 text: item.modelData?.name || String(item.modelData?.id ?? "")
                 color: item.active ? Theme.bg : (item.needsAttention ? Config.workspaceAttentionColor : Theme.fgDim)
