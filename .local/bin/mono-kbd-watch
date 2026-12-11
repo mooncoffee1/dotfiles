@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """Wait for UPower hardware keyboard-backlight events. No periodic reads."""
+import ctypes
+import os
 import re
+import signal
 import subprocess
 import sys
 
@@ -8,13 +11,38 @@ DEST = 'org.freedesktop.UPower'
 PATH = '/org/freedesktop/UPower/KbdBacklight'
 IFACE = DEST + '.KbdBacklight'
 
+PR_SET_PDEATHSIG = 1
+
+
+def die_with_parent():
+    """Ask the kernel to SIGTERM us when our parent goes.
+
+    Quickshell restarts leave this process and its gdbus child orphaned
+    otherwise, and one pair per restart adds up to tens of idle processes
+    holding memory for a shell that exited hours ago. This closes the hole
+    from our side, whatever the parent does or fails to do.
+    """
+    try:
+        libc = ctypes.CDLL('libc.so.6', use_errno=True)
+        libc.prctl(PR_SET_PDEATHSIG, signal.SIGTERM)
+    except OSError:
+        return
+    #  The flag only fires on a death that happens after it is set, so a
+    #  parent that already exited would be missed. Being reparented to init
+    #  is how we know that happened.
+    if os.getppid() == 1:
+        sys.exit(0)
+
+
 def parse_event(line, maximum):
     match = re.search(r'BrightnessChangedWithSource\s*\(\s*(?:int32\s+)?(-?\d+)\s*,\s*[\'\"]internal[\'\"]\s*\)', line)
     if match and 0 <= int(match[1]) <= maximum:
         return (100 * int(match[1]) + maximum // 2) // maximum
     return None
 
+
 def main():
+    die_with_parent()
     try:
         response = subprocess.check_output(['gdbus', 'call', '--system', '--dest', DEST, '--object-path', PATH, '--method', IFACE + '.GetMaxBrightness'], text=True, timeout=5)
         match = re.fullmatch(r'\(\s*(?:int32\s+)?(\d+)\s*,\s*\)\s*', response)
@@ -23,9 +51,9 @@ def main():
         maximum = int(match[1])
         # Keep this process as the Quickshell-owned child; reap gdbus on exit.
         with subprocess.Popen(['gdbus', 'monitor', '--system', '--dest', DEST, '--object-path', PATH], stdout=subprocess.PIPE, text=True, bufsize=1) as proc:
-            import signal
             def stop(*_):
                 proc.terminate()
+                sys.exit(0)
             signal.signal(signal.SIGTERM, stop)
             signal.signal(signal.SIGINT, stop)
             for line in proc.stdout:
@@ -36,6 +64,7 @@ def main():
     except (OSError, subprocess.SubprocessError, ValueError) as error:
         print(f'mono-kbd-watch: {error}', file=sys.stderr)
         return 1
+
 
 if __name__ == '__main__':
     sys.exit(main())

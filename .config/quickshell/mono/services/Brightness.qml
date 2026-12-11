@@ -86,7 +86,14 @@ Singleton {
         id: watcher
 
         running: Config.brightnessWatch
-        command: ["udevadm", "monitor", "--udev", "--subsystem-match=backlight"]
+        //  Through setpriv so the monitor dies with the shell rather than
+        //  being orphaned on every restart; exec keeps it a single process
+        //  rather than a shell plus a child, and the fallback covers a
+        //  system without setpriv.
+        command: ["sh", "-c",
+            "cmd='udevadm monitor --udev --subsystem-match=backlight'; "
+            + "if command -v setpriv >/dev/null 2>&1; then "
+            + "exec setpriv --pdeathsig TERM -- $cmd; else exec $cmd; fi"]
 
         stdout: SplitParser {
             onRead: data => {
