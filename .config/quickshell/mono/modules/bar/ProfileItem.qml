@@ -58,9 +58,13 @@ BarItem {
         return out;
     }
 
+    //  Monospace: a slash and a dot are different widths in Inter, so the
+    //  item would resize every time the profile changed.
     MonoText {
         text: Profiles.shortLabel
         color: Profiles.isPerformance ? Theme.fg : Theme.fgDim
+        font.family: Config.fontMono
+        font.letterSpacing: 0
     }
 
     BarPopup {

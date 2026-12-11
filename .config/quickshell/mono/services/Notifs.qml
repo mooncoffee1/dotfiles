@@ -32,6 +32,18 @@ Singleton {
 
     readonly property bool hasHistory: root.history.length > 0
 
+    //  Anything critical currently on screen. Critical notifications do not
+    //  time out, so this stays true until one is dismissed.
+    readonly property bool hasUrgent: {
+        const items = root.list?.values ?? [];
+        for (let i = 0; i < items.length; i++) {
+            if ((items[i]?.urgency ?? NotificationUrgency.Normal)
+                === NotificationUrgency.Critical)
+                return true;
+        }
+        return false;
+    }
+
     // Independent deadlines, including notifications outside the visible cap.
     // Keep the original Mono six-second policy (critical notices persist).
     property var deadlines: ({})
