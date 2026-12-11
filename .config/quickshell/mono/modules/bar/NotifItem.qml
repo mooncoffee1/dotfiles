@@ -22,7 +22,7 @@ BarItem {
 
     onRightClicked: Notifs.toggleDnd()
 
-    //  [ ] quiet, [!] one waiting, [3] three waiting, [!+] something
+    //  [-] quiet, [!] one waiting, [3] three waiting, [!+] something
     //  critical, [x] do not disturb.
     //
     //  Monospace: in Inter a bracket, a bang and a digit are all different
@@ -38,7 +38,7 @@ BarItem {
                 return "[" + Notifs.unread + "]";
             if (Notifs.unread === 1)
                 return "[!]";
-            return "[ ]";
+            return "[-]";
         }
         color: {
             if (root.active)

@@ -45,20 +45,20 @@ hl.bind("XF86Launch1", hl.dsp.exec_cmd("qs -c mono ipc call power cycle"), { des
 hl.bind(mod .. " + T", hl.dsp.window.pin(),                       { description = "Pin window" })
 
 --  Focus
-hl.bind(mod .. " + H",     hl.dsp.focus({ direction = "left" }))
+hl.bind(mod .. " + H",     hl.dsp.focus({ direction = "left" }),  { description = "Focus left (or arrows)" })
 --hl.bind(mod .. " + L",     hl.dsp.focus({ direction = "right" }))
-hl.bind(mod .. " + K",     hl.dsp.focus({ direction = "up" }))
-hl.bind(mod .. " + J",     hl.dsp.focus({ direction = "down" }))
+hl.bind(mod .. " + K",     hl.dsp.focus({ direction = "up" }),    { description = "Focus up" })
+hl.bind(mod .. " + J",     hl.dsp.focus({ direction = "down" }),  { description = "Focus down" })
 hl.bind(mod .. " + left",  hl.dsp.focus({ direction = "left" }))
-hl.bind(mod .. " + right", hl.dsp.focus({ direction = "right" }))
+hl.bind(mod .. " + right", hl.dsp.focus({ direction = "right" }), { description = "Focus right (SUPER+L is unbound)" })
 hl.bind(mod .. " + up",    hl.dsp.focus({ direction = "up" }))
 hl.bind(mod .. " + down",  hl.dsp.focus({ direction = "down" }))
 
 --  Move window inside the layout
-hl.bind(shift .. " + H",     hl.dsp.window.move({ direction = "left" }))
-hl.bind(shift .. " + L",     hl.dsp.window.move({ direction = "right" }))
-hl.bind(shift .. " + K",     hl.dsp.window.move({ direction = "up" }))
-hl.bind(shift .. " + J",     hl.dsp.window.move({ direction = "down" }))
+hl.bind(shift .. " + H",     hl.dsp.window.move({ direction = "left" }),  { description = "Move window left (or arrows)" })
+hl.bind(shift .. " + L",     hl.dsp.window.move({ direction = "right" }), { description = "Move window right" })
+hl.bind(shift .. " + K",     hl.dsp.window.move({ direction = "up" }),    { description = "Move window up" })
+hl.bind(shift .. " + J",     hl.dsp.window.move({ direction = "down" }),  { description = "Move window down" })
 hl.bind(shift .. " + left",  hl.dsp.window.move({ direction = "left" }))
 hl.bind(shift .. " + right", hl.dsp.window.move({ direction = "right" }))
 hl.bind(shift .. " + up",    hl.dsp.window.move({ direction = "up" }))
@@ -66,30 +66,35 @@ hl.bind(shift .. " + down",  hl.dsp.window.move({ direction = "down" }))
 
 --  Resize
 local step = 40
-hl.bind(ctrl .. " + H",     hl.dsp.window.resize({ x = -step, y = 0,     relative = true }), { repeating = true })
-hl.bind(ctrl .. " + L",     hl.dsp.window.resize({ x = step,  y = 0,     relative = true }), { repeating = true })
-hl.bind(ctrl .. " + K",     hl.dsp.window.resize({ x = 0,     y = -step, relative = true }), { repeating = true })
-hl.bind(ctrl .. " + J",     hl.dsp.window.resize({ x = 0,     y = step,  relative = true }), { repeating = true })
+hl.bind(ctrl .. " + H",     hl.dsp.window.resize({ x = -step, y = 0,     relative = true }), { repeating = true, description = "Shrink width (or arrows)" })
+hl.bind(ctrl .. " + L",     hl.dsp.window.resize({ x = step,  y = 0,     relative = true }), { repeating = true, description = "Grow width" })
+hl.bind(ctrl .. " + K",     hl.dsp.window.resize({ x = 0,     y = -step, relative = true }), { repeating = true, description = "Shrink height" })
+hl.bind(ctrl .. " + J",     hl.dsp.window.resize({ x = 0,     y = step,  relative = true }), { repeating = true, description = "Grow height" })
 hl.bind(ctrl .. " + left",  hl.dsp.window.resize({ x = -step, y = 0,     relative = true }), { repeating = true })
 hl.bind(ctrl .. " + right", hl.dsp.window.resize({ x = step,  y = 0,     relative = true }), { repeating = true })
 hl.bind(ctrl .. " + up",    hl.dsp.window.resize({ x = 0,     y = -step, relative = true }), { repeating = true })
 hl.bind(ctrl .. " + down",  hl.dsp.window.resize({ x = 0,     y = step,  relative = true }), { repeating = true })
 
 --  Mouse: drag to move, right-drag to resize
-hl.bind(mod .. " + mouse:272", hl.dsp.window.drag(),   { mouse = true })
-hl.bind(mod .. " + mouse:273", hl.dsp.window.resize(), { mouse = true })
+hl.bind(mod .. " + mouse:272", hl.dsp.window.drag(),   { mouse = true, description = "Drag window" })
+hl.bind(mod .. " + mouse:273", hl.dsp.window.resize(), { mouse = true, description = "Resize window by dragging" })
 hl.bind(shift .. " + mouse:272", hl.dsp.window.resize(), { mouse = true, description = "Resize window by dragging" })
 
 ----------------------------------------------------------------- workspaces --
 
 for i = 1, 10 do
     local key = i % 10 -- workspace 10 sits on the 0 key
-    hl.bind(mod .. " + " .. key,   hl.dsp.focus({ workspace = i }))
-    hl.bind(shift .. " + " .. key, hl.dsp.window.move({ workspace = i }))
+    --  Only the first of each pair is described: ten near-identical rows
+    --  would bury the rest of the sheet, and the cheat sheet hides what
+    --  carries no description.
+    hl.bind(mod .. " + " .. key,   hl.dsp.focus({ workspace = i }),
+        { description = i == 1 and "Switch to workspace 1-9, 0" or nil })
+    hl.bind(shift .. " + " .. key, hl.dsp.window.move({ workspace = i }),
+        { description = i == 1 and "Move window to workspace 1-9, 0" or nil })
 end
 
-hl.bind(mod .. " + mouse_down", hl.dsp.focus({ workspace = "e+1" }))
-hl.bind(mod .. " + mouse_up",   hl.dsp.focus({ workspace = "e-1" }))
+hl.bind(mod .. " + mouse_down", hl.dsp.focus({ workspace = "e+1" }), { description = "Next workspace (scroll on the bar too)" })
+hl.bind(mod .. " + mouse_up",   hl.dsp.focus({ workspace = "e-1" }), { description = "Previous workspace" })
 
 --  Scratchpad
 hl.bind(mod .. " + S", hl.dsp.workspace.toggle_special("scratch"), { description = "Scratchpad" })

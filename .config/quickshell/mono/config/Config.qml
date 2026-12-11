@@ -228,6 +228,12 @@ Singleton {
     readonly property int powerProfileArmMs: 5000
 
     //  ---- cheat sheet ---------------------------------------------------
+    //  Show only binds you wrote a description for. Without this the sheet
+    //  fills with rows like "HL.Dispatcher(focus) 48" - the raw dispatcher
+    //  and a line number - for every arrow-key duplicate, every one of the
+    //  twenty workspace binds, and every media key printed on the keyboard
+    //  anyway. Set false to see every bind Hyprland knows about.
+    readonly property bool cheatsheetDescribedOnly: true
     readonly property int cheatsheetWidth: 760
     readonly property int cheatsheetMaxHeight: 520
     //  Width of the key column. Widen if your longest combo elides.

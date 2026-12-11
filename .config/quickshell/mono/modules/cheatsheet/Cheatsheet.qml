@@ -106,9 +106,14 @@ Scope {
             if (combo === "")
                 continue;
 
-            //  Prefer the description you wrote. Fall back to the dispatcher
-            //  so binds without one are still listed rather than hidden.
             const described = String(bind.description ?? "").trim();
+
+            //  A bind with no description has nothing to say: the fallback
+            //  is the raw dispatcher and a line number, which is noise in a
+            //  sheet you open to remember what a key does.
+            if (described === "" && Config.cheatsheetDescribedOnly)
+                continue;
+
             const dispatcher = String(bind.dispatcher ?? "").trim();
             const arg = String(bind.arg ?? "").trim();
             const fallback = (dispatcher + (arg !== "" ? " " + arg : "")).trim();
