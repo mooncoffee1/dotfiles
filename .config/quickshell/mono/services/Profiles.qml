@@ -27,12 +27,20 @@ Singleton {
         return "BALANCED";
     }
 
+    //  One glyph per profile, in brackets so it reads as a state rather
+    //  than punctuation: one dot is quiet, two is middling, the bang is
+    //  flat out. The full name is in the hover popup.
     function shortLabelFor(value: int): string {
-        if (!available) return "PWR?";
-        if (value === PowerProfile.PowerSaver) return "SAVE";
-        if (value === PowerProfile.Performance) return "PERF";
-        return "BAL";
+        if (!available) return "[?]";
+        if (value === PowerProfile.PowerSaver) return "[.]";
+        if (value === PowerProfile.Performance) return "[!]";
+        return "[:]";
     }
+
+    //  So a bar item can highlight the loud profile without importing the
+    //  UPower enum just for one comparison.
+    readonly property bool isPerformance: root.current === PowerProfile.Performance
+    readonly property bool isSaver: root.current === PowerProfile.PowerSaver
 
     readonly property string label: root.labelFor(root.current)
     readonly property string shortLabel: root.shortLabelFor(root.current)
