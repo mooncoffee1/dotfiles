@@ -43,6 +43,24 @@ Row {
     //  and the set of installed apps barely does.
     property var entryCache: ({})
 
+    //  Window classes and desktop-entry ids agree far less often than you
+    //  would hope: Firefox is "firefox" both sides, but Telegram reports
+    //  org.telegram.Desktop while its entry is telegramdesktop. So the
+    //  lookup goes from strictest to loosest and stops at the first hit.
+    function simplify(raw: string): string {
+        let name = String(raw).toLowerCase().trim().replace(/\.desktop$/, "");
+        const generic = ["desktop", "app", "client", "gui", "bin", "linux"];
+        const parts = name.split(".");
+        if (parts.length > 1 && name.indexOf(" ") < 0) {
+            let idx = parts.length - 1;
+            while (idx > 0 && generic.indexOf(parts[idx]) >= 0)
+                idx -= 1;
+            name = parts[idx];
+        }
+        //  telegram-desktop and telegramdesktop are the same application.
+        return name.replace(/[-_ ]/g, "");
+    }
+
     function entryFor(cls: string): var {
         const key = String(cls).toLowerCase().trim();
         if (key === "")
@@ -50,37 +68,63 @@ Row {
         if (root.entryCache[key] !== undefined)
             return root.entryCache[key];
 
-        let found = null;
         const entries = DesktopEntries.applications?.values ?? [];
+        const short = root.simplify(key);
+        let found = null;
+
+        //  1. The id as given, and 2. StartupWMClass, which is the field
+        //  that exists precisely to answer this question.
         for (let i = 0; i < entries.length && !found; i++) {
             const e = entries[i];
             if (!e)
                 continue;
             const id = String(e.id ?? "").toLowerCase().replace(/\.desktop$/, "");
-            //  Exact id, then reverse-DNS (org.kde.dolphin for "dolphin"),
-            //  then the display name.
-            if (id === key || id.endsWith("." + key)
-                || String(e.name ?? "").toLowerCase() === key)
+            if (id === key)
+                found = e;
+            else if (String(e.startupClass ?? "").toLowerCase() === key)
                 found = e;
         }
+
+        //  3. Either side being reverse-DNS: org.kde.dolphin vs dolphin.
+        for (let i = 0; i < entries.length && !found; i++) {
+            const e = entries[i];
+            if (!e)
+                continue;
+            const id = String(e.id ?? "").toLowerCase().replace(/\.desktop$/, "");
+            if (id.endsWith("." + key) || key.endsWith("." + id))
+                found = e;
+        }
+
+        //  4. Both sides reduced to a bare name with punctuation removed.
+        if (!found && short.length >= 3) {
+            for (let i = 0; i < entries.length && !found; i++) {
+                const e = entries[i];
+                if (!e)
+                    continue;
+                const id = String(e.id ?? "").toLowerCase().replace(/\.desktop$/, "");
+                if (root.simplify(id) === short
+                    || root.simplify(String(e.startupClass ?? "")) === short
+                    || root.simplify(String(e.name ?? "")) === short)
+                    found = e;
+            }
+        }
+
+        //  5. Last resort: one name contains the other. Four characters
+        //  minimum, or "code" starts matching things like "codium".
+        if (!found && short.length >= 4) {
+            for (let i = 0; i < entries.length && !found; i++) {
+                const e = entries[i];
+                if (!e)
+                    continue;
+                const id = root.simplify(String(e.id ?? ""));
+                if (id.length >= 4
+                    && (id.indexOf(short) >= 0 || short.indexOf(id) >= 0))
+                    found = e;
+            }
+        }
+
         root.entryCache[key] = found;
         return found;
-    }
-
-    //  "" when the icon cannot be resolved, which the delegate turns into
-    //  a text label rather than an empty slot.
-    function iconFor(cls: string): string {
-        if (!Config.workspacePeekIcons)
-            return "";
-        const entry = root.entryFor(cls);
-        const name = String(entry?.icon ?? "").trim();
-        if (name === "")
-            return "";
-        try {
-            return Quickshell.iconPath(name, true);
-        } catch (e) {
-            return "";
-        }
     }
 
     function shortName(cls: string): string {
