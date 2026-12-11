@@ -112,6 +112,11 @@ hl.bind(mod .. " + N",       hl.dsp.exec_cmd(cmd.notif_centre), { description = 
 hl.bind("ALT + F1",          hl.dsp.exec_cmd(cmd.cheatsheet),   { description = "Keybind cheat sheet" })
 hl.bind(shift .. " + D",     hl.dsp.exec_cmd(cmd.dots),         { description = "Dotfiles manager" })
 
+--  The Copilot/AI key. On these laptops it arrives as F23 with SUPER
+--  and SHIFT already held, so it is bound as that combination rather
+--  than as a key of its own. `wev` will tell you if yours differs.
+hl.bind(shift .. " + F23", hl.dsp.exec_cmd(cmd.launcher),  { description = "Launcher (AI key)" })
+
 --  Peek: hold SUPER and every workspace shows what is on it.
 --
 --  The `global` dispatcher hands press AND release to the shell over the
@@ -127,8 +132,6 @@ else
         { description = "Peek at workspace contents (hold)" })
     hl.bind("SUPER_L", hl.dsp.exec_cmd(cmd.peek_off), { release = true })
 end
-
-hl.bind("SUPER + SHIFT + F23", hl.dsp.exec_cmd(cmd.launcher))
 hl.bind(shift .. " + N",     hl.dsp.exec_cmd(cmd.dnd),          { description = "Do not disturb" })
 
 ---------------------------------------------------------------- screenshots --
@@ -161,3 +164,4 @@ hl.bind("XF86AudioPause", hl.dsp.exec_cmd("playerctl play-pause"), { locked = tr
 -- MONO V4: internal display refresh rate
 hl.bind("F11", hl.dsp.exec_cmd('"$HOME"/.local/bin/mono-hz toggle'), { description = "Toggle 60/120 Hz" })
 
+-- MONO: keyboard colour picker

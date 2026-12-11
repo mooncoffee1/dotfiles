@@ -192,16 +192,20 @@ Singleton {
     //  text-only for the same reason. Set this false for short app names
     //  instead, which stays monochrome and loads nothing.
     readonly property bool workspacePeekIcons: true
-    readonly property int workspacePeekMax: 3
-    readonly property int workspacePeekIconSize: 12
+    //  One mark per window, up to four, in a 2x2 grid:
+    //    1 window   o        3 windows  o o
+    //    2 windows  o o                 o
+    //                        4 windows  o o
+    //                                   o o
+    readonly property int workspacePeekMax: 4
 
-    //  Width of a workspace cell, in pixels, excluding the item padding.
-    //  Fixed on purpose: the cell has to hold a number sometimes and a row
-    //  of windows at others, and a cell that resized between them would
-    //  shove the rest of the bar sideways every time you touched the peek
-    //  key. It also stops the bar twitching when workspace 10 appears next
-    //  to workspace 9. Set 0 to size to content instead.
-    readonly property int workspaceWidth: 42
+    //  The square the marks are laid out in. It is NOT the cell width: the
+    //  cell keeps the width the number gives it, and this square is drawn
+    //  centred over it, overflowing into the item padding. That way the
+    //  marks are big enough to recognise and the bar still never moves.
+    //  Keep it under twice barItemPadding plus a digit, or neighbouring
+    //  workspaces will touch.
+    readonly property int workspacePeekSize: 20
 
     //  ---- dotfiles --------------------------------------------------------
     //  The picker is a front end for the `mono-dots` CLI, which is where the

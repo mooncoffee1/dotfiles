@@ -129,46 +129,24 @@ Row {
             //  to decide whether a popup is worth showing at all.
             readonly property int windowCount: item.modelData?.toplevels?.values?.length ?? 0
 
-            //  One entry per distinct application on this workspace, built
-            //  only while the key is held. Two windows of the same app are
-            //  one slot with a count, which is what you actually want to
-            //  know at a glance.
-            readonly property var apps: {
+            //  One mark per window, capped at four - this is a glance, not
+            //  a list. Built only while the key is held.
+            readonly property var peekWindows: {
                 if (!Peek.active)
                     return [];
                 const tops = item.modelData?.toplevels?.values ?? [];
                 const out = [];
-                const index = ({});
-                for (let i = 0; i < tops.length; i++) {
+                for (let i = 0; i < tops.length
+                        && out.length < Config.workspacePeekMax; i++) {
                     const top = tops[i];
                     const cls = String(top?.wayland?.appId
                         ?? top?.lastIpcObject?.class ?? "").trim();
-                    const key = cls.toLowerCase() || ("?" + i);
-                    if (index[key] !== undefined) {
-                        out[index[key]].count += 1;
-                        continue;
-                    }
-                    if (out.length >= Config.workspacePeekMax)
-                        //  Past the cap: counted by `overflow` instead, so
-                        //  the row never outgrows the cell.
-                        continue;
-                    index[key] = out.length;
                     out.push({
-                        "cls": cls,
                         "icon": root.iconFor(cls),
-                        "label": root.shortName(cls),
-                        "count": 1
+                        "label": root.shortName(cls).slice(0, 1)
                     });
                 }
                 return out;
-            }
-
-            readonly property int overflow: {
-                if (!Peek.active)
-                    return 0;
-                const tops = item.modelData?.toplevels?.values ?? [];
-                const shown = item.apps.reduce((n, a) => n + a.count, 0);
-                return Math.max(0, tops.length - shown);
             }
 
             readonly property bool peeking: Peek.active && item.windowCount > 0
@@ -179,16 +157,14 @@ Row {
             }
             onScrolled: delta => root.step(delta > 0)
 
-            //  Two states in one box of FIXED width: the number, and the
-            //  windows. Nothing scales and nothing resizes - the states
-            //  cross-fade in place, so the bar does not move when you hold
-            //  the peek key.
+            //  The cell is exactly as wide as its number, as it always
+            //  was. The marks are laid out in a square drawn centred over
+            //  that cell, overflowing into the padding rather than pushing
+            //  it wider - so nothing in the bar moves when you peek.
             Item {
                 id: face
 
-                implicitWidth: Config.workspaceWidth > 0
-                    ? Config.workspaceWidth
-                    : Math.max(number.implicitWidth, apps.implicitWidth)
+                implicitWidth: number.implicitWidth
                 implicitHeight: Config.barHeight
 
                 MonoText {
@@ -209,13 +185,22 @@ Row {
                     }
                 }
 
-                Row {
-                    id: apps
+                Grid {
+                    id: marks
 
                     anchors.centerIn: parent
+                    //  Two columns gives exactly the shapes asked for: one
+                    //  alone, two side by side, three as two-over-one, four
+                    //  as a square.
+                    columns: item.peekWindows.length > 1 ? 2 : 1
                     spacing: 2
-                    //  Nothing is instantiated until the key goes down, and
-                    //  the delegates are destroyed when it comes up.
+
+                    //  One mark fills the square; more than one and they
+                    //  halve to fit it.
+                    readonly property int cell: item.peekWindows.length > 1
+                        ? Math.floor((Config.workspacePeekSize - spacing) / 2)
+                        : Config.workspacePeekSize
+
                     visible: item.peeking
                     opacity: item.peeking ? 1 : 0
 
@@ -226,14 +211,13 @@ Row {
                     }
 
                     Repeater {
-                        model: item.peeking ? item.apps : []
+                        model: item.peeking ? item.peekWindows : []
 
                         Item {
                             required property var modelData
 
-                            width: Config.workspacePeekIconSize
-                            height: Config.workspacePeekIconSize
-                            anchors.verticalCenter: parent.verticalCenter
+                            width: marks.cell
+                            height: marks.cell
 
                             IconImage {
                                 anchors.fill: parent
@@ -242,34 +226,15 @@ Row {
                                 asynchronous: true
                             }
 
-                            //  No icon resolved, or icons switched off: the
-                            //  app still has to be identifiable.
-                            MonoText {
-                                anchors.centerIn: parent
+                            //  No icon resolved, or icons switched off: a
+                            //  filled square still says "a window is here",
+                            //  which is most of the point.
+                            Rectangle {
+                                anchors.fill: parent
                                 visible: parent.modelData.icon === ""
-                                text: parent.modelData.label
-                                color: item.active ? Theme.bg : Theme.fg
-                                font.pixelSize: Config.fontSmall - 2
-                            }
-
-                            //  Two windows of the same app.
-                            MonoText {
-                                anchors.right: parent.right
-                                anchors.bottom: parent.bottom
-                                visible: parent.modelData.count > 1
-                                text: String(parent.modelData.count)
                                 color: item.active ? Theme.bg : Theme.fgDim
-                                font.pixelSize: Config.fontSmall - 3
                             }
                         }
-                    }
-
-                    MonoText {
-                        anchors.verticalCenter: parent.verticalCenter
-                        visible: item.overflow > 0
-                        text: "+" + item.overflow
-                        color: item.active ? Theme.bg : Theme.fgFaint
-                        font.pixelSize: Config.fontSmall - 2
                     }
                 }
             }
