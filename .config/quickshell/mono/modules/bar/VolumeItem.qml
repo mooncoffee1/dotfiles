@@ -25,6 +25,38 @@ BarItem {
         readonly property var outputs: devices.filter(n => n.isSink)
         readonly property var inputs: devices.filter(n => !n.isSink)
         PwObjectTracker { objects: popup.devices }
+
+        //  The levels first: changing them is what this panel is opened for
+        //  most of the time, and switching device is the rarer errand.
+        ControlSlider {
+            label: Audio.sinkIsBluetooth ? "Volume (bluetooth)" : "Volume"
+            detail: Audio.muted ? "muted" : Audio.percent + "%"
+            value: Audio.muted ? 0 : Audio.volume
+            enabled: Audio.ready
+
+            onMoved: v => {
+                //  Dragging a muted slider means you want to hear it.
+                if (Audio.muted && v > 0)
+                    Audio.toggleMute();
+                Audio.setVolume(v);
+            }
+        }
+
+        ControlSlider {
+            label: "Microphone"
+            detail: Audio.micMuted ? "muted" : Audio.micPercent + "%"
+            value: Audio.micMuted ? 0 : Audio.micVolume
+            enabled: Audio.micReady
+
+            onMoved: v => {
+                if (Audio.micMuted && v > 0)
+                    Audio.toggleMicMute();
+                Audio.setMicVolume(v);
+            }
+        }
+
+        Rectangle { width: parent.width; height: 1; color: Theme.border }
+
         MonoText { text: "OUTPUT"; color: Theme.fgDim; font.pixelSize: Config.fontSmall }
         Flickable {
             width: parent.width
