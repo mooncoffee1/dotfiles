@@ -1,7 +1,14 @@
 //  mono :: battery
 //
-//  "BAT 87" normally, "BAT +87" while charging. Hover for the detail:
-//  level meter, state, time left, draw in watts and battery health.
+//  "BAT 87" normally, "BAT +87" while charging.
+//
+//  One slot, two jobs: put the pointer on it and the battery reading gives
+//  way to the power profile, which is also when clicking changes it. Take
+//  the pointer away and the battery comes back. The two never need to be
+//  read at the same time, so they do not need two slots.
+//
+//  Hover for the detail: level meter, state, time left, watts, health, and
+//  what the machine is doing right now.
 
 import QtQuick
 import qs.config
@@ -11,7 +18,9 @@ import qs.services
 BarItem {
     id: root
 
-    visible: Battery.available
+    //  The profile control lives here now, so the slot has to survive a
+    //  machine with no battery.
+    visible: Battery.available || Profiles.available
     active: Battery.critical
 
     //  Green when comfortable, red when it is not. The only place in the
@@ -49,22 +58,106 @@ BarItem {
         return Math.max(1, Math.min(root.segments, whole));
     }
 
-    MonoText {
-        text: "BAT " + (Battery.charging ? "+" : "") + Battery.percent
-        color: {
-            //  Critical inverts the whole item, so the text takes the
-            //  background colour to stay legible against it.
-            if (root.active)
-                return Theme.bg;
-            if (root.warning)
-                return Theme.bad;
-            return Theme.fg;
+    //  Rebuilt as the readings change, which only happens while the popup
+    //  is open. An entry with no value is left out rather than shown empty,
+    //  so a machine with no temperature sensor simply has no cpu line.
+    readonly property var readings: {
+        const out = [];
+
+        if (SysInfo.hasTemp)
+            out.push({
+                "key": "cpu",
+                "value": SysInfo.tempC + "\u00b0C",
+                "extra": "load " + SysInfo.load1.toFixed(2)
+            });
+        else if (SysInfo.load1 > 0)
+            out.push({
+                "key": "cpu",
+                "value": "load " + SysInfo.load1.toFixed(2),
+                "extra": ""
+            });
+
+        if (SysInfo.memTotalKb > 0)
+            out.push({
+                "key": "memory",
+                "value": SysInfo.human(SysInfo.memUsedKb) + " / "
+                    + SysInfo.human(SysInfo.memTotalKb),
+                "extra": SysInfo.memPercent + "%"
+            });
+
+        if (SysInfo.uptimeText !== "")
+            out.push({
+                "key": "uptime",
+                "value": SysInfo.uptimeText,
+                "extra": ""
+            });
+
+        return out;
+    }
+
+    onClicked: Profiles.cycle(false)
+    onRightClicked: Profiles.cycle(true)
+
+    //  SysInfo polls only while this is true, so the readings behind the
+    //  popup cost nothing when nobody is looking at them.
+    onHoveredLongChanged: SysInfo.active = root.hoveredLong
+
+    //  The battery reading sets the width and the profile glyph is centred
+    //  in it, so swapping between them cannot resize the item. This is the
+    //  last thing in a right-anchored row: a width change here would shift
+    //  every item in the bar.
+    Item {
+        implicitWidth: level.implicitWidth
+        implicitHeight: Config.barHeight
+
+        MonoText {
+            id: level
+
+            anchors.centerIn: parent
+            text: "BAT " + (Battery.charging ? "+" : "") + Battery.percent
+            color: {
+                //  Critical inverts the whole item, so the text takes the
+                //  background colour to stay legible against it.
+                if (root.active)
+                    return Theme.bg;
+                if (root.warning)
+                    return Theme.bad;
+                return Theme.fg;
+            }
+
+            opacity: root.hovered ? 0 : 1
+            visible: opacity > 0
+
+            Behavior on opacity {
+                NumberAnimation {
+                    duration: Config.animFast
+                }
+            }
+        }
+
+        MonoText {
+            anchors.centerIn: parent
+            text: Profiles.shortLabel
+            color: root.active ? Theme.bg
+                : (Profiles.isPerformance ? Theme.fg : Theme.fgDim)
+            //  A slash and a dot are different widths in Inter.
+            font.family: Config.fontMono
+            font.letterSpacing: 0
+
+            opacity: root.hovered ? 1 : 0
+            visible: opacity > 0
+
+            Behavior on opacity {
+                NumberAnimation {
+                    duration: Config.animFast
+                }
+            }
         }
     }
 
     BarPopup {
         anchorItem: root
-        shown: root.hoveredLong && Battery.available
+        shown: root.hoveredLong
 
         Column {
             spacing: 8
@@ -75,6 +168,7 @@ BarItem {
             //  characters butt together into a bar.
             Row {
                 spacing: 0
+                visible: Battery.available
 
                 MonoText {
                     text: "["
@@ -114,6 +208,7 @@ BarItem {
             MonoText {
                 text: Battery.percent + "%  " + Battery.stateText
                 color: Theme.fg
+                visible: Battery.available
             }
 
             MonoText {
@@ -135,6 +230,57 @@ BarItem {
                 color: Theme.fgFaint
                 font.pixelSize: Config.fontSmall
                 visible: Battery.healthSupported && Battery.health > 0
+            }
+
+            //  What the machine is doing, below what the battery is doing.
+            //  Same popup because they are the same question.
+            Rectangle {
+                width: parent.width
+                height: 1
+                color: Theme.border
+            }
+
+            MonoText {
+                text: Profiles.label
+                color: Theme.fg
+            }
+
+            Repeater {
+                model: root.readings
+
+                Row {
+                    required property var modelData
+
+                    spacing: 8
+
+                    MonoText {
+                        width: 52
+                        text: parent.modelData.key
+                        color: Theme.fgFaint
+                        font.pixelSize: Config.fontSmall
+                    }
+
+                    MonoText {
+                        text: parent.modelData.value
+                        color: Theme.fgDim
+                        font.pixelSize: Config.fontSmall
+                    }
+
+                    MonoText {
+                        text: parent.modelData.extra
+                        color: Theme.fgFaint
+                        font.pixelSize: Config.fontSmall
+                        visible: text !== ""
+                    }
+                }
+            }
+
+            MonoText {
+                text: Profiles.available
+                    ? "click to cycle  \u00b7  right click to go back"
+                    : "enable a PowerProfiles D-Bus provider"
+                color: Theme.fgFaint
+                font.pixelSize: Config.fontSmall
             }
         }
     }

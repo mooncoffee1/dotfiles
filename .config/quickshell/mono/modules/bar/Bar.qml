@@ -133,8 +133,6 @@ PanelWindow {
 
         ConnectivityItem {}
 
-        ProfileItem {}
-
         BatteryItem {}
     }
 }
