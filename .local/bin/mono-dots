@@ -1186,6 +1186,142 @@ def stage_probe(includes):
     }
 
 
+def committed_files():
+    """path -> git mode, for everything in the last commit."""
+    out = {}
+    r = git("ls-files", "-s", check=False)
+    for line in (r.stdout or "").splitlines():
+        if "\t" not in line:
+            continue
+        meta, path = line.split("\t", 1)
+        parts = meta.split()
+        if parts:
+            out[path] = parts[0]
+    return out
+
+
+def referenced_scripts(includes):
+    """Helper scripts the tracked configs call by name.
+
+    Found by reading the configs rather than from a list here, so a script
+    added to a keybind next month is checked without this being updated.
+    """
+    #  Two shapes, because configs write paths both ways. The explicit one
+    #  is proof of a reference. A bare `mono-thing` could be a comment or a
+    #  path somewhere else, so it only counts when a file by that name is
+    #  actually there to be tracked.
+    explicit = re.compile(r"[.]local/bin/([A-Za-z0-9_.-]+)")
+    bare = re.compile(r"\b(mono-[A-Za-z0-9_-]+)")
+
+    sure, maybe = set(), set()
+    for rel in tracked_files(includes):
+        if rel.startswith(".local/bin/"):
+            continue
+        f = HOME / rel
+        try:
+            if f.stat().st_size > SCAN_MAX_BYTES:
+                continue
+            text = f.read_text(errors="strict")
+        except (OSError, UnicodeDecodeError):
+            continue
+        for m in explicit.finditer(text):
+            sure.add(m.group(1))
+        for m in bare.finditer(text):
+            maybe.add(m.group(1))
+
+    committed = {f[len(".local/bin/"):] for f in committed_files()
+                 if f.startswith(".local/bin/")}
+    for name in maybe:
+        if (HOME / ".local/bin" / name).is_file() or name in committed:
+            sure.add(name)
+    return sorted(sure)
+
+
+def cmd_verify(args):
+    """Would a fresh clone of this repository rebuild the desktop?
+
+    Everything here reads the committed tree, not the disk: what is sitting
+    in your home directory is exactly what a reinstall does not have.
+    """
+    require_repo()
+    includes = read_includes()
+    if not has_commits():
+        raise Fail("nothing committed yet - run `mono-dots sync`")
+
+    files = committed_files()
+    problems = []
+    report = []
+
+    def ok(msg):
+        report.append(("ok  ", msg))
+
+    def bad(msg, fix=""):
+        problems.append(msg)
+        report.append(("STOP", msg + (f"\n       {fix}" if fix else "")))
+
+    #  1. the helper scripts the keybinds call
+    wanted = referenced_scripts(includes)
+    if not wanted:
+        ok("no helper scripts referenced by the tracked configs")
+    for name in wanted:
+        path = f".local/bin/{name}"
+        if path not in files:
+            bad(f"{name} is called by your config but is not in the repo",
+                f"mono-dots include .local/bin")
+        elif files[path] != "100755":
+            #  git records the exec bit. Committed without it, a fresh
+            #  clone gets a file the keybind cannot run.
+            bad(f"{name} is in the repo but not executable (mode "
+                f"{files[path]})",
+                f"chmod +x ~/{path} && mono-dots sync")
+        else:
+            ok(f"{name} present and executable")
+
+    #  2. the colourscheme
+    colors = [f for f in files if f.endswith("/colors.json")
+              or f.endswith("/colors.lua")]
+    if colors:
+        ok(f"colourscheme: {', '.join(sorted(colors))}")
+    else:
+        bad("no colourscheme in the repo",
+            "mono-dots include .local/state/mono")
+
+    #  3. the login screen, which lives outside $HOME and is mirrored
+    greeter = [f for f in files if "/mono/system/" in f and "greetd" in f]
+    if greeter:
+        ok(f"login screen: {len(greeter)} files mirrored from /etc/greetd")
+    else:
+        bad("the login screen is not in the repo",
+            "mono-dots system pull && mono-dots sync")
+
+    #  4. the auto-sync units
+    units = [f for f in files if "/systemd/user/" in f]
+    if units:
+        ok(f"systemd units: {len(units)}")
+    else:
+        bad("no systemd user units in the repo",
+            "mono-dots include .config/systemd/user")
+
+    #  5. the shell and the compositor, without which none of it matters
+    for need, what in ((".config/quickshell/", "the shell"),
+                       (".config/hypr/", "the compositor config")):
+        if any(f.startswith(need) for f in files):
+            ok(f"{what} present")
+        else:
+            bad(f"{what} is not in the repo", f"mono-dots include {need}")
+
+    if args.json:
+        print(json.dumps({"files": len(files), "problems": problems}))
+        return 2 if problems else 0
+
+    for tag, msg in report:
+        print(f"{tag} {msg}")
+    print(f"\n{len(files)} files committed, {len(problems)} problem(s)")
+    if not problems:
+        print("a fresh clone of this repository would rebuild the desktop")
+    return 2 if problems else 0
+
+
 def cmd_doctor(args):
     out = {"deps": {}, "repo": False, "secrets": [], "include": read_includes()}
     for binary, why in [("git", "required"), ("gh", "GitHub sign-in"),
@@ -1347,6 +1483,11 @@ def main(argv=None):
                    choices=["list", "add", "remove", "pull", "push"])
     p.add_argument("path", nargs="*")
     p.set_defaults(fn=cmd_system)
+
+    p = sub.add_parser("verify",
+                       help="would a fresh clone rebuild the desktop?")
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(fn=cmd_verify)
 
     p = sub.add_parser("doctor", help="check dependencies and scan for secrets")
     p.add_argument("--json", action="store_true")
