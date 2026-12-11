@@ -246,20 +246,27 @@ Row {
                     //  two states want different origins and mixing anchors
                     //  with scale fights itself.
                     //
-                    //  Centred at full size; tucked into the top-left of the
-                    //  mark grid when peeking. The grid is centred and wider
-                    //  than the cell, so its left edge is usually negative -
-                    //  which is what puts the badge outside the number's own
-                    //  box without the cell changing width.
+                    //  Centred at full size; tucked into the bottom-right
+                    //  of the mark grid when peeking. The grid is centred
+                    //  and wider than the cell, so its right edge sits past
+                    //  the number's own box - which is what lets the badge
+                    //  move without the cell changing width.
+                    //
+                    //  The origin is the top-left corner, so a scaled item
+                    //  occupies width*scale from x: placing its right edge
+                    //  means subtracting that, not the unscaled width.
                     transformOrigin: Item.TopLeft
                     scale: item.peeking ? Config.workspacePeekBadgeScale : 1
                     z: 2
 
                     x: item.peeking
-                        ? Math.round((face.width - Config.workspacePeekSize) / 2)
+                        ? Math.round((face.width + Config.workspacePeekSize) / 2
+                            - number.width * Config.workspacePeekBadgeScale)
                         : Math.round((face.width - width) / 2)
                     y: item.peeking
-                        ? Math.max(0, Math.round((face.height - Config.workspacePeekSize) / 2) - 1)
+                        ? Math.min(face.height - number.height * Config.workspacePeekBadgeScale,
+                            Math.round((face.height + Config.workspacePeekSize) / 2
+                                - number.height * Config.workspacePeekBadgeScale) + 1)
                         : Math.round((face.height - height) / 2)
 
                     Behavior on scale {

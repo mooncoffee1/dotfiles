@@ -212,7 +212,7 @@ Singleton {
     //  How small the workspace number goes while the marks are showing. It
     //  stays in the corner rather than disappearing, so you can still tell
     //  which workspace you are looking at.
-    readonly property real workspacePeekBadgeScale: 0.55
+    readonly property real workspacePeekBadgeScale: 0.7
 
     //  How long the key has to be held before the preview appears. Super
     //  goes down first in every one of your shortcuts, so without this the
