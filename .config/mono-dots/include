@@ -1,6 +1,7 @@
 #  Paths tracked by mono-dots, relative to your home directory.
 #  Edit with `mono-dots include` / `mono-dots exclude`.
 .config/Kvantum
+.config/fontconfig
 .config/gtk-3.0
 .config/gtk-4.0
 .config/hypr

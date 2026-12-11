@@ -54,6 +54,12 @@ MIRROR = (Path(os.environ.get("XDG_CONFIG_HOME") or HOME / ".config")
           / "mono" / "system")
 SYSTEM_DEFAULT = ["/etc/greetd"]
 
+#  Public dotfiles are a normal choice. This marker records that it was a
+#  choice, so the visibility check stops nagging about it: a warning that is
+#  always wrong teaches you to ignore warnings, which is worse than no
+#  warning at all.
+PUBLIC_OK = CONF / "public-ok"
+
 BRANCH = "main"
 
 #  Paths that hold credentials, session tokens or browser state. Including
@@ -83,6 +89,9 @@ JUNK_NAMES = {
     "Cache", "cache", "CacheStorage", "Code Cache", "CachedData",
     "GPUCache", "ShaderCache", "GrShaderCache", "DawnCache",
     "Crash Reports", "crashes", "logs", "Logs", "tmp", "Temp",
+    #  Timestamped copies of files that are already tracked: the repository
+    #  is the backup, so committing backups into it is pure noise.
+    "backups", "backup", "old",
     "Service Worker", "IndexedDB", "Local Storage", "blob_storage",
     "component_crx_cache", "Default", "Singleton", "SingletonLock",
 }
@@ -1040,10 +1049,25 @@ def cmd_remote(args):
     name = args.name
     full = f"{login}/{name}"
 
-    exists = subprocess.run(["gh", "repo", "view", full],
-                            capture_output=True, text=True).returncode == 0
+    view = subprocess.run(["gh", "repo", "view", full, "--json", "visibility",
+                           "--jq", ".visibility"], capture_output=True, text=True)
+    exists = view.returncode == 0
     if exists:
-        print(f"{full} already exists, using it")
+        vis = (view.stdout or "").strip().upper() or "UNKNOWN"
+        #  This repository holds the whole configuration. Reusing one that
+        #  is already public, silently, is not a thing to do.
+        if vis != "PRIVATE" and not args.public and not PUBLIC_OK.exists():
+            raise Fail(
+                f"{full} already exists and is {vis.lower()}.\n"
+                f"  This repository holds your entire configuration. Make it "
+                f"private with:\n"
+                f"    gh repo edit {full} --visibility private "
+                f"--accept-visibility-change-consequences\n"
+                f"  or pass --public if you really do mean to publish it.")
+        if vis != "PRIVATE" and args.public:
+            CONF.mkdir(parents=True, exist_ok=True)
+            PUBLIC_OK.write_text("public on purpose\n")
+        print(f"{full} already exists ({vis.lower()}), using it")
     else:
         vis = "--public" if args.public else "--private"
         r = subprocess.run(["gh", "repo", "create", name, vis,
@@ -1302,7 +1326,27 @@ def cmd_verify(args):
         bad("no systemd user units in the repo",
             "mono-dots include .config/systemd/user")
 
-    #  5. the shell and the compositor, without which none of it matters
+    #  5. enable-state symlinks whose unit is not in the repo. systemctl
+    #  writes these into *.wants/, and committing them means a fresh clone
+    #  arrives with the services already enabled - but only if the unit
+    #  they point at came along too.
+    wants = [f for f in files if "/systemd/user/" in f and ".wants/" in f]
+    dangling = []
+    for w in wants:
+        live = HOME / w
+        if not live.is_symlink():
+            continue
+        target = os.path.basename(os.readlink(live))
+        unit = f".config/systemd/user/{target}"
+        if target and unit not in files:
+            dangling.append((w, target))
+    if wants and not dangling:
+        ok(f"{len(wants)} enabled services, all with their units in the repo")
+    for w, target in dangling:
+        bad(f"{w} enables {target}, which is not in the repo",
+            f"mono-dots include .config/systemd/user, or remove the symlink")
+
+    #  5b. the shell and the compositor, without which none of it matters
     for need, what in ((".config/quickshell/", "the shell"),
                        (".config/hypr/", "the compositor config")):
         if any(f.startswith(need) for f in files):
@@ -1328,6 +1372,22 @@ def cmd_doctor(args):
                         ("inotifywait", "auto-sync watcher")]:
         out["deps"][binary] = have(binary)
     out["repo"] = (GITDIR / "HEAD").exists()
+    out["visibility"] = ""
+    if out["repo"] and have("gh"):
+        r = git("remote", "get-url", "origin", check=False)
+        url = (r.stdout or "").strip()
+        if "github.com" in url:
+            slug = re.sub(r"^.*github\.com[:/]", "", url)
+            slug = re.sub(r"\.git$", "", slug)
+            try:
+                v = subprocess.run(
+                    ["gh", "repo", "view", slug, "--json", "visibility",
+                     "--jq", ".visibility"],
+                    capture_output=True, text=True, timeout=10)
+                if v.returncode == 0:
+                    out["visibility"] = (v.stdout or "").strip().upper()
+            except (OSError, subprocess.SubprocessError):
+                pass
     if out["repo"]:
         #  Repair first, then report: doctor should leave the repository in
         #  a working state, not just describe a broken one.
@@ -1356,6 +1416,14 @@ def cmd_doctor(args):
               f"core.worktree={out['worktree'] or 'unset'}"
               + ("" if good else "  <- a repo claiming to be bare stages nothing"))
     print(f"{'ok  ' if out['commits'] else 'MISS'} at least one commit")
+    if out["visibility"] == "PRIVATE":
+        print("ok   remote is private")
+    elif out["visibility"] and PUBLIC_OK.exists():
+        print(f"ok   remote is {out['visibility'].lower()}, on purpose")
+    elif out["visibility"]:
+        print(f"STOP remote is {out['visibility'].lower()} - your whole "
+              f"configuration is readable by anyone")
+        print(f"       deliberate? touch ~/{PUBLIC_OK.relative_to(HOME)}")
     for path, rule in out["ignored"]:
         print(f"STOP {path} is ignored by: {rule}")
     if out["include"] and not out["ignored"]:
