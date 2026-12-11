@@ -83,9 +83,6 @@ JUNK_NAMES = {
     "Cache", "cache", "CacheStorage", "Code Cache", "CachedData",
     "GPUCache", "ShaderCache", "GrShaderCache", "DawnCache",
     "Crash Reports", "crashes", "logs", "Logs", "tmp", "Temp",
-    #  Timestamped copies of files that are already tracked: the repository
-    #  is the backup, so committing backups into it is pure noise.
-    "backups", "backup", "old",
     "Service Worker", "IndexedDB", "Local Storage", "blob_storage",
     "component_crx_cache", "Default", "Singleton", "SingletonLock",
 }
