@@ -2,9 +2,9 @@
 //
 //  The bar carries one glyph: [.] saver, [:] balanced, [!] performance.
 //  Everything you only want occasionally - the profile's full name, CPU
-//  temperature, memory, load, what the battery is doing - lives in the hover
-//  popup, and the readings behind it are not collected at all until the
-//  pointer rests here.
+//  temperature, memory, load, uptime - lives in the hover popup, and the
+//  readings behind it are not collected at all until the pointer rests
+//  here. Battery has its own item next door; no need to say it twice.
 
 import QtQuick
 import qs.config
@@ -46,15 +46,6 @@ BarItem {
                 "value": SysInfo.human(SysInfo.memUsedKb) + " / "
                     + SysInfo.human(SysInfo.memTotalKb),
                 "extra": SysInfo.memPercent + "%"
-            });
-
-        if (Battery.available)
-            out.push({
-                "key": "battery",
-                "value": Battery.percent + "%  " + Battery.stateText,
-                "extra": Battery.remaining !== ""
-                    ? Battery.remaining + (Battery.charging ? " to full" : " left")
-                    : ""
             });
 
         if (SysInfo.uptimeText !== "")

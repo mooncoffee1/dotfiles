@@ -117,8 +117,10 @@ Singleton {
     readonly property int popupPadding: 14
     //  Colour the battery meter green/red instead of monochrome.
     readonly property bool batteryColorCoded: true
-    //  Segments in the text level meter: [=====] full, [-----] empty.
-    readonly property int batteryBarSegments: 5
+    //  Segments in the text level meter: [==========] full, [----------]
+    //  empty. Ten means one segment per 10%, which is the easiest to read
+    //  at a glance.
+    readonly property int batteryBarSegments: 10
 
     //  ---- pickers and screenshots --------------------------------------
     readonly property int pickerWidth: 620
