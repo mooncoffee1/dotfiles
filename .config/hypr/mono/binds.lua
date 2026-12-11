@@ -96,14 +96,10 @@ end
 hl.bind(mod .. " + mouse_down", hl.dsp.focus({ workspace = "e+1" }), { description = "Next workspace (scroll on the bar too)" })
 hl.bind(mod .. " + mouse_up",   hl.dsp.focus({ workspace = "e-1" }), { description = "Previous workspace" })
 
---  Scratchpad
-hl.bind(mod .. " + S", hl.dsp.workspace.toggle_special("scratch"), { description = "Scratchpad" })
-hl.bind(alt .. " + S", hl.dsp.window.move({ workspace = "special:scratch" }), { description = "Send to scratchpad" })
-
 -------------------------------------------------------------------- session --
 
 hl.bind(mod .. " + Escape",  hl.dsp.exec_cmd(cmd.session_menu), { description = "Session menu" })
-hl.bind(mod ..  " + L", hl.dsp.exec_cmd(cmd.lock),         { description = "Lock now" })
+hl.bind(mod ..  " + L",      hl.dsp.exec_cmd(cmd.lock),         { description = "Lock now" })
 hl.bind(shift .. " + E",     hl.dsp.exit(),                    { description = "Exit Hyprland" })
 hl.bind(shift .. " + R",     hl.dsp.reload_config(),           { description = "Reload config" })
 
@@ -117,9 +113,6 @@ hl.bind(mod .. " + N",       hl.dsp.exec_cmd(cmd.notif_centre), { description = 
 hl.bind(mod .. " + Space",          hl.dsp.exec_cmd(cmd.cheatsheet),   { description = "Keybind cheat sheet" })
 hl.bind(shift .. " + D",     hl.dsp.exec_cmd(cmd.dots),         { description = "Dotfiles manager" })
 
---  The Copilot/AI key. On these laptops it arrives as F23 with SUPER
---  and SHIFT already held, so it is bound as that combination rather
---  than as a key of its own. `wev` will tell you if yours differs.
 hl.bind(shift .. " + F23", hl.dsp.exec_cmd(cmd.launcher),  { description = "Launcher (AI key)" })
 
 hl.bind(shift .. " + N",     hl.dsp.exec_cmd(cmd.dnd),          { description = "Do not disturb" })
