@@ -27,18 +27,13 @@ Singleton {
         return "BALANCED";
     }
 
-    //  A three-slot gauge: how many of the three are filled is how much
-    //  the machine is allowed to do. Deliberately not bracketed, so it
-    //  cannot be mistaken for the notification item next to it.
-    //
-    //    /..  saver      //.  balanced      ///  performance
-    //
-    //  The full name is in the hover popup.
+    //  Three letters, in the same register as VOL and BRI beside it. The
+    //  full name is in the hover popup.
     function shortLabelFor(value: int): string {
-        if (!available) return "...";
-        if (value === PowerProfile.PowerSaver) return "/..";
-        if (value === PowerProfile.Performance) return "///";
-        return "//.";
+        if (!available) return "---";
+        if (value === PowerProfile.PowerSaver) return "SAV";
+        if (value === PowerProfile.Performance) return "PER";
+        return "BAL";
     }
 
     //  So a bar item can highlight the loud profile without importing the

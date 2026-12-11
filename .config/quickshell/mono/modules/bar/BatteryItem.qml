@@ -140,9 +140,10 @@ BarItem {
             text: Profiles.shortLabel
             color: root.active ? Theme.bg
                 : (Profiles.isPerformance ? Theme.fg : Theme.fgDim)
-            //  A slash and a dot are different widths in Inter.
-            font.family: Config.fontMono
-            font.letterSpacing: 0
+            //  Words now, not glyphs, so they take the bar's own font like
+            //  VOL and BRI do. The box is sized by the battery text, so the
+            //  three labels being slightly different widths cannot resize
+            //  anything - they just centre.
 
             opacity: root.hovered ? 1 : 0
             visible: opacity > 0
