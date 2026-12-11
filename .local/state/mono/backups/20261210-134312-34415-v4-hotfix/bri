@@ -1,0 +1,76 @@
+#!/usr/bin/env bash
+#  mono-bri - brightness, with the OSD following along
+#
+#    mono-bri up | down | set <0-100>
+#    mono-bri kbd-up | kbd-down          (keyboard backlight)
+#
+#  The brightness is changed first and the shell is told afterwards, so the
+#  keys keep working even if Quickshell is not running.
+
+set -u
+
+STEP="${MONO_BRI_STEP:-5}"
+
+if ! command -v brightnessctl >/dev/null 2>&1; then
+    echo "mono-bri: brightnessctl is not installed" >&2
+    exit 1
+fi
+
+poke_shell() {
+    qs -c mono ipc call brightness refresh >/dev/null 2>&1 || true
+}
+
+kbd_device() {
+    #  machine-readable list: device,class,current,percent,max
+    brightnessctl -lm 2>/dev/null |
+        awk -F, '$2 == "leds" && $1 ~ /kbd_backlight/ { print $1; exit }'
+}
+
+kbd_set() {
+    local dev
+    dev="$(kbd_device)"
+    if [ -z "$dev" ]; then
+        echo "mono-bri: no keyboard backlight found" >&2
+        exit 1
+    fi
+    # Only show OSD for key presses, never for hypridle's direct brightnessctl calls.
+    brightnessctl -q -d "$dev" -c leds set "$1" || return 1
+    local percent
+    percent="$(brightnessctl -m -d "$dev" -c leds info | awk -F, 'NR==1 {gsub(/%/, "", $4); print $4}')"
+    if [[ "$percent" =~ ^[0-9]+$ ]]; then
+        qs -c mono ipc call keyboardBacklight display "$percent" >/dev/null 2>&1 || true
+    fi
+}
+
+case "${1:-}" in
+    up)
+        #  -e4 gives a perceptually even curve, -n2 keeps it off the floor
+        brightnessctl -q -c backlight -e4 -n2 set "${STEP}%+"
+        poke_shell
+        ;;
+    down)
+        brightnessctl -q -c backlight -e4 -n2 set "${STEP}%-"
+        poke_shell
+        ;;
+    set)
+        if [ -z "${2:-}" ]; then
+            echo "mono-bri: set needs a value between 0 and 100" >&2
+            exit 1
+        fi
+        brightnessctl -q -c backlight set "${2}%"
+        poke_shell
+        ;;
+    kbd-up)
+        kbd_set "+1"
+        ;;
+    kbd-down)
+        kbd_set "1-"
+        ;;
+    get)
+        brightnessctl -m -c backlight info | cut -d, -f4
+        ;;
+    *)
+        echo "usage: mono-bri up|down|set <0-100>|kbd-up|kbd-down|get" >&2
+        exit 2
+        ;;
+esac

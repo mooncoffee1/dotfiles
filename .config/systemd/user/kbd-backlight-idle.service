@@ -1,0 +1,15 @@
+[Unit]
+Description=Turn off keyboard backlight after 1 minute idle
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/swayidle -w \
+  timeout 60 '%h/.local/bin/kbd-idle off' \
+  resume '%h/.local/bin/kbd-idle restore'
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=graphical-session.target

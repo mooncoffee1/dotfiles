@@ -1,0 +1,19 @@
+#  mono :: greetd
+#
+#  Installed to /etc/greetd/config.toml
+#  Docs: greetd(5)
+
+[terminal]
+#  VT 1 is where a TTY login would normally be. install.sh adds a
+#  Conflicts=getty@tty1.service drop-in so the two don't fight over it.
+vt = 1
+
+[default_session]
+#  The greeter: a bare Hyprland instance that runs the Quickshell greeter.
+command = "systemd-cat -t mono-greeter start-hyprland -- -c /etc/greetd/hyprland-greeter.lua"
+user = "greeter"
+
+#  Auto-login, if you ever want it. Leave commented to keep the login screen.
+# [initial_session]
+# command = "start-hyprland"
+# user = "YOUR_USERNAME"

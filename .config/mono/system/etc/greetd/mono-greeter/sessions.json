@@ -1,0 +1,38 @@
+{
+  "default_user": "nick",
+  "sessions": [
+    {
+      "name": "hyprland",
+      "command": [
+        "systemd-cat",
+        "-t",
+        "mono-hyprland",
+        "start-hyprland"
+      ],
+      "env": [
+        "XDG_CURRENT_DESKTOP=Hyprland",
+        "XDG_SESSION_TYPE=wayland",
+        "XDG_SESSION_DESKTOP=Hyprland"
+      ]
+    },
+    {
+      "name": "plasma",
+      "command": [
+        "startplasma-wayland"
+      ],
+      "env": [
+        "XDG_CURRENT_DESKTOP=KDE",
+        "XDG_SESSION_TYPE=wayland",
+        "XDG_SESSION_DESKTOP=KDE"
+      ]
+    },
+    {
+      "name": "shell",
+      "command": [
+        "bash",
+        "-l"
+      ],
+      "env": []
+    }
+  ]
+}

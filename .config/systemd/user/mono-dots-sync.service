@@ -1,0 +1,10 @@
+[Unit]
+Description=mono-dots: periodic commit and push
+#  The safety net for the watcher: catches anything it missed, and retries a
+#  push that failed because the network was down.
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/mono-dots sync
+Nice=10
+IOSchedulingClass=idle

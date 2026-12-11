@@ -1,0 +1,26 @@
+[Unit]
+Description=mono-dots: commit tracked config changes as they happen
+Documentation=man:inotifywait(1)
+#  Not After=graphical-session.target on purpose: this has nothing to do
+#  with a session, and it is useful whether or not you are logged in to one.
+
+#  Pushing can fail for a while when the network is down. Let the periodic
+#  timer be the thing that retries rather than restarting in a tight loop.
+#  These two live in [Unit], not [Service], since systemd 229.
+StartLimitBurst=5
+StartLimitIntervalSec=300
+
+[Service]
+Type=simple
+ExecStart=%h/.local/bin/mono-dots watch --debounce 20
+Restart=on-failure
+RestartSec=30
+#  Background housekeeping: never compete with anything you are doing.
+Nice=10
+IOSchedulingClass=idle
+#  It writes only to the repository and its own state.
+PrivateTmp=true
+NoNewPrivileges=true
+
+[Install]
+WantedBy=default.target

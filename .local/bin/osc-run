@@ -1,0 +1,85 @@
+#!/usr/bin/env python3
+
+import os
+import re
+import sys
+import shlex
+import subprocess
+
+if len(sys.argv) < 2:
+    sys.exit("Usage: osc-run command [arguments]")
+
+if not sys.stdout.isatty() or not sys.stdin.isatty():
+    os.execvp(sys.argv[1], sys.argv[1:])
+
+out = sys.stdout.buffer
+
+def progress(state, value=0):
+    out.write(f"\033]9;4;{state};{value}\007".encode())
+    out.flush()
+
+ansi = re.compile(rb'\x1b\[[0-?]*[ -/]*[@-~]')
+percent = re.compile(rb'\]\s*(\d{1,3})%\s*$')
+transaction = re.compile(rb'^\s*\(\s*(\d+)\s*/\s*(\d+)\s*\)')
+total = re.compile(rb'^\s*Total\s*\(')
+
+def inspect(line):
+    line = ansi.sub(b'', line).strip()
+
+    if line.startswith(b'::'):
+        progress(3)
+        return
+
+    p = percent.search(line)
+    if not p:
+        return
+
+    value = min(100, int(p.group(1)))
+
+    if total.match(line):
+        progress(1, value)
+        return
+
+    t = transaction.match(line)
+    if t:
+        current, count = map(int, t.groups())
+        if 1 <= current <= count:
+            overall = int(((current - 1) + value / 100) / count * 100)
+            progress(1, overall)
+
+env = os.environ.copy()
+env["LC_ALL"] = "C"
+env["SHELL"] = "/bin/sh"
+
+progress(3)
+
+try:
+    child = subprocess.Popen(
+        ["script", "-qefc", shlex.join(sys.argv[1:]), "/dev/null"],
+        stdout=subprocess.PIPE,
+        env=env
+    )
+
+    pending = b""
+
+    while True:
+        chunk = os.read(child.stdout.fileno(), 8192)
+        if not chunk:
+            break
+
+        for part in re.split(rb'([\r\n])', chunk):
+            out.write(part)
+            out.flush()
+
+            if part in (b"\r", b"\n"):
+                inspect(pending)
+                pending = b""
+            else:
+                pending = (pending + part)[-65536:]
+
+    status = child.wait()
+
+finally:
+    progress(0)
+
+sys.exit(status)

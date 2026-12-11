@@ -1,0 +1,21 @@
+#  mono :: nudge the shell after resume
+#
+#  Install as a USER unit:
+#      mkdir -p ~/.config/systemd/user
+#      cp mono-resume.service ~/.config/systemd/user/
+#      systemctl --user daemon-reload
+#      systemctl --user enable mono-resume.service
+#
+#  systemd propagates sleep to the user manager, so this runs once each
+#  time the laptop comes back, with no timer and no polling in between.
+
+[Unit]
+Description=Refresh the mono shell after resume
+After=suspend.target hibernate.target suspend-then-hibernate.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/qs -c mono ipc call brightness refresh
+
+[Install]
+WantedBy=suspend.target hibernate.target suspend-then-hibernate.target

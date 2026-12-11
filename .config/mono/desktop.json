@@ -1,0 +1,19 @@
+{
+  "_comment": "App theme names mono-theme applies per mode. Leave a value empty and it is left alone, which is the safe default until you have the theme installed. See the 'Matching GTK and Qt apps' section of the README.",
+
+  "dark": {
+    "gtkTheme": "",
+    "iconTheme": "",
+    "cursorTheme": "",
+    "fontName": "",
+    "qtColorScheme": "BreezeDark"
+  },
+
+  "light": {
+    "gtkTheme": "",
+    "iconTheme": "",
+    "cursorTheme": "",
+    "fontName": "",
+    "qtColorScheme": "BreezeLight"
+  }
+}

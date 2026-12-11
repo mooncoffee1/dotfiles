@@ -1,0 +1,318 @@
+#!/usr/bin/env bash
+#
+#  mono :: install
+#
+#  Run this from inside a clone of your dotfiles repo on a fresh Arch system.
+#  It installs the packages the configs actually use, puts the files in place
+#  (backing up anything already there), and enables the services. It does not
+#  touch /etc: the greetd steps are printed for you to run, because enabling a
+#  display manager with no config can leave you unable to log in.
+#
+#    ./mono-install              normal run, asks before each phase
+#    ./mono-install --dry-run    print every command, change nothing
+#    ./mono-install --yes        no prompts
+#    ./mono-install --list       just show the package list
+#    ./mono-install --no-packages | --no-files | --no-services
+#
+set -uo pipefail
+
+#  The repo root is wherever .config lives, so this works whether the
+#  script sits at the clone root or inside .local/bin within the clone.
+REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+while [ ! -d "$REPO/.config" ] && [ "$REPO" != "/" ]; do
+    REPO="$(dirname "$REPO")"
+done
+STAMP="$(date +%Y%m%d-%H%M%S)"
+BACKUP="$HOME/.mono-backup-$STAMP"
+
+DRY=0; YES=0; DO_PKGS=1; DO_FILES=1; DO_SERVICES=1; LIST_ONLY=0
+
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --dry-run)      DRY=1 ;;
+        --yes|-y)       YES=1 ;;
+        --list)         LIST_ONLY=1 ;;
+        --no-packages)  DO_PKGS=0 ;;
+        --no-files)     DO_FILES=0 ;;
+        --no-services)  DO_SERVICES=0 ;;
+        -h|--help)      sed -n '2,20p' "${BASH_SOURCE[0]}" | sed 's/^#\s\?//'; exit 0 ;;
+        *)              echo "unknown option: $1" >&2; exit 2 ;;
+    esac
+    shift
+done
+
+#  ---- output ------------------------------------------------------------
+
+bold=$(tput bold 2>/dev/null || true); dim=$(tput dim 2>/dev/null || true)
+off=$(tput sgr0 2>/dev/null || true)
+
+say()  { printf '%s\n' "$*"; }
+head_() { printf '\n%s%s%s\n' "$bold" "$*" "$off"; }
+note() { printf '%s  %s%s\n' "$dim" "$*" "$off"; }
+die()  { printf 'mono-install: %s\n' "$*" >&2; exit 1; }
+
+run() {
+    if [ "$DRY" = 1 ]; then
+        printf '%s  would run: %s%s\n' "$dim" "$*" "$off"
+        return 0
+    fi
+    "$@"
+}
+
+ask() {
+    [ "$YES" = 1 ] && return 0
+    [ "$DRY" = 1 ] && return 0
+    local reply
+    printf '%s [Y/n] ' "$1"
+    read -r reply || return 1
+    case "$reply" in [nN]*) return 1 ;; *) return 0 ;; esac
+}
+
+have() { command -v "$1" >/dev/null 2>&1; }
+
+#  ---- packages ----------------------------------------------------------
+#  Grouped so you can decline the parts you do not want. Everything in
+#  CORE is something the configs call by name; without it a feature is
+#  silently dead rather than broken loudly.
+
+PKG_CORE=(
+    hyprland xdg-desktop-portal-hyprland qt6-wayland
+    pipewire pipewire-pulse pipewire-alsa wireplumber libpulse
+    brightnessctl hypridle hyprsunset libnotify power-profiles-daemon polkit
+    networkmanager bluez bluez-utils blueman
+    cliphist wl-clipboard grim slurp
+    kitty git github-cli inotify-tools
+    inter-font noto-fonts noto-fonts-emoji ttf-jetbrains-mono-nerd
+    sound-theme-freedesktop xdg-user-dirs greetd
+    gnome-keyring libsecret
+)
+
+#  Monochrome GTK/Qt integration, from the theming work.
+PKG_THEME=(adw-gtk3 qt5ct qt6ct kvantum nwg-look)
+
+#  Your own applications, not needed by the shell.
+PKG_APPS=(firefox dolphin rofi telegram-desktop)
+
+#  Not in the official repos.
+PKG_AUR=(quickshell-git)
+
+if [ "$LIST_ONLY" = 1 ]; then
+    head_ "core (${#PKG_CORE[@]})";  printf '  %s\n' "${PKG_CORE[@]}"
+    head_ "theming (${#PKG_THEME[@]})"; printf '  %s\n' "${PKG_THEME[@]}"
+    head_ "apps (${#PKG_APPS[@]})";  printf '  %s\n' "${PKG_APPS[@]}"
+    head_ "AUR (${#PKG_AUR[@]})";    printf '  %s\n' "${PKG_AUR[@]}"
+    exit 0
+fi
+
+#  ---- sanity ------------------------------------------------------------
+
+[ "$(id -u)" = 0 ] && die "do not run this as root - it installs into \$HOME"
+have pacman || die "this is an Arch install script and pacman is not here"
+[ -d "$REPO/.config" ] || die "no .config/ above this script - run it from inside the dotfiles clone"
+#  Walking up from ~/.local/bin on an installed system lands on $HOME, and
+#  installing $HOME over itself is nonsense rather than a no-op.
+[ "$REPO" = "$HOME" ] && die "this is your live home, not a clone - clone the repo somewhere else and run it from there"
+
+head_ "mono install"
+say   "  repo    $REPO"
+say   "  home    $HOME"
+say   "  backup  $BACKUP"
+[ "$DRY" = 1 ] && note "dry run: nothing will change"
+
+#  ---- phase 1: packages -------------------------------------------------
+
+install_pacman() {
+    local -n list=$1
+    local missing=()
+    local p
+    for p in "${list[@]}"; do
+        pacman -Qq "$p" >/dev/null 2>&1 || missing+=("$p")
+    done
+    if [ "${#missing[@]}" = 0 ]; then
+        note "already installed"
+        return 0
+    fi
+    say "  missing: ${missing[*]}"
+    ask "  install these?" || { note "skipped"; return 0; }
+    run sudo pacman -S --needed "${missing[@]}"
+}
+
+aur_helper() {
+    local h
+    for h in paru yay; do
+        have "$h" && { printf '%s' "$h"; return 0; }
+    done
+    return 1
+}
+
+if [ "$DO_PKGS" = 1 ]; then
+    head_ "packages: core"
+    install_pacman PKG_CORE
+
+    head_ "packages: theming"
+    install_pacman PKG_THEME
+
+    head_ "packages: applications"
+    install_pacman PKG_APPS
+
+    head_ "packages: AUR"
+    if helper=$(aur_helper); then
+        say "  using $helper"
+        local_missing=()
+        for p in "${PKG_AUR[@]}"; do
+            pacman -Qq "$p" >/dev/null 2>&1 || local_missing+=("$p")
+        done
+        if [ "${#local_missing[@]}" = 0 ]; then
+            note "already installed"
+        elif ask "  install ${local_missing[*]}?"; then
+            run "$helper" -S --needed "${local_missing[@]}"
+        fi
+    else
+        say "  no AUR helper found. These are needed and are not in the repos:"
+        printf '    %s\n' "${PKG_AUR[@]}"
+        if ask "  install paru first?"; then
+            run sudo pacman -S --needed base-devel git
+            run git clone https://aur.archlinux.org/paru-bin.git /tmp/paru-bin
+            ( cd /tmp/paru-bin && run makepkg -si --noconfirm )
+            have paru && run paru -S --needed "${PKG_AUR[@]}"
+        else
+            note "install them yourself, then re-run with --no-packages"
+        fi
+    fi
+fi
+
+#  ---- phase 2: files ----------------------------------------------------
+#  Copied file by file so that anything of yours that the repo does not
+#  carry is left alone, and anything it does overwrite is backed up first.
+
+place() {
+    local rel=$1
+    local src="$REPO/$rel"
+    [ -e "$src" ] || return 0
+
+    local count=0 backed=0 f from to
+    while IFS= read -r -d '' f; do
+        from="$src/${f#./}"
+        to="$HOME/$rel/${f#./}"
+        if [ -e "$to" ]; then
+            if cmp -s "$from" "$to"; then
+                continue
+            fi
+            if [ "$DRY" = 0 ]; then
+                mkdir -p "$(dirname "$BACKUP/$rel/${f#./}")"
+                cp -a "$to" "$BACKUP/$rel/${f#./}"
+            fi
+            backed=$((backed + 1))
+        fi
+        if [ "$DRY" = 0 ]; then
+            mkdir -p "$(dirname "$to")"
+            cp -a "$from" "$to"
+        fi
+        count=$((count + 1))
+    done < <(cd "$src" && find . -type f -print0)
+
+    printf '  %-28s %4d files' "$rel" "$count"
+    [ "$backed" -gt 0 ] && printf '  (%d backed up)' "$backed"
+    printf '\n'
+}
+
+if [ "$DO_FILES" = 1 ]; then
+    head_ "files"
+    if ask "  copy the dotfiles into \$HOME?"; then
+        for rel in .config .local/bin .local/share/mono .local/state/mono; do
+            place "$rel"
+        done
+        if [ "$DRY" = 0 ] && [ -d "$HOME/.local/bin" ]; then
+            find "$HOME/.local/bin" -maxdepth 1 -name 'mono-*' -type f \
+                -exec chmod 755 {} +
+            note "made ~/.local/bin/mono-* executable"
+        fi
+        [ -d "$BACKUP" ] && note "replaced files are in $BACKUP"
+    else
+        note "skipped"
+    fi
+fi
+
+#  ---- phase 3: services -------------------------------------------------
+
+enable_system() {
+    local unit=$1
+    if systemctl is-enabled --quiet "$unit" 2>/dev/null; then
+        printf '  %-32s already enabled\n' "$unit"
+        return 0
+    fi
+    ask "  enable $unit?" && run sudo systemctl enable --now "$unit"
+}
+
+enable_user() {
+    local unit=$1
+    [ -f "$HOME/.config/systemd/user/$unit" ] || return 0
+    if systemctl --user is-enabled --quiet "$unit" 2>/dev/null; then
+        printf '  %-32s already enabled\n' "$unit"
+        return 0
+    fi
+    ask "  enable $unit?" && run systemctl --user enable --now "$unit"
+}
+
+if [ "$DO_SERVICES" = 1 ]; then
+    head_ "services"
+    enable_system NetworkManager
+    enable_system bluetooth
+    enable_system power-profiles-daemon
+    run systemctl --user daemon-reload
+    enable_user mono-dots-watch.service
+    enable_user mono-dots-sync.timer
+fi
+
+#  ---- phase 4: files outside $HOME --------------------------------------
+#  mono-dots mirrors /etc/greetd into ~/.config/mono/system so it can be
+#  tracked. Putting it back needs root, so it is a separate, asked-for step.
+
+if [ "$DO_FILES" = 1 ] && have mono-dots; then
+    head_ "system files"
+    if [ -d "$HOME/.config/mono/system" ]; then
+        mono-dots system list || true
+        say "  this writes to /etc and needs sudo."
+        if ask "  install the mirrored system files?"; then
+            run mono-dots system push
+        else
+            note "skipped - run \`mono-dots system push\` when ready"
+        fi
+    else
+        note "nothing mirrored in this repo"
+    fi
+fi
+
+#  ---- what is left -----------------------------------------------------
+#  Deliberately not automated: these live outside $HOME, and getting them
+#  wrong costs you a login rather than a feature.
+
+head_ "left for you"
+cat <<'EOF'
+  greetd is installed but NOT enabled, on purpose: enabling a display
+  manager before you have seen it work can leave you with no way to log
+  in. The config is already in place if you took the system files step
+  above. Check it from a TTY first:
+
+      qs -p /etc/greetd/mono-greeter     # look at it, Ctrl+C to quit
+      sudo systemctl enable greetd       # --now only once you are sure
+
+  Then, if you use the keyring unlock:
+
+      sudo cp /etc/pam.d/greetd /root/greetd.pam.bak
+      # add to /etc/pam.d/greetd:
+      #   auth     optional  pam_gnome_keyring.so
+      #   session  optional  pam_gnome_keyring.so auto_start
+
+  Cursor theme and any AUR extras are not handled here.
+EOF
+
+head_ "then"
+cat <<'EOF'
+  hyprctl reload                 if you are already in a session
+  qs -c mono                     start the shell
+  mono-dots doctor               check the dotfile repo is healthy
+  ALT+F1                         keybind cheat sheet
+EOF
+
+printf '\n'

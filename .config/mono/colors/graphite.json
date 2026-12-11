@@ -1,0 +1,39 @@
+{
+  "name": "graphite",
+  "bg": "#111111",
+  "bgAlt": "#171717",
+  "surface": "#1f1f1f",
+  "border": "#333333",
+  "borderActive": "#d6d6d6",
+  "fg": "#dcdcdc",
+  "fgDim": "#949494",
+  "fgFaint": "#565656",
+  "accent": "#f5f5f5",
+  "urgent": "#f0f0f0",
+  "urgentBg": "#2a2222",
+  "good": "#64925f",
+  "bad": "#b55454",
+  "terminal": {
+    "cursor": "#dcdcdc",
+    "selectionBg": "#333333",
+    "selectionFg": "#f5f5f5",
+    "ansi": [
+      "#1a1a1a",
+      "#ad6161",
+      "#82a072",
+      "#b0a062",
+      "#7090b3",
+      "#a080b3",
+      "#70a6a6",
+      "#c8c8c8",
+      "#454545",
+      "#ca7e7e",
+      "#9bba8d",
+      "#ccba7e",
+      "#8cacCc",
+      "#ba9ccc",
+      "#8cc2c2",
+      "#f4f4f4"
+    ]
+  }
+}

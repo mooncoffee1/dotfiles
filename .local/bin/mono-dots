@@ -1,0 +1,1359 @@
+#!/usr/bin/env python3
+"""mono-dots :: dotfile tracking for the mono desktop.
+
+Your config files never move. The repository is a bare git directory off in
+~/.local/share/mono-dots/repo.git whose work tree is your home directory, so
+~/.config/hypr/hyprland.lua IS the tracked file - not a copy of one, and not
+a symlink to one. Editing it is editing the repository.
+
+That is deliberate. The usual dotfile trick is to move files into a repo and
+symlink them back, and it breaks in two ways that are hard to debug: an app
+that saves atomically (write to a temp file, rename over the target) replaces
+your symlink with a regular file and quietly stops tracking, and losing the
+repo directory takes your real configs with it. Nothing here can do either.
+
+Everything is addressed by paths relative to your home directory.
+
+  mono-dots init                 create the repository
+  mono-dots scan                 what is in ~/.config, with sizes and risk
+  mono-dots include PATH...      start tracking
+  mono-dots exclude PATH...      stop tracking (leaves your files alone)
+  mono-dots list                 what is tracked
+  mono-dots status               what has changed since the last sync
+  mono-dots sync                 commit and push
+  mono-dots remote               sign in to GitHub and create the repo
+  mono-dots watch                commit on change, debounced
+  mono-dots doctor               check dependencies and scan for secrets
+
+Add --json to scan, list, status and doctor for machine-readable output.
+"""
+
+import argparse
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+HOME = Path.home()
+DATA = Path(os.environ.get("XDG_DATA_HOME") or HOME / ".local/share") / "mono-dots"
+CONF = Path(os.environ.get("XDG_CONFIG_HOME") or HOME / ".config") / "mono-dots"
+GITDIR = DATA / "repo.git"
+INCLUDE = CONF / "include"
+STATEFILE = DATA / "state.json"
+
+#  Files that live outside $HOME, so git cannot reach them. Each listed
+#  path is mirrored into MIRROR, which IS under $HOME and so can be tracked
+#  like anything else. /etc/greetd is the login screen: without it a fresh
+#  install boots to a TTY.
+SYSTEM_LIST = CONF / "system"
+MIRROR = (Path(os.environ.get("XDG_CONFIG_HOME") or HOME / ".config")
+          / "mono" / "system")
+SYSTEM_DEFAULT = ["/etc/greetd"]
+
+BRANCH = "main"
+
+#  Paths that hold credentials, session tokens or browser state. Including
+#  one needs --force, and even then the content scan still has to pass.
+RISK_PATTERNS = [
+    "gh", "gnupg", "gpg", "keyrings", "pulse", "op", "aws", "gcloud", "kube",
+    "rclone", "syncthing", "sops", "age", "pass", "password-store", "netrc",
+    "chromium", "google-chrome", "google-chrome-beta", "BraveSoftware",
+    "vivaldi", "microsoft-edge", "opera", "firefox", "mozilla", "thunderbird",
+    "discord", "vesktop", "Element", "Signal", "signal-desktop", "telegram",
+    "TelegramDesktop", "teams", "slack", "Slack", "skypeforlinux", "zoom",
+    "spotify", "Spotify", "session", "sessions", "cookies", "Cookies",
+    "lastpass", "bitwarden", "Bitwarden", "enpass", "keybase", "protonmail",
+]
+
+RISK_FILE_PATTERNS = [
+    re.compile(p, re.I) for p in [
+        r"(^|[._-])token", r"secret", r"credential", r"passwd", r"password",
+        r"\.pem$", r"\.key$", r"\.p12$", r"\.pfx$", r"\.keystore$",
+        r"^id_(rsa|dsa|ecdsa|ed25519)", r"\.kdbx$", r"cookies?(\.|$)",
+        r"\.netrc$", r"authinfo", r"\.gpg$", r"\.asc$",
+    ]
+]
+
+#  Things that are regenerated and only make the repository bigger.
+JUNK_NAMES = {
+    "Cache", "cache", "CacheStorage", "Code Cache", "CachedData",
+    "GPUCache", "ShaderCache", "GrShaderCache", "DawnCache",
+    "Crash Reports", "crashes", "logs", "Logs", "tmp", "Temp",
+    "Service Worker", "IndexedDB", "Local Storage", "blob_storage",
+    "component_crx_cache", "Default", "Singleton", "SingletonLock",
+}
+JUNK_SUFFIXES = (".log", ".sock", ".pid", ".lock", ".tmp", ".swp", ".old", ".bak")
+
+#  Shapes of real credentials. If one of these turns up in something staged
+#  for a commit, the sync stops rather than pushing it.
+SECRET_SHAPES = [
+    ("GitHub personal access token", re.compile(r"\bghp_[A-Za-z0-9]{36}\b")),
+    ("GitHub fine-grained token", re.compile(r"\bgithub_pat_[A-Za-z0-9_]{22,}")),
+    ("GitHub OAuth/app token", re.compile(r"\bgh[ousr]_[A-Za-z0-9]{36}\b")),
+    ("AWS access key id", re.compile(r"\bAKIA[0-9A-Z]{16}\b")),
+    ("private key block", re.compile(r"-----BEGIN (?:[A-Z ]+ )?PRIVATE KEY-----")),
+    ("Slack token", re.compile(r"\bxox[baprs]-[A-Za-z0-9-]{10,}")),
+    ("OpenAI-style key", re.compile(r"\bsk-[A-Za-z0-9]{32,}\b")),
+    ("Anthropic key", re.compile(r"\bsk-ant-[A-Za-z0-9_-]{20,}")),
+    ("GitLab token", re.compile(r"\bglpat-[A-Za-z0-9_-]{20,}")),
+    ("Google API key", re.compile(r"\bAIza[0-9A-Za-z_-]{35}\b")),
+    ("Stripe secret key", re.compile(r"\bsk_live_[0-9a-zA-Z]{24,}")),
+    ("generic bearer secret", re.compile(
+        r"(?i)\b(?:api[_-]?key|secret[_-]?key|access[_-]?token|client[_-]?secret)"
+        r"\b\s*[:=]\s*[\"']?[A-Za-z0-9_\-]{24,}")),
+]
+
+SCAN_MAX_BYTES = 512 * 1024
+
+#  Things a fresh install cannot do without, which are easy to forget
+#  because they are not in ~/.config where you go looking.
+ESSENTIALS = [
+    (".local/bin", "the mono-* scripts your keybinds call"),
+    (".local/state/mono", "colors.json, the colourscheme everything reads"),
+    (".config/systemd/user", "the auto-sync units"),
+    (".config/mono", "the mirrored copies of /etc files"),
+]
+
+
+#  ---- plumbing ----------------------------------------------------------
+
+class Fail(Exception):
+    pass
+
+
+def git(*args, check=True, capture=True, env=None):
+    cmd = ["git", "--git-dir", str(GITDIR), "--work-tree", str(HOME), *args]
+    e = dict(os.environ)
+    e.setdefault("GIT_TERMINAL_PROMPT", "0")
+    if env:
+        e.update(env)
+    r = subprocess.run(
+        cmd,
+        capture_output=capture,
+        text=True,
+        env=e,
+        #  Pathspecs are then always relative to the work tree, whatever
+        #  directory the caller happened to be sitting in.
+        cwd=str(HOME),
+    )
+    if check and r.returncode != 0:
+        err = (r.stderr or r.stdout or "").strip()
+        raise Fail(f"git {' '.join(args[:2])} failed: {err}")
+    return r
+
+
+def have(binary):
+    return shutil.which(binary) is not None
+
+
+def rel(path):
+    """A path argument from the command line, as a path relative to $HOME."""
+    p = Path(os.path.expanduser(str(path)))
+    if not p.is_absolute():
+        #  A bare name like "hypr" means ~/.config/hypr, which is what
+        #  anyone typing it actually means. Fall back to ~/<name> when that
+        #  is the one that exists.
+        in_config = HOME / ".config" / p
+        in_home = HOME / p
+        p = in_home if (not in_config.exists() and in_home.exists()) else in_config
+    try:
+        r = p.resolve().relative_to(HOME.resolve())
+    except ValueError:
+        raise Fail(f"{p} is outside your home directory")
+    s = str(r)
+    if s in (".", ""):
+        raise Fail("refusing to track your entire home directory")
+    return s
+
+
+def read_includes():
+    if not INCLUDE.exists():
+        return []
+    out = []
+    for line in INCLUDE.read_text().splitlines():
+        line = line.strip()
+        if line and not line.startswith("#"):
+            out.append(line)
+    return sorted(set(out))
+
+
+def write_includes(paths):
+    CONF.mkdir(parents=True, exist_ok=True)
+    body = "\n".join(sorted(set(paths)))
+    INCLUDE.write_text(
+        "#  Paths tracked by mono-dots, relative to your home directory.\n"
+        "#  Edit with `mono-dots include` / `mono-dots exclude`.\n"
+        + body + ("\n" if body else "")
+    )
+
+
+def load_state():
+    if STATEFILE.exists():
+        try:
+            return json.loads(STATEFILE.read_text())
+        except (ValueError, OSError):
+            pass
+    return {}
+
+
+def save_state(**kw):
+    st = load_state()
+    st.update(kw)
+    DATA.mkdir(parents=True, exist_ok=True)
+    STATEFILE.write_text(json.dumps(st, indent=2) + "\n")
+
+
+#  ---- the ignore file ---------------------------------------------------
+
+def build_exclude(paths):
+    """Ignore the whole home directory, then carve out the tracked paths.
+
+    git will not look inside an ignored directory, so every level on the way
+    down has to be un-ignored explicitly and then have its own contents
+    ignored again. Ancestors are emitted shallowest first so the later rule
+    always wins, and a directory that is itself tracked never gets its
+    contents re-ignored.
+    """
+    tracked = set(paths)
+    ancestors = {}
+    for p in paths:
+        parts = Path(p).parts
+        for i in range(1, len(parts)):
+            d = "/".join(parts[:i])
+            ancestors.setdefault(d, len(parts[:i]))
+
+    lines = [
+        "#  Generated by mono-dots. Do not edit; run `mono-dots include`.",
+        "/*",
+    ]
+    for d in sorted(ancestors, key=lambda d: (ancestors[d], d)):
+        lines.append(f"!/{d}/")
+        if d not in tracked:
+            lines.append(f"/{d}/*")
+    for p in sorted(paths):
+        suffix = "/" if (HOME / p).is_dir() else ""
+        lines.append(f"!/{p}{suffix}")
+
+    #  Regenerated junk, last so it wins over the un-ignore lines above.
+    #  Unanchored, so it matches at any depth inside a tracked path. The
+    #  explicit file list used for staging filters the same names, so both
+    #  passes agree on what is worth keeping.
+    lines.append("")
+    lines.append("#  Regenerated, never worth committing.")
+    for name in sorted(JUNK_NAMES):
+        lines.append(name.replace(" ", "[ ]") + "/")
+    for suffix in sorted(JUNK_SUFFIXES):
+        lines.append("*" + suffix)
+
+    #  A tracked directory shows up twice when it is also the ancestor of
+    #  another tracked path. Harmless to git, confusing to read.
+    seen = set()
+    unique = []
+    for line in lines:
+        if line in seen:
+            continue
+        seen.add(line)
+        unique.append(line)
+    return "\n".join(unique) + "\n"
+
+
+def refresh_exclude():
+    info = GITDIR / "info"
+    info.mkdir(parents=True, exist_ok=True)
+    (info / "exclude").write_text(build_exclude(read_includes()))
+
+
+#  ---- sizing and risk ---------------------------------------------------
+
+def measure(path):
+    """Bytes and file count under a path, skipping regenerated junk."""
+    p = HOME / path
+    if p.is_file():
+        try:
+            return p.stat().st_size, 1, 0
+        except OSError:
+            return 0, 0, 0
+    total = files = skipped = 0
+    for dirpath, dirnames, filenames in os.walk(p, onerror=lambda e: None):
+        pruned = [d for d in dirnames if d in JUNK_NAMES]
+        for d in pruned:
+            dirnames.remove(d)
+        skipped += len(pruned)
+        for name in filenames:
+            if name.endswith(JUNK_SUFFIXES) or name in JUNK_NAMES:
+                skipped += 1
+                continue
+            try:
+                total += os.stat(os.path.join(dirpath, name)).st_size
+                files += 1
+            except OSError:
+                pass
+    return total, files, skipped
+
+
+def risk_of(path):
+    """'' for fine, or a one-line reason to be careful."""
+    parts = Path(path).parts
+    for part in parts:
+        if part in RISK_PATTERNS:
+            return f"holds credentials or session state ({part})"
+    name = parts[-1] if parts else path
+    for pat in RISK_FILE_PATTERNS:
+        if pat.search(name):
+            return "the name suggests a key or token"
+    return ""
+
+
+def human(n):
+    if n < 1024:
+        return f"{n}B"
+    size = float(n)
+    for unit in ("K", "M", "G", "T"):
+        size /= 1024.0
+        if size < 1024 or unit == "T":
+            return f"{size:.1f}".rstrip("0").rstrip(".") + unit
+    return f"{size:.0f}T"
+
+
+#  ---- secret scanning ---------------------------------------------------
+
+def scan_secrets(paths):
+    """Look for credential shapes in the files about to be committed."""
+    hits = []
+    for path in paths:
+        p = HOME / path
+        candidates = []
+        if p.is_file():
+            candidates = [p]
+        elif p.is_dir():
+            for dirpath, dirnames, filenames in os.walk(p, onerror=lambda e: None):
+                for d in [d for d in dirnames if d in JUNK_NAMES]:
+                    dirnames.remove(d)
+                for name in filenames:
+                    if not name.endswith(JUNK_SUFFIXES):
+                        candidates.append(Path(dirpath) / name)
+        for f in candidates:
+            try:
+                if f.is_symlink() or not f.is_file() or f.stat().st_size > SCAN_MAX_BYTES:
+                    continue
+                text = f.read_text(errors="strict")
+            except (OSError, UnicodeDecodeError):
+                continue
+            for label, pat in SECRET_SHAPES:
+                m = pat.search(text)
+                if m:
+                    try:
+                        where = str(f.relative_to(HOME))
+                    except ValueError:
+                        where = str(f)
+                    hits.append({"path": where, "kind": label,
+                                 "line": text[:m.start()].count("\n") + 1})
+                    break
+    return hits
+
+
+#  ---- commands ----------------------------------------------------------
+
+def tracked_files(includes):
+    """Every file under the tracked paths that is worth committing.
+
+    Built here rather than left to git, because a per-directory .gitignore
+    outranks our own exclude file: a config directory copied out of somebody
+    else's GitHub repo often still carries their .gitignore, and git then
+    silently skips the files and reports nothing to commit. Ticking a path is
+    the instruction to track it, so the explicit list wins. Regenerated junk
+    and any nested .git are still left out.
+    """
+    out = []
+    for path in includes:
+        p = HOME / path
+        if p.is_file():
+            out.append(path)
+            continue
+        if not p.is_dir():
+            continue
+        for dirpath, dirnames, filenames in os.walk(p, onerror=lambda e: None):
+            dirnames[:] = [d for d in dirnames
+                           if d not in JUNK_NAMES and d != ".git"]
+            for name in filenames:
+                if name in JUNK_NAMES or name.endswith(JUNK_SUFFIXES):
+                    continue
+                f = Path(dirpath) / name
+                try:
+                    out.append(str(f.relative_to(HOME)))
+                except ValueError:
+                    pass
+    return out
+
+
+def stage(includes):
+    """Stage the tracked paths. Returns a list of (path, error)."""
+    problems = []
+
+    #  First pass: -A records deletions, and takes everything git is happy
+    #  with. A path that was removed and never tracked makes git reject the
+    #  whole pathspec, so fall back to one at a time.
+    r = git("add", "-A", "--", *includes, check=False)
+    if r.returncode != 0:
+        for path in includes:
+            rr = git("add", "-A", "--", path, check=False)
+            if rr.returncode != 0:
+                problems.append((path, (rr.stderr or rr.stdout or "").strip()))
+
+    #  Second pass: the files git decided to skip. -f overrides the ignore
+    #  rules, which is the point - the include list already said yes.
+    files = tracked_files(includes)
+    for i in range(0, len(files), 200):
+        chunk = files[i:i + 200]
+        rr = git("add", "-f", "--", *chunk, check=False)
+        if rr.returncode != 0:
+            problems.append((chunk[0] + f" (+{len(chunk) - 1} more)",
+                             (rr.stderr or rr.stdout or "").strip()))
+    return problems
+
+
+def nested_repos(includes):
+    """git repositories inside or above the tracked paths.
+
+    A .git directory makes everything below it a separate repository, and
+    `git add` on a path inside one exits 0 and stages nothing: no error, no
+    output, no index entry. It is the quietest failure git has, and a
+    `git init` run once in ~/.config is enough to cause it for every tracked
+    path at the same time.
+    """
+    found = []
+    seen = set()
+
+    def note(d):
+        if d in seen:
+            return
+        seen.add(d)
+        if (d / ".git").exists():
+            try:
+                found.append(str(d.relative_to(HOME)) or ".")
+            except ValueError:
+                found.append(str(d))
+
+    for path in includes:
+        p = HOME / path
+
+        #  Above: anything from the tracked path up to the home directory.
+        cur = p
+        while True:
+            note(cur)
+            if cur == HOME or cur.parent == cur:
+                break
+            cur = cur.parent
+            if cur == HOME:
+                note(cur)
+                break
+
+        #  Below: a config directory cloned from someone else keeps its .git.
+        if p.is_dir():
+            for dirpath, dirnames, _ in os.walk(p, onerror=lambda e: None):
+                dirnames[:] = [d for d in dirnames if d not in JUNK_NAMES]
+                if ".git" in dirnames:
+                    note(Path(dirpath))
+    return sorted(found)
+
+
+def nested_ignores(includes):
+    """.gitignore files that outrank our exclude file.
+
+    A .gitignore inside a tracked path, or in its parent, beats
+    $GIT_DIR/info/exclude - so one of these is enough to make every tracked
+    file invisible to git while the directories themselves look fine.
+    """
+    found = []
+    seen = set()
+
+    def note(cand):
+        if cand.is_file() and cand not in seen:
+            seen.add(cand)
+            try:
+                found.append(str(cand.relative_to(HOME)))
+            except ValueError:
+                found.append(str(cand))
+
+    for path in includes:
+        p = HOME / path
+        #  Parents, up to but not including the home directory: a single
+        #  .gitignore in ~/.config would hide every tracked path at once.
+        for parent in p.parents:
+            if parent == HOME or HOME not in parent.parents and parent != HOME:
+                if parent == HOME:
+                    break
+            note(parent / ".gitignore")
+            if parent == HOME:
+                break
+        if p.is_dir():
+            for dirpath, dirnames, filenames in os.walk(p, onerror=lambda e: None):
+                dirnames[:] = [d for d in dirnames if d not in JUNK_NAMES]
+                if ".gitignore" in filenames:
+                    note(Path(dirpath) / ".gitignore")
+    return sorted(found)
+
+
+def read_system():
+    if not SYSTEM_LIST.exists():
+        return list(SYSTEM_DEFAULT)
+    out = []
+    for line in SYSTEM_LIST.read_text().splitlines():
+        line = line.strip()
+        if line and not line.startswith("#"):
+            out.append(line.rstrip("/") or "/")
+    return out
+
+
+def write_system(paths):
+    CONF.mkdir(parents=True, exist_ok=True)
+    body = "\n".join(sorted(set(paths)))
+    SYSTEM_LIST.write_text(
+        "#  Paths outside $HOME mirrored into ~/.config/mono/system so they\n"
+        "#  can be tracked. `mono-dots system push` copies them back.\n"
+        + body + ("\n" if body else "")
+    )
+
+
+def mirror_of(src):
+    """Where a system path is mirrored. /etc/greetd -> MIRROR/etc/greetd."""
+    return MIRROR / str(Path(src)).lstrip("/")
+
+
+def copy_tree(src, dst, sudo=False):
+    """cp -a src into dst, creating dst's parent. Returns (ok, message)."""
+    src, dst = Path(src), Path(dst)
+    if not src.exists():
+        return False, "does not exist"
+    pre = ["sudo"] if sudo else []
+    r = subprocess.run(pre + ["mkdir", "-p", str(dst.parent)],
+                       capture_output=True, text=True)
+    if r.returncode != 0:
+        return False, (r.stderr or "mkdir failed").strip()
+    #  Trailing /. so the contents land in dst rather than inside it.
+    source = str(src) + "/." if src.is_dir() else str(src)
+    r = subprocess.run(pre + ["cp", "-a", source, str(dst)],
+                       capture_output=True, text=True)
+    if r.returncode != 0:
+        return False, (r.stderr or "cp failed").strip()
+    return True, "ok"
+
+
+def system_pull(quiet=False, allow_sudo=True):
+    """Refresh the mirror from the live system paths.
+
+    Tried without sudo first: /etc/greetd is world readable in a normal
+    install, so the watcher and the timer can keep the mirror current with
+    nobody at the keyboard. sudo is only reached for when a plain read
+    genuinely cannot see the files, which never happens unattended.
+    """
+    changed = []
+    for src in read_system():
+        dst = mirror_of(src)
+        ok, msg = copy_tree(src, dst)
+        if not ok and allow_sudo and sys.stdin.isatty():
+            ok, msg = copy_tree(src, dst, sudo=True)
+            if ok:
+                #  Root just wrote into your home directory. Give it back.
+                subprocess.run(["sudo", "chown", "-R",
+                                f"{os.getuid()}:{os.getgid()}", str(dst)],
+                               capture_output=True)
+        if ok:
+            changed.append(src)
+            if not quiet:
+                print(f"pulled {src} -> ~/{dst.relative_to(HOME)}")
+        elif not quiet:
+            print(f"could not read {src}: {msg}", file=sys.stderr)
+    return changed
+
+
+def cmd_system(args):
+    paths = read_system()
+
+    if args.action == "list":
+        for src in paths:
+            dst = mirror_of(src)
+            state = "mirrored" if dst.exists() else "not yet pulled"
+            print(f"{src:<24} -> ~/{dst.relative_to(HOME)}   [{state}]")
+        return 0
+
+    if args.action == "add":
+        if not args.path:
+            raise Fail("`system add` needs a path")
+        for raw in args.path:
+            q = str(Path(raw).resolve()).rstrip("/")
+            if not Path(q).exists():
+                raise Fail(f"{q} does not exist")
+            if q not in paths:
+                paths.append(q)
+        write_system(paths)
+        for raw in args.path:
+            print(f"mirroring {raw}")
+        return 0 if system_pull() else 1
+
+    if args.action == "remove":
+        for raw in args.path or []:
+            q = str(Path(raw).resolve()).rstrip("/")
+            if q in paths:
+                paths.remove(q)
+                print(f"no longer mirroring {q}")
+        write_system(paths)
+        return 0
+
+    if args.action == "pull":
+        return 0 if system_pull() else 1
+
+    if args.action == "push":
+        #  Writing to /etc always needs root and always needs a person.
+        rc = 0
+        for src in paths:
+            dst = mirror_of(src)
+            if not dst.exists():
+                print(f"nothing mirrored for {src} - pull first", file=sys.stderr)
+                rc = 1
+                continue
+            ok, msg = copy_tree(dst, src, sudo=True)
+            print(f"{'pushed' if ok else 'FAILED'} ~/{dst.relative_to(HOME)}"
+                  f" -> {src}" + ("" if ok else f": {msg}"))
+            if not ok:
+                rc = 1
+        if rc == 0:
+            print("\nrestart what you changed, e.g. `sudo systemctl restart greetd`")
+        return rc
+
+    raise Fail(f"unknown action: {args.action}")
+
+
+def ensure_config():
+    """Make the repository's config match how the repository is actually used.
+
+    `git init --bare` marks the repo bare. It is not: it has a work tree -
+    your home directory - reached with --work-tree. Older git let that
+    contradiction slide; git 2.56 does not. It accepts `git add`, exits 0,
+    and writes no index at all, which is the worst failure mode available:
+    success with nothing to show for it.
+
+    Declaring the truth - not bare, work tree here - is the supported shape,
+    the same one `git init --separate-git-dir` produces. Run on every
+    command, so a repository created by an older version is repaired in
+    place without anything to re-do.
+    """
+    if git("config", "--local", "--get", "core.bare",
+           check=False).stdout.strip() != "false":
+        git("config", "--local", "core.bare", "false", check=False)
+
+    want = str(HOME)
+    if git("config", "--local", "--get", "core.worktree",
+           check=False).stdout.strip() != want:
+        git("config", "--local", "core.worktree", want, check=False)
+
+    #  An empty value here is not "no excludes file", it is an invalid path.
+    r = git("config", "--local", "--get", "core.excludesfile", check=False)
+    if r.returncode == 0 and not r.stdout.strip():
+        git("config", "--local", "--unset", "core.excludesfile", check=False)
+
+
+def has_commits():
+    return git("rev-parse", "--verify", "-q", "HEAD", check=False).returncode == 0
+
+
+def ignored_paths(paths):
+    """Which tracked paths git is ignoring, and the rule doing it.
+
+    check-ignore names the file and line of the rule, which turns "my files
+    are not showing up" into something you can actually read.
+    """
+    out = []
+    for path in paths:
+        if not (HOME / path).exists():
+            continue
+        r = git("check-ignore", "-v", "--no-index", "--", path, check=False)
+        if r.returncode > 1:
+            #  Not "no rule matched" - git itself failed. Surface it.
+            out.append((path, "check-ignore failed: "
+                        + ((r.stderr or r.stdout).strip() or "unknown")))
+            continue
+        if r.returncode != 0 or not r.stdout.strip():
+            continue
+        #  -v prints "source:line:pattern\tpath". check-ignore exits 0 for
+        #  ANY matching rule, negations included - and a "!" rule is what
+        #  makes a path visible, not hidden. Reporting those would flag
+        #  every correctly tracked path.
+        field = r.stdout.strip().splitlines()[0].split("\t")[0]
+        parts = field.split(":", 2)
+        pattern = parts[2] if len(parts) == 3 else field
+        if pattern.startswith("!"):
+            continue
+        out.append((path, field))
+    return out
+
+
+def cmd_init(args):
+    if (GITDIR / "HEAD").exists():
+        print(f"repository already at {GITDIR}")
+    else:
+        GITDIR.parent.mkdir(parents=True, exist_ok=True)
+        subprocess.run(["git", "init", "--bare", "-q", "--initial-branch", BRANCH,
+                        str(GITDIR)], check=True)
+        print(f"created {GITDIR}")
+    #  The repository has a work tree, so say so before anything else runs.
+    ensure_config()
+
+    #  Never scan the whole of $HOME for untracked files: with a work tree
+    #  this big that would be unusable, and nothing here needs it.
+    git("config", "status.showUntrackedFiles", "no")
+    git("config", "push.default", "current")
+
+    #  A bare repository inherits nothing, and a commit with no identity
+    #  fails outright. Only filled in if git cannot already answer.
+    for key, fallback in (("user.name", os.environ.get("USER") or "mono"),
+                          ("user.email", (os.environ.get("USER") or "mono")
+                           + "@" + (os.uname().nodename or "localhost"))):
+        if not git("config", key, check=False).stdout.strip():
+            git("config", key, fallback)
+            print(f"set {key} = {fallback}")
+
+    refresh_exclude()
+    if not INCLUDE.exists():
+        write_includes([])
+    print("work tree: " + str(HOME))
+    return 0
+
+
+def require_repo():
+    if not (GITDIR / "HEAD").exists():
+        raise Fail("no repository yet - run `mono-dots init` first")
+    ensure_config()
+
+
+def cmd_scan(args):
+    base = HOME / ".config"
+    rows = []
+    tracked = set(read_includes())
+    if base.is_dir():
+        for entry in sorted(base.iterdir(), key=lambda e: e.name.lower()):
+            path = f".config/{entry.name}"
+            size, files, skipped = measure(path)
+            rows.append({
+                "path": path,
+                "name": entry.name,
+                "dir": entry.is_dir(),
+                "bytes": size,
+                "files": files,
+                "skipped": skipped,
+                "risk": risk_of(path),
+                "junk": entry.name in JUNK_NAMES,
+                "tracked": path in tracked,
+            })
+    #  Tracked paths from elsewhere in $HOME still belong in the list.
+    for path in sorted(tracked):
+        if not path.startswith(".config/"):
+            size, files, skipped = measure(path)
+            rows.append({
+                "path": path, "name": path, "dir": (HOME / path).is_dir(),
+                "bytes": size, "files": files, "skipped": skipped,
+                "risk": risk_of(path), "junk": False, "tracked": True,
+            })
+    if args.json:
+        print(json.dumps({"entries": rows}, indent=None))
+        return 0
+    for r in rows:
+        mark = "x" if r["tracked"] else " "
+        flag = "  !! " + r["risk"] if r["risk"] else ""
+        print(f"[{mark}] {r['name']:<28} {human(r['bytes']):>7} "
+              f"{r['files']:>5} files{flag}")
+    return 0
+
+
+def cmd_include(args):
+    require_repo()
+    includes = read_includes()
+    added, refused = [], []
+    for raw in args.paths:
+        path = rel(raw)
+        if not (HOME / path).exists():
+            refused.append((path, "does not exist"))
+            continue
+        if path in includes:
+            continue
+        #  A directory already carries everything under it, so tracking a
+        #  subdirectory of one adds nothing and makes the list misleading.
+        covered = next((t for t in includes
+                        if path.startswith(t.rstrip("/") + "/")), None)
+        if covered:
+            refused.append((path, f"already covered by {covered}"))
+            continue
+        reason = risk_of(path)
+        if reason and not args.force:
+            refused.append((path, reason + " - pass --force if you mean it"))
+            continue
+        includes.append(path)
+        added.append(path)
+
+    for path, why in refused:
+        print(f"skipped {path}: {why}", file=sys.stderr)
+    if not added:
+        return 1 if refused else 0
+
+    write_includes(includes)
+    refresh_exclude()
+    for path in added:
+        print(f"tracking {path}")
+    if not args.no_sync:
+        return do_sync(f"track {', '.join(added)}", force=args.force)
+    return 0
+
+
+def cmd_exclude(args):
+    require_repo()
+    includes = read_includes()
+    dropped = []
+    for raw in args.paths:
+        path = rel(raw)
+        if path in includes:
+            includes.remove(path)
+            dropped.append(path)
+        else:
+            print(f"{path} was not tracked", file=sys.stderr)
+    if not dropped:
+        return 1
+    write_includes(includes)
+    refresh_exclude()
+    for path in dropped:
+        #  --cached: git forgets the file, the file stays on disk.
+        git("rm", "-r", "--cached", "-q", "--ignore-unmatch", "--", path, check=False)
+        print(f"stopped tracking {path} (your files are untouched)")
+    if not args.no_sync:
+        return do_sync(f"stop tracking {', '.join(dropped)}")
+    return 0
+
+
+def cmd_list(args):
+    includes = read_includes()
+    if args.json:
+        print(json.dumps({"include": includes}))
+        return 0
+    for p in includes:
+        print(p)
+    return 0
+
+
+def repo_state():
+    require_repo()
+    includes = read_includes()
+    st = {
+        "include": includes,
+        "gitdir": str(GITDIR),
+        "branch": "",
+        "remote": "",
+        "commits": 0,
+        "dirty": [],
+        "ahead": 0,
+        "last_sync": load_state().get("last_sync", 0),
+        "last_error": load_state().get("last_error", ""),
+    }
+    r = git("rev-parse", "--abbrev-ref", "HEAD", check=False)
+    st["branch"] = (r.stdout or "").strip() if r.returncode == 0 else BRANCH
+    r = git("remote", "get-url", "origin", check=False)
+    if r.returncode == 0:
+        st["remote"] = r.stdout.strip()
+    r = git("rev-list", "--count", "HEAD", check=False)
+    if r.returncode == 0:
+        st["commits"] = int((r.stdout or "0").strip() or 0)
+    if includes:
+        #  The repository sets status.showUntrackedFiles=no so that a bare
+        #  `git status` does not crawl the whole home directory. Here the
+        #  pathspec bounds the walk, and a file that has never been
+        #  committed is exactly what we need to see.
+        r = git("status", "--porcelain", "--untracked-files=all",
+                "--", *includes, check=False)
+        st["dirty"] = [l[3:] for l in (r.stdout or "").splitlines() if l.strip()]
+    if st["remote"]:
+        r = git("rev-list", "--count", f"origin/{st['branch']}..HEAD", check=False)
+        if r.returncode == 0:
+            st["ahead"] = int((r.stdout or "0").strip() or 0)
+    return st
+
+
+def cmd_status(args):
+    st = repo_state()
+    if args.json:
+        print(json.dumps(st))
+        return 0
+    print(f"repository  {st['gitdir']}")
+    print(f"branch      {st['branch']}  ({st['commits']} commits)")
+    print(f"remote      {st['remote'] or '-- none, run `mono-dots remote`'}")
+    print(f"tracked     {len(st['include'])} paths")
+    if st["last_sync"]:
+        ago = int(time.time() - st["last_sync"])
+        print(f"last sync   {ago // 60}m {ago % 60}s ago")
+    if st["ahead"]:
+        print(f"unpushed    {st['ahead']} commits")
+    if st["dirty"]:
+        print(f"changed     {len(st['dirty'])} files")
+        for f in st["dirty"][:20]:
+            print(f"            {f}")
+        if len(st["dirty"]) > 20:
+            print(f"            ... and {len(st['dirty']) - 20} more")
+    else:
+        print("changed     nothing")
+    if st["last_error"]:
+        print(f"last error  {st['last_error']}")
+    return 0
+
+
+def do_sync(message=None, force=False, push=True):
+    require_repo()
+    includes = read_includes()
+    if not includes:
+        print("nothing is tracked yet - run `mono-dots include <path>`",
+              file=sys.stderr)
+        return 1
+
+    refresh_exclude()
+
+    #  If the mirror is inside something tracked, bring it up to date before
+    #  committing: a greeter edited with sudo in /etc would otherwise never
+    #  reach the repository. Best effort and never with sudo - this runs
+    #  from a timer with nobody watching.
+    try:
+        rel = str(MIRROR.relative_to(HOME))
+        if any(rel == t or rel.startswith(t.rstrip("/") + "/")
+               for t in includes):
+            system_pull(quiet=True, allow_sudo=False)
+    except ValueError:
+        pass
+
+    if not force:
+        hits = scan_secrets(includes)
+        if hits:
+            print("refusing to commit: this looks like real credentials.",
+                  file=sys.stderr)
+            for h in hits[:20]:
+                print(f"  {h['path']}:{h['line']}  {h['kind']}", file=sys.stderr)
+            print("\nStop tracking that path, or pass --force if you are "
+                  "certain it is safe.", file=sys.stderr)
+            save_state(last_error="blocked: possible secrets")
+            return 2
+
+    problems = stage(includes)
+
+    if has_commits():
+        changed = git("diff", "--cached", "--quiet", check=False).returncode != 0
+    else:
+        #  There is no HEAD to diff against, and what `diff --cached` does
+        #  with a missing HEAD has varied between git versions. Anything in
+        #  the index is a change when the repository is empty, so ask the
+        #  index directly instead of depending on that.
+        changed = bool(git("ls-files", "--cached", check=False).stdout.strip())
+
+    #  Nothing staged and nothing in the repository means the tracked paths
+    #  never reached git at all. Say which rule is hiding them rather than
+    #  reporting "nothing to commit" and then failing to push an empty branch.
+    if not changed and not has_commits():
+        print("nothing was staged, and the repository has no commits yet.",
+              file=sys.stderr)
+        print(f"  explicit file list: {len(tracked_files(includes))} files",
+              file=sys.stderr)
+        for d in nested_repos(includes):
+            where = "your home directory" if d == "." else d
+            print(f"  {where} is itself a git repository - git stages "
+                  f"nothing from inside one", file=sys.stderr)
+        for path, err in problems:
+            print(f"  {path}: {err}", file=sys.stderr)
+        for path, rule in ignored_paths(includes):
+            print(f"  {path} is ignored by: {rule}", file=sys.stderr)
+        missing = [p for p in includes if not (HOME / p).exists()]
+        for path in missing:
+            print(f"  {path} does not exist", file=sys.stderr)
+        print("\nRun `mono-dots doctor` for the whole picture.", file=sys.stderr)
+        save_state(last_error="nothing staged; see `mono-dots doctor`")
+        return 4
+
+    if changed:
+        msg = message or ("mono-dots: " + time.strftime("%Y-%m-%d %H:%M"))
+        git("commit", "-q", "-m", msg)
+        print(f"committed: {msg}")
+    else:
+        print("nothing to commit")
+
+    if push:
+        r = git("remote", "get-url", "origin", check=False)
+        if r.returncode != 0:
+            print("no remote yet - run `mono-dots remote` to create one",
+                  file=sys.stderr)
+            save_state(last_sync=int(time.time()), last_error="no remote")
+            return 0
+        if not has_commits():
+            print("nothing committed yet, so there is nothing to push",
+                  file=sys.stderr)
+            save_state(last_sync=int(time.time()),
+                       last_error="nothing committed yet")
+            return 4
+        branch = (git("rev-parse", "--abbrev-ref", "HEAD", check=False).stdout
+                  or BRANCH).strip() or BRANCH
+        r = git("push", "-u", "origin", branch, check=False)
+        if r.returncode != 0:
+            err = (r.stderr or r.stdout or "").strip().splitlines()
+            tail = err[-1] if err else "push failed"
+            print(f"push failed: {tail}", file=sys.stderr)
+            save_state(last_sync=int(time.time()), last_error=tail)
+            return 3
+        print("pushed")
+
+    save_state(last_sync=int(time.time()), last_error="")
+    return 0
+
+
+def cmd_sync(args):
+    return do_sync(args.message, force=args.force, push=not args.no_push)
+
+
+def cmd_remote(args):
+    require_repo()
+    if not have("gh"):
+        raise Fail("github-cli is not installed - `sudo pacman -S github-cli`")
+
+    r = subprocess.run(["gh", "auth", "status"], capture_output=True, text=True)
+    if r.returncode != 0:
+        print("opening your browser to sign in to GitHub...")
+        #  --web prints a one-time code and opens github.com/login/device.
+        r = subprocess.run(["gh", "auth", "login", "--web",
+                            "--git-protocol", "https", "--hostname", "github.com"])
+        if r.returncode != 0:
+            raise Fail("GitHub sign-in did not complete")
+
+    user = subprocess.run(["gh", "api", "user", "--jq", ".login"],
+                          capture_output=True, text=True)
+    if user.returncode != 0:
+        raise Fail("could not read your GitHub account: " + user.stderr.strip())
+    login = user.stdout.strip()
+    name = args.name
+    full = f"{login}/{name}"
+
+    exists = subprocess.run(["gh", "repo", "view", full],
+                            capture_output=True, text=True).returncode == 0
+    if exists:
+        print(f"{full} already exists, using it")
+    else:
+        vis = "--public" if args.public else "--private"
+        r = subprocess.run(["gh", "repo", "create", name, vis,
+                            "--description", "mono desktop configuration"],
+                           capture_output=True, text=True)
+        if r.returncode != 0:
+            raise Fail("could not create the repository: " +
+                       (r.stderr or r.stdout).strip())
+        print(f"created {full} ({'public' if args.public else 'private'})")
+
+    url = f"https://github.com/{full}.git"
+    if git("remote", "get-url", "origin", check=False).returncode == 0:
+        git("remote", "set-url", "origin", url)
+    else:
+        git("remote", "add", "origin", url)
+    print(f"remote  {url}")
+
+    #  gh installs a git credential helper, so the push needs no token here.
+    return do_sync("mono-dots: initial import") if args.sync else 0
+
+
+def include_stamp():
+    try:
+        return INCLUDE.stat().st_mtime_ns
+    except OSError:
+        return 0
+
+
+def cmd_watch(args):
+    """Commit when a tracked file changes, once the dust has settled.
+
+    Re-reads the include list whenever it changes, so tracking something new
+    in the picker takes effect without restarting the service. Waits rather
+    than failing when nothing is tracked yet, so this can be enabled before
+    the first path is ever chosen.
+    """
+    require_repo()
+    if not have("inotifywait"):
+        raise Fail("inotify-tools is not installed - `sudo pacman -S inotify-tools`")
+
+    while True:
+        includes = read_includes()
+        targets = [str(HOME / p) for p in includes if (HOME / p).exists()]
+        if not targets:
+            print("nothing tracked yet, waiting", flush=True)
+            time.sleep(args.idle)
+            continue
+
+        stamp = include_stamp()
+        watched = targets + ([str(INCLUDE)] if INCLUDE.exists() else [])
+        print(f"watching {len(targets)} paths, {args.debounce}s debounce",
+              flush=True)
+
+        proc = subprocess.Popen(
+            ["inotifywait", "-m", "-r", "-q",
+             "-e", "close_write", "-e", "move", "-e", "create", "-e", "delete",
+             "--exclude", r"(/\.git/|/Cache/|\.swp$|\.tmp$|~$|/\.#)",
+             *watched],
+            stdout=subprocess.PIPE, text=True,
+        )
+        try:
+            while True:
+                line = proc.stdout.readline()
+                if not line:
+                    break
+
+                #  Wait for the filesystem to go quiet before committing. One
+                #  editor save emits several events and a package upgrade
+                #  emits hundreds; anything still arriving pushes the
+                #  deadline back out.
+                deadline = time.time() + args.debounce
+                while time.time() < deadline:
+                    time.sleep(0.5)
+                    drained = False
+                    while select_readable(proc.stdout):
+                        if not proc.stdout.readline():
+                            break
+                        drained = True
+                    if drained:
+                        deadline = time.time() + args.debounce
+
+                #  The list itself changed: start over on the new set.
+                if include_stamp() != stamp:
+                    print("include list changed, re-reading", flush=True)
+                    break
+
+                try:
+                    do_sync(push=not args.no_push)
+                except Fail as e:
+                    print(f"sync failed: {e}", file=sys.stderr, flush=True)
+        except KeyboardInterrupt:
+            return 0
+        finally:
+            proc.terminate()
+            try:
+                proc.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+
+
+def select_readable(stream):
+    import select
+    r, _, _ = select.select([stream], [], [], 0)
+    return bool(r)
+
+
+def stage_probe(includes):
+    """What `git add` would actually do, without doing it.
+
+    Everything else in doctor is inference. This asks git directly, which is
+    the only answer that counts when a sync reports nothing to commit.
+    """
+    if not includes:
+        return {"exit": 0, "would_add": 0, "error": "", "sample": [],
+                "listed": 0, "list_sample": []}
+
+    #  Pass 1, as `sync` runs it: respects every ignore rule.
+    r = git("add", "-An", "--", *includes, check=False)
+    lines = [l for l in (r.stdout or "").splitlines() if l.strip()]
+
+    #  Pass 2, as `sync` runs it: the explicit list, forced. This is the one
+    #  that matters, and the one whose emptiness would explain a sync that
+    #  stages nothing while reporting no errors at all.
+    files = tracked_files(includes)
+    forced = []
+    ferr = ""
+    for i in range(0, len(files), 200):
+        rr = git("add", "-Anf", "--", *files[i:i + 200], check=False)
+        forced += [l for l in (rr.stdout or "").splitlines() if l.strip()]
+        if rr.returncode != 0 and not ferr:
+            ferr = (rr.stderr or rr.stdout or "").strip()
+
+    return {
+        "exit": r.returncode,
+        "would_add": len(lines) + len(forced),
+        "error": (r.stderr or "").strip() or ferr,
+        "sample": (lines + forced)[:5],
+        "listed": len(files),
+        "list_sample": files[:3],
+    }
+
+
+def cmd_doctor(args):
+    out = {"deps": {}, "repo": False, "secrets": [], "include": read_includes()}
+    for binary, why in [("git", "required"), ("gh", "GitHub sign-in"),
+                        ("inotifywait", "auto-sync watcher")]:
+        out["deps"][binary] = have(binary)
+    out["repo"] = (GITDIR / "HEAD").exists()
+    if out["repo"]:
+        #  Repair first, then report: doctor should leave the repository in
+        #  a working state, not just describe a broken one.
+        ensure_config()
+    out["commits"] = has_commits() if out["repo"] else False
+    out["bare"] = (git("config", "--local", "--get", "core.bare",
+                       check=False).stdout.strip() if out["repo"] else "")
+    out["worktree"] = (git("config", "--local", "--get", "core.worktree",
+                           check=False).stdout.strip() if out["repo"] else "")
+    out["ignored"] = ignored_paths(out["include"]) if out["repo"] else []
+    out["missing"] = [p for p in out["include"] if not (HOME / p).exists()]
+    out["stage"] = stage_probe(out["include"]) if out["repo"] else {}
+    out["nested"] = nested_ignores(out["include"])
+    out["repos"] = nested_repos(out["include"]) if out["repo"] else []
+    if out["include"]:
+        out["secrets"] = scan_secrets(out["include"])
+    if args.json:
+        print(json.dumps(out))
+        return 0
+    for binary, ok in out["deps"].items():
+        print(f"{'ok  ' if ok else 'MISS'} {binary}")
+    print(f"{'ok  ' if out['repo'] else 'MISS'} repository at {GITDIR}")
+    if out["repo"]:
+        good = out["bare"] == "false" and out["worktree"] == str(HOME)
+        print(f"{'ok  ' if good else 'STOP'} core.bare={out['bare'] or 'unset'} "
+              f"core.worktree={out['worktree'] or 'unset'}"
+              + ("" if good else "  <- a repo claiming to be bare stages nothing"))
+    print(f"{'ok  ' if out['commits'] else 'MISS'} at least one commit")
+    for path, rule in out["ignored"]:
+        print(f"STOP {path} is ignored by: {rule}")
+    if out["include"] and not out["ignored"]:
+        print(f"ok   all {len(out['include'])} tracked paths are visible to git")
+    for path in out["missing"]:
+        print(f"WARN {path} does not exist")
+
+    for d in out.get("repos", []):
+        where = "your home directory" if d == "." else d
+        print(f"STOP {where} is itself a git repository - git stages nothing "
+              f"from inside one")
+        slug = ("home" if d == "."
+                else d.strip("/").replace("/", "-").lstrip("."))
+        print(f"       move it aside:  mv {'~' if d == '.' else '~/' + d}"
+              f"/.git ~/{slug}-git-backup")
+    for g in out.get("nested", []):
+        #  Informational: it outranks our exclude file, but the explicit
+        #  file list goes around it either way. Not a fault on its own.
+        print(f"note {g} outranks our exclude file; overridden")
+    #  Tracked means covered: a path inside a tracked directory is fine.
+    covered = out["include"]
+    for path, why in ESSENTIALS:
+        if not (HOME / path).exists():
+            continue
+        if any(path == t or path.startswith(t.rstrip("/") + "/")
+               for t in covered):
+            continue
+        print(f"WARN {path} is not tracked - {why}")
+        print(f"       mono-dots include {path}")
+
+    probe = out.get("stage") or {}
+    if probe:
+        #  The number staging actually works from. Zero here, with paths
+        #  that exist, means the walk is failing rather than git refusing.
+        if probe.get("listed", 0) == 0 and out["include"]:
+            print("STOP the explicit file list is empty - nothing under the "
+                  "tracked paths was collected")
+        else:
+            print(f"ok   explicit file list: {probe.get('listed', 0)} files")
+            for f in probe.get("list_sample", []):
+                print(f"       {f}")
+        if probe["exit"] != 0 and probe.get("listed", 0) == 0:
+            print(f"STOP `git add` exits {probe['exit']}: "
+                  + (probe["error"].splitlines()[0] if probe["error"]
+                     else "no error message"))
+        elif probe["exit"] != 0:
+            #  Pass one refusing ignored paths is expected when a foreign
+            #  .gitignore is in play; pass two is what carries them.
+            print("ok   ignore rules refuse some paths; the forced pass "
+                  "covers them")
+        if probe["would_add"] == 0 and not out["commits"]:
+            print("STOP `git add` succeeds but would stage nothing, and "
+                  "nothing is committed")
+        else:
+            print(f"ok   `git add` would stage {probe['would_add']} files")
+            for line in probe["sample"]:
+                print(f"       {line}")
+    risky = [p for p in out["include"] if risk_of(p)]
+    for p in risky:
+        print(f"WARN {p}: {risk_of(p)}")
+    if out["secrets"]:
+        for h in out["secrets"]:
+            print(f"STOP {h['path']}:{h['line']}  {h['kind']}")
+    else:
+        print("ok   no credential shapes found in tracked files")
+    return 2 if out["secrets"] else (4 if out["ignored"] else 0)
+
+
+#  ---- entry point -------------------------------------------------------
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(prog="mono-dots", description=__doc__,
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = ap.add_subparsers(dest="cmd", required=True)
+
+    sub.add_parser("init", help="create the repository").set_defaults(fn=cmd_init)
+
+    p = sub.add_parser("scan", help="list ~/.config with sizes and risk")
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(fn=cmd_scan)
+
+    p = sub.add_parser("include", help="start tracking paths")
+    p.add_argument("paths", nargs="+")
+    p.add_argument("--force", action="store_true",
+                   help="track a path that looks like it holds credentials")
+    p.add_argument("--no-sync", action="store_true")
+    p.set_defaults(fn=cmd_include)
+
+    p = sub.add_parser("exclude", help="stop tracking paths")
+    p.add_argument("paths", nargs="+")
+    p.add_argument("--no-sync", action="store_true")
+    p.set_defaults(fn=cmd_exclude)
+
+    p = sub.add_parser("list", help="what is tracked")
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(fn=cmd_list)
+
+    p = sub.add_parser("status", help="what has changed")
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(fn=cmd_status)
+
+    p = sub.add_parser("sync", help="commit and push")
+    p.add_argument("-m", "--message")
+    p.add_argument("--force", action="store_true", help="skip the secret scan")
+    p.add_argument("--no-push", action="store_true")
+    p.set_defaults(fn=cmd_sync)
+
+    p = sub.add_parser("remote", help="sign in to GitHub and create the repo")
+    p.add_argument("--name", default="dotfiles")
+    p.add_argument("--public", action="store_true",
+                   help="create a public repository (private by default)")
+    p.add_argument("--no-sync", dest="sync", action="store_false")
+    p.set_defaults(fn=cmd_remote, sync=True)
+
+    p = sub.add_parser("watch", help="commit on change, debounced")
+    p.add_argument("--debounce", type=int, default=20,
+                   help="seconds of quiet before committing")
+    p.add_argument("--idle", type=int, default=30,
+                   help="seconds between checks while nothing is tracked")
+    p.add_argument("--no-push", action="store_true")
+    p.set_defaults(fn=cmd_watch)
+
+    p = sub.add_parser("system", help="mirror files from outside $HOME")
+    p.add_argument("action",
+                   choices=["list", "add", "remove", "pull", "push"])
+    p.add_argument("path", nargs="*")
+    p.set_defaults(fn=cmd_system)
+
+    p = sub.add_parser("doctor", help="check dependencies and scan for secrets")
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(fn=cmd_doctor)
+
+    args = ap.parse_args(argv)
+    try:
+        return args.fn(args)
+    except Fail as e:
+        print(f"mono-dots: {e}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,78 @@
+#!/usr/bin/env bash
+#  mono-session - everything that should come up with the Hyprland session
+#
+#  Called once from ~/.config/hypr/mono/autostart.lua. Safe to re-run: it
+#  does not start anything twice.
+
+set -u
+
+STATE="${XDG_STATE_HOME:-$HOME/.local/state}/mono"
+
+#  Make sure our own directory is reachable, both for the helpers below and
+#  for everything the session starts afterwards (the launcher inherits this).
+SELF_DIR="$(cd "$(dirname "$0")" && pwd)"
+case ":$PATH:" in
+    *":$SELF_DIR:"*) ;;
+    *) PATH="$SELF_DIR:$PATH" ;;
+esac
+export PATH
+
+log() { echo "mono-session: $*"; }
+
+#  1. Hand the session environment to systemd --user and D-Bus, so portals,
+#     screen sharing and user services see the Wayland display.
+vars=(WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE XDG_SESSION_DESKTOP HYPRLAND_INSTANCE_SIGNATURE)
+
+if command -v dbus-update-activation-environment >/dev/null 2>&1; then
+    dbus-update-activation-environment --systemd "${vars[@]}" >/dev/null 2>&1 || true
+fi
+systemctl --user import-environment "${vars[@]}" >/dev/null 2>&1 || true
+
+#  2. Make sure a colourscheme exists before the shell paints anything.
+if [ ! -f "$STATE/colors.json" ] && command -v mono-theme >/dev/null 2>&1; then
+    scheme="void"
+    [ -f "$STATE/current" ] && scheme="$(cat "$STATE/current")"
+    mono-theme "$scheme" >/dev/null 2>&1 || true
+fi
+
+#  3. Polkit agent, so graphical password prompts work.
+if ! pgrep -u "$USER" -f 'polkit.*agent' >/dev/null 2>&1; then
+    for agent in \
+        /usr/lib/hyprpolkitagent/hyprpolkitagent \
+        /usr/libexec/hyprpolkitagent \
+        /usr/lib/polkit-kde-authentication-agent-1 \
+        /usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1; do
+        if [ -x "$agent" ]; then
+            "$agent" >/dev/null 2>&1 &
+            break
+        fi
+    done
+fi
+
+#  4. The shell itself.
+if ! pgrep -u "$USER" -f 'quickshell.*-c mono|qs.*-c mono' >/dev/null 2>&1; then
+    if command -v qs >/dev/null 2>&1; then
+        qs -c mono -d >/dev/null 2>&1 &
+    elif command -v quickshell >/dev/null 2>&1; then
+        quickshell -c mono -d >/dev/null 2>&1 &
+    else
+        log "quickshell is not installed - no bar, launcher or lockscreen"
+    fi
+fi
+
+#  5. KDE Connect: activate its existing D-Bus service, no periodic scans.
+if command -v kdeconnect-indicator >/dev/null 2>&1; then
+    if ! pgrep -u "$UID" -f '(^|/)kdeconnect-indicator( |$)' >/dev/null 2>&1; then
+        kdeconnect-indicator >/dev/null 2>&1 &
+    fi
+elif command -v kdeconnect-cli >/dev/null 2>&1; then
+    kdeconnect-cli --list-devices >/dev/null 2>&1 &
+fi
+
+#  6. Optional extras, only if installed.
+if command -v cliphist >/dev/null 2>&1 && command -v wl-paste >/dev/null 2>&1; then
+    pgrep -u "$USER" -f 'wl-paste --watch cliphist' >/dev/null 2>&1 ||
+        wl-paste --watch cliphist store >/dev/null 2>&1 &
+fi
+
+exit 0

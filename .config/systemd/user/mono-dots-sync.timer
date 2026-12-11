@@ -1,0 +1,13 @@
+[Unit]
+Description=mono-dots: periodic commit and push
+
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec=1h
+#  Catch up after the laptop has been asleep rather than skipping the run.
+Persistent=true
+AccuracySec=2min
+RandomizedDelaySec=2min
+
+[Install]
+WantedBy=timers.target

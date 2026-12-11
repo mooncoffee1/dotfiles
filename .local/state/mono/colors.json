@@ -1,0 +1,39 @@
+{
+  "name": "void",
+  "bg": "#000000",
+  "bgAlt": "#0a0a0a",
+  "surface": "#141414",
+  "border": "#282828",
+  "borderActive": "#e8e8e8",
+  "fg": "#e8e8e8",
+  "fgDim": "#8c8c8c",
+  "fgFaint": "#4a4a4a",
+  "accent": "#ffffff",
+  "urgent": "#ffffff",
+  "urgentBg": "#1c1c1c",
+  "good": "#5f8f5f",
+  "bad": "#b04a4a",
+  "terminal": {
+    "cursor": "#e8e8e8",
+    "selectionBg": "#2a2a2a",
+    "selectionFg": "#ffffff",
+    "ansi": [
+      "#0a0a0a",
+      "#a85b5b",
+      "#7c9a6c",
+      "#ab9a5c",
+      "#6a8aad",
+      "#9a7aad",
+      "#6aa0a0",
+      "#c4c4c4",
+      "#3c3c3c",
+      "#c47878",
+      "#95b487",
+      "#c6b478",
+      "#86a6c6",
+      "#b496c6",
+      "#86bcbc",
+      "#f2f2f2"
+    ]
+  }
+}

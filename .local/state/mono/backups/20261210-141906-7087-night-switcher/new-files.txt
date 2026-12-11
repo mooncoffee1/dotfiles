@@ -1,0 +1,2 @@
+/home/nick/.config/quickshell/mono/services/NightLight.qml
+/home/nick/.config/quickshell/mono/modules/session/WindowSwitcher.qml

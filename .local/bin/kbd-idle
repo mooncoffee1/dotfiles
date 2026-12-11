@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+SVC=org.kde.Solid.PowerManagement
+OBJ=/org/kde/Solid/PowerManagement/Actions/KeyboardBrightnessControl
+IFACE=org.kde.Solid.PowerManagement.Actions.KeyboardBrightnessControl
+STATE="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/kbd-idle.level"
+
+get()  { busctl --user call "$SVC" "$OBJ" "$IFACE" keyboardBrightness | awk '{print $2}'; }
+put()  { busctl --user call "$SVC" "$OBJ" "$IFACE" setKeyboardBrightnessSilent i "$1" >/dev/null; }
+
+case "${1:-}" in
+  off)
+    level="$(get)"
+    [ "$level" -gt 0 ] && printf '%s' "$level" > "$STATE"
+    put 0
+    ;;
+  restore)
+    put "$(cat "$STATE" 2>/dev/null || echo 1)"
+    ;;
+  *) echo "usage: kbd-idle off|restore" >&2; exit 1 ;;
+esac
