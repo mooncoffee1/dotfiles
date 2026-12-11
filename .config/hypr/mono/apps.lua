@@ -23,7 +23,6 @@ M.cmd = {
     cheatsheet   = "qs -c mono ipc call cheatsheet toggle",
     dots         = "qs -c mono ipc call dots toggle",
     dnd          = "qs -c mono ipc call notifications dnd",
-    theme_next = bin .. "mono-theme next",
     bri_up     = bin .. "mono-bri up",
     bri_down   = bin .. "mono-bri down",
     kbd_up     = bin .. "mono-bri kbd-up",

@@ -20,7 +20,6 @@
 //    nightlight    toggle | get
 //    caffeine      toggle | get
 //    power         cycle | previous | get
-//    theme         current
 
 import QtQml
 import Quickshell
@@ -104,6 +103,44 @@ ShellRoot {
 
     BatteryAlerts {}
 
+    //  ---- one overlay at a time -----------------------------------------
+    //  Every one of these takes exclusive keyboard focus. Two open at once
+    //  means the top one is eating keys meant for the bottom one, and the
+    //  bottom one can only be dismissed by guessing which it is - so a
+    //  second one is refused until the first closes, by Escape, by Enter,
+    //  or by picking something. Closing is never refused.
+    //
+    //  RegionSelect calls its flag `active`; the rest use `isOpen`.
+    readonly property var overlays: [
+        { "name": "launcher", "item": launcher, "prop": "isOpen" },
+        { "name": "clipboard", "item": clipboard, "prop": "isOpen" },
+        { "name": "emoji", "item": emoji, "prop": "isOpen" },
+        { "name": "cheatsheet", "item": cheatsheet, "prop": "isOpen" },
+        { "name": "dots", "item": dots, "prop": "isOpen" },
+        { "name": "session", "item": sessionMenu, "prop": "isOpen" },
+        { "name": "notifications", "item": notifCentre, "prop": "isOpen" },
+        { "name": "screenshot", "item": screenshot, "prop": "active" }
+    ]
+
+    //  Name of whichever overlay currently holds the keyboard, or "".
+    function overlayOwner(): string {
+        for (let i = 0; i < shell.overlays.length; i++) {
+            const o = shell.overlays[i];
+            if (o.item && o.item[o.prop])
+                return o.name;
+        }
+        return "";
+    }
+
+    //  Whether `name` may open or toggle right now. Its own name passes, so
+    //  a toggle still closes what it opened.
+    function overlayFree(name: string): bool {
+        if (session.locked)
+            return false;
+        const owner = shell.overlayOwner();
+        return owner === "" || owner === name;
+    }
+
     //  ---- power profile follows the power source ------------------------
     //  On a real transition only. Logging in, reloading the shell, and the
     //  profile daemon answering late are none of them transitions, so the
@@ -167,11 +204,13 @@ ShellRoot {
         target: "launcher"
 
         function toggle(): void {
-            launcher.toggle();
+            if (shell.overlayFree("launcher"))
+                launcher.toggle();
         }
 
         function open(): void {
-            launcher.openLauncher();
+            if (shell.overlayFree("launcher"))
+                launcher.openLauncher();
         }
 
         function close(): void {
@@ -195,7 +234,8 @@ ShellRoot {
         target: "session"
 
         function menu(): void {
-            sessionMenu.toggle();
+            if (shell.overlayFree("session"))
+                sessionMenu.toggle();
         }
 
         function close(): void {
@@ -207,11 +247,13 @@ ShellRoot {
         target: "notifications"
 
         function toggle(): void {
-            notifCentre.toggle();
+            if (shell.overlayFree("notifications"))
+                notifCentre.toggle();
         }
 
         function open(): void {
-            notifCentre.open();
+            if (shell.overlayFree("notifications"))
+                notifCentre.open();
         }
 
         function clear(): void {
@@ -246,7 +288,8 @@ ShellRoot {
         target: "screenshot"
 
         function region(): void {
-            screenshot.start();
+            if (shell.overlayFree("screenshot"))
+                screenshot.start();
         }
 
         function screen(): void {
@@ -258,7 +301,8 @@ ShellRoot {
         target: "clipboard"
 
         function toggle(): void {
-            clipboard.toggle();
+            if (shell.overlayFree("clipboard"))
+                clipboard.toggle();
         }
     }
 
@@ -266,7 +310,8 @@ ShellRoot {
         target: "emoji"
 
         function toggle(): void {
-            emoji.toggle();
+            if (shell.overlayFree("emoji"))
+                emoji.toggle();
         }
     }
 
@@ -274,7 +319,7 @@ ShellRoot {
         target: "cheatsheet"
 
         function toggle(): void {
-            if (!session.locked)
+            if (shell.overlayFree("cheatsheet"))
                 cheatsheet.toggle();
         }
         function close(): void {
@@ -286,7 +331,7 @@ ShellRoot {
         target: "dots"
 
         function toggle(): void {
-            if (!session.locked)
+            if (shell.overlayFree("dots"))
                 dots.toggle();
         }
         function close(): void {
@@ -394,13 +439,5 @@ ShellRoot {
         function cycle(): void { Profiles.cycle(false); }
         function previous(): void { Profiles.cycle(true); }
         function get(): string { return Profiles.label; }
-    }
-
-    IpcHandler {
-        target: "theme"
-
-        function current(): string {
-            return Theme.name;
-        }
     }
 }

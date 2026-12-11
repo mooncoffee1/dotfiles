@@ -101,7 +101,6 @@ hl.bind(mod .. " + Escape",  hl.dsp.exec_cmd(cmd.session_menu), { description = 
 hl.bind(mod ..  " + L", hl.dsp.exec_cmd(cmd.lock),         { description = "Lock now" })
 hl.bind(shift .. " + E",     hl.dsp.exit(),                    { description = "Exit Hyprland" })
 hl.bind(shift .. " + R",     hl.dsp.reload_config(),           { description = "Reload config" })
-hl.bind(shift .. " + T",     hl.dsp.exec_cmd(cmd.theme_next),  { description = "Next colourscheme" })
 
 ----------------------------------------------------------------- shell UI --
 
@@ -144,5 +143,4 @@ hl.bind("XF86AudioPause", hl.dsp.exec_cmd("playerctl play-pause"), { locked = tr
 -- MONO V4: internal display refresh rate
 hl.bind("F11", hl.dsp.exec_cmd('"$HOME"/.local/bin/mono-hz toggle'), { description = "Toggle 60/120 Hz" })
 
--- Keyboard colour picker
-hl.bind("SUPER + C", hl.dsp.exec_cmd("hyprpicker -a -n -r -l"), { description = "Color picker" })
+-- MONO: keyboard colour picker
