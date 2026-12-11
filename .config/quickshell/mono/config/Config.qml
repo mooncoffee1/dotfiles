@@ -192,10 +192,16 @@ Singleton {
     //  text-only for the same reason. Set this false for short app names
     //  instead, which stays monochrome and loads nothing.
     readonly property bool workspacePeekIcons: true
-    readonly property int workspacePeekMax: 4
-    readonly property int workspacePeekIconSize: 15
-    //  How small the number goes while peeking.
-    readonly property real workspacePeekScale: 0.7
+    readonly property int workspacePeekMax: 3
+    readonly property int workspacePeekIconSize: 12
+
+    //  Width of a workspace cell, in pixels, excluding the item padding.
+    //  Fixed on purpose: the cell has to hold a number sometimes and a row
+    //  of windows at others, and a cell that resized between them would
+    //  shove the rest of the bar sideways every time you touched the peek
+    //  key. It also stops the bar twitching when workspace 10 appears next
+    //  to workspace 9. Set 0 to size to content instead.
+    readonly property int workspaceWidth: 42
 
     //  ---- dotfiles --------------------------------------------------------
     //  The picker is a front end for the `mono-dots` CLI, which is where the

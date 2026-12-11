@@ -35,20 +35,37 @@ BarItem {
         if (raw === "")
             return "";
 
-        const named = Config.appNames[raw];
-        if (named !== undefined)
-            return String(named);
+        //  Case-insensitively: Telegram reports org.telegram.Desktop on
+        //  some builds and org.telegram.desktop on others, and an exact
+        //  match on one of them silently falls through to the generic
+        //  path on the other.
+        const lower = raw.toLowerCase();
+        const keys = Object.keys(Config.appNames);
+        for (let i = 0; i < keys.length; i++) {
+            if (keys[i] !== "" && keys[i].toLowerCase() === lower)
+                return String(Config.appNames[keys[i]]);
+        }
 
-        let name = raw;
-        //  Reverse-DNS ids: keep the last segment only.
-        const dot = name.lastIndexOf(".");
-        if (dot >= 0 && dot < name.length - 1 && name.indexOf(" ") < 0)
-            name = name.slice(dot + 1);
-        name = name.replace(/\.desktop$/i, "");
+        let name = raw.replace(/\.desktop$/i, "");
 
-        const byShortName = Config.appNames[name];
-        if (byShortName !== undefined)
-            return String(byShortName);
+        //  Reverse-DNS ids: the last segment is the name, unless the last
+        //  segment is a generic word - org.telegram.Desktop is Telegram,
+        //  not Desktop, which is where "DES" came from.
+        const generic = ["desktop", "app", "client", "gui", "bin", "linux",
+                         "gtk", "qt", "ui"];
+        const parts = name.split(".");
+        if (parts.length > 1 && name.indexOf(" ") < 0) {
+            let idx = parts.length - 1;
+            while (idx > 0 && generic.indexOf(parts[idx].toLowerCase()) >= 0)
+                idx -= 1;
+            name = parts[idx];
+        }
+
+        const short = name.toLowerCase();
+        for (let i = 0; i < keys.length; i++) {
+            if (keys[i] !== "" && keys[i].toLowerCase() === short)
+                return String(Config.appNames[keys[i]]);
+        }
 
         return name.toUpperCase();
     }

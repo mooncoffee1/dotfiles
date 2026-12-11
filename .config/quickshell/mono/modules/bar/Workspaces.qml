@@ -148,11 +148,10 @@ Row {
                         out[index[key]].count += 1;
                         continue;
                     }
-                    if (out.length >= Config.workspacePeekMax) {
-                        //  Everything past the cap collapses into a tail
-                        //  count rather than widening the bar without end.
+                    if (out.length >= Config.workspacePeekMax)
+                        //  Past the cap: counted by `overflow` instead, so
+                        //  the row never outgrows the cell.
                         continue;
-                    }
                     index[key] = out.length;
                     out.push({
                         "cls": cls,
@@ -180,56 +179,51 @@ Row {
             }
             onScrolled: delta => root.step(delta > 0)
 
-            //  Two states in one box: the number, and the windows. The box
-            //  owns its own width so the bar grows and shrinks smoothly
-            //  rather than snapping when the key goes down.
+            //  Two states in one box of FIXED width: the number, and the
+            //  windows. Nothing scales and nothing resizes - the states
+            //  cross-fade in place, so the bar does not move when you hold
+            //  the peek key.
             Item {
                 id: face
 
-                implicitWidth: item.peeking
-                    ? Math.max(number.implicitWidth, apps.implicitWidth)
-                    : number.implicitWidth
+                implicitWidth: Config.workspaceWidth > 0
+                    ? Config.workspaceWidth
+                    : Math.max(number.implicitWidth, apps.implicitWidth)
                 implicitHeight: Config.barHeight
-
-                Behavior on implicitWidth {
-                    NumberAnimation {
-                        duration: Config.animNormal
-                        easing.type: Easing.OutQuad
-                    }
-                }
 
                 MonoText {
                     id: number
 
+                    anchors.centerIn: parent
                     text: item.modelData?.name || String(item.modelData?.id ?? "")
                     color: item.active ? Theme.bg : (item.needsAttention ? Config.workspaceAttentionColor : Theme.fgDim)
                     font.weight: item.needsAttention ? Font.Bold : Config.fontWeight
 
-                    //  Scale rather than font size: a transform costs
-                    //  nothing per frame, a relayout does.
-                    transformOrigin: Item.TopLeft
-                    scale: item.peeking ? Config.workspacePeekScale : 1
-                    x: item.peeking ? 0 : (face.width - width) / 2
-                    y: item.peeking ? 0 : (face.height - height) / 2
-                    opacity: item.peeking ? 0.75 : 1
+                    opacity: item.peeking ? 0 : 1
+                    visible: opacity > 0
 
-                    Behavior on scale { NumberAnimation { duration: Config.animNormal; easing.type: Easing.OutQuad } }
-                    Behavior on x { NumberAnimation { duration: Config.animNormal; easing.type: Easing.OutQuad } }
-                    Behavior on y { NumberAnimation { duration: Config.animNormal; easing.type: Easing.OutQuad } }
-                    Behavior on opacity { NumberAnimation { duration: Config.animFast } }
+                    Behavior on opacity {
+                        NumberAnimation {
+                            duration: Config.animFast
+                        }
+                    }
                 }
 
                 Row {
                     id: apps
 
                     anchors.centerIn: parent
-                    spacing: 4
+                    spacing: 2
                     //  Nothing is instantiated until the key goes down, and
                     //  the delegates are destroyed when it comes up.
                     visible: item.peeking
                     opacity: item.peeking ? 1 : 0
 
-                    Behavior on opacity { NumberAnimation { duration: Config.animNormal } }
+                    Behavior on opacity {
+                        NumberAnimation {
+                            duration: Config.animFast
+                        }
+                    }
 
                     Repeater {
                         model: item.peeking ? item.apps : []
@@ -255,7 +249,7 @@ Row {
                                 visible: parent.modelData.icon === ""
                                 text: parent.modelData.label
                                 color: item.active ? Theme.bg : Theme.fg
-                                font.pixelSize: Config.fontSmall - 1
+                                font.pixelSize: Config.fontSmall - 2
                             }
 
                             //  Two windows of the same app.
@@ -265,7 +259,7 @@ Row {
                                 visible: parent.modelData.count > 1
                                 text: String(parent.modelData.count)
                                 color: item.active ? Theme.bg : Theme.fgDim
-                                font.pixelSize: Config.fontSmall - 2
+                                font.pixelSize: Config.fontSmall - 3
                             }
                         }
                     }
@@ -275,7 +269,7 @@ Row {
                         visible: item.overflow > 0
                         text: "+" + item.overflow
                         color: item.active ? Theme.bg : Theme.fgFaint
-                        font.pixelSize: Config.fontSmall
+                        font.pixelSize: Config.fontSmall - 2
                     }
                 }
             }

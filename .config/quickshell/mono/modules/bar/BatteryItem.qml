@@ -1,7 +1,7 @@
 //  mono :: battery
 //
 //  "BAT 87" normally, "BAT +87" while charging. Hover for the detail:
-//  level meter, state, time left and battery health.
+//  level meter, state, time left, draw in watts and battery health.
 
 import QtQuick
 import qs.config
@@ -112,6 +112,14 @@ BarItem {
                 text: Battery.remaining !== "" ? (Battery.charging ? Battery.remaining + " until full" : Battery.remaining + " left") : "estimating"
                 color: Theme.fgDim
                 font.pixelSize: Config.fontSmall
+            }
+
+            MonoText {
+                text: Math.abs(Battery.changeRate).toFixed(1) + " W "
+                    + (Battery.charging ? "in" : "draw")
+                color: Theme.fgDim
+                font.pixelSize: Config.fontSmall
+                visible: Math.abs(Battery.changeRate) > 0.05
             }
 
             MonoText {
