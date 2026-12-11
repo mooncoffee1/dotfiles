@@ -131,7 +131,7 @@ BarItem {
                 Keys.onEscapePressed: popup.close()
             }
         }
-        ControlRow { visible: popup.showPassword && popup.pending !== null; label: "Connect to " + (popup.pending?.name || "network"); enabled: password.text.length > 0; onClicked: popup.submitPassword() }
+        ControlRow { visible: popup.showPassword && popup.pending !== null; primary: true; label: "Connect to " + (popup.pending?.name || "network"); detail: password.text.length > 0 ? "\u21b5" : ""; enabled: password.text.length > 0; onClicked: popup.submitPassword() }
         MonoText { visible: popup.message !== ""; width: parent.width; wrapMode: Text.Wrap; text: popup.message; color: Theme.fgDim; font.pixelSize: Config.fontSmall }
         ControlRow {
             label: "Bluetooth"
