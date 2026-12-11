@@ -215,7 +215,7 @@ Singleton {
     //  marks flash on SUPER+E, SUPER+D and the AI key. Long enough that a
     //  chord never triggers it, short enough that a deliberate hold feels
     //  immediate.
-    readonly property int workspacePeekDelayMs: 220
+    readonly property int workspacePeekDelayMs: 450
 
     //  ---- dotfiles --------------------------------------------------------
     //  The picker is a front end for the `mono-dots` CLI, which is where the
