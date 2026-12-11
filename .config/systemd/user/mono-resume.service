@@ -15,7 +15,7 @@ After=suspend.target hibernate.target suspend-then-hibernate.target
 
 [Service]
 Type=oneshot
-ExecStart=/usr/bin/qs -c mono ipc call brightness refresh
+ExecStart=-/usr/bin/qs -c mono ipc call brightness refresh
 
 [Install]
 WantedBy=suspend.target hibernate.target suspend-then-hibernate.target
