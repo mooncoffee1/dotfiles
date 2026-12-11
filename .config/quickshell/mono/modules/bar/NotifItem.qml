@@ -22,8 +22,15 @@ BarItem {
 
     onRightClicked: Notifs.toggleDnd()
 
-    //  [-] quiet, [!] one waiting, [3] three waiting, [!+] something
-    //  critical, [x] do not disturb.
+    //  [--] quiet, [*1] [*2] [*3] one two three waiting, [!!] something
+    //  critical, [zz] do not disturb. Four characters whatever the state,
+    //  so the item holds its width and nothing either side of it moves
+    //  when a notification lands.
+    //
+    //  Urgent stays ahead of the count because hasUrgent outlives unread -
+    //  opening the centre zeroes unread, but a critical notice does not
+    //  time out and is still sitting there, so testing the count first
+    //  would quietly hide it behind [--].
     //
     //  Monospace: in Inter a bracket, a bang and a digit are all different
     //  widths, so the item would change size every time a notification
@@ -31,14 +38,12 @@ BarItem {
     MonoText {
         text: {
             if (Notifs.dnd)
-                return "[x]";
+                return "[zz]";
             if (Notifs.hasUrgent)
-                return "[!+]";
-            if (Notifs.unread > 1)
-                return "[" + Notifs.unread + "]";
-            if (Notifs.unread === 1)
-                return "[!]";
-            return "[-]";
+                return "[!!]";
+            if (Notifs.unread > 0)
+                return "[*" + Notifs.unread + "]";
+            return "[--]";
         }
         color: {
             if (root.active)
