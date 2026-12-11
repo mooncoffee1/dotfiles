@@ -117,21 +117,6 @@ hl.bind(shift .. " + D",     hl.dsp.exec_cmd(cmd.dots),         { description = 
 --  than as a key of its own. `wev` will tell you if yours differs.
 hl.bind(shift .. " + F23", hl.dsp.exec_cmd(cmd.launcher),  { description = "Launcher (AI key)" })
 
---  Peek: hold SUPER and every workspace shows what is on it.
---
---  The `global` dispatcher hands press AND release to the shell over the
---  Wayland global-shortcuts protocol, so holding the key costs nothing.
---  Guarded, because a dispatcher that does not exist would break the whole
---  config on reload; the fallback does the same thing by launching a
---  process per keypress, which works everywhere and is worth avoiding.
-if hl.dsp.global then
-    hl.bind("SUPER_L", hl.dsp.global("mono:peek"),
-        { description = "Peek at workspace contents (hold)" })
-else
-    hl.bind("SUPER_L", hl.dsp.exec_cmd(cmd.peek_on),
-        { description = "Peek at workspace contents (hold)" })
-    hl.bind("SUPER_L", hl.dsp.exec_cmd(cmd.peek_off), { release = true })
-end
 hl.bind(shift .. " + N",     hl.dsp.exec_cmd(cmd.dnd),          { description = "Do not disturb" })
 
 ---------------------------------------------------------------- screenshots --

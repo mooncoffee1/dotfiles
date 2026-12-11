@@ -186,42 +186,6 @@ Singleton {
     ]
     readonly property string batteryAlertSound: "/usr/share/sounds/freedesktop/stereo/dialog-warning.oga"
 
-    //  ---- workspace peek --------------------------------------------------
-    //  Hold the peek key and each workspace shows what is on it: the number
-    //  shrinks into the corner and the windows appear in its place.
-    //
-    //  Icons are what you asked for, but they are the only colour in the
-    //  shell apart from the battery meter - the launcher is deliberately
-    //  text-only for the same reason. Set this false for short app names
-    //  instead, which stays monochrome and loads nothing.
-    readonly property bool workspacePeekIcons: true
-    //  One mark per window, filling a 2x2 grid from the top left. The
-    //  fourth cell belongs to the workspace number, so three marks is the
-    //  cap - a fourth would sit under it.
-    //
-    //    1 window   o .      2 windows  o o      3 windows  o o
-    //               . 2                 . 2                 o 2
-    readonly property int workspacePeekMax: 3
-
-    //  The square the marks are laid out in. It is NOT the cell width: the
-    //  cell keeps the width the number gives it, and this square is drawn
-    //  centred over it, overflowing into the item padding. That way the
-    //  marks are big enough to recognise and the bar still never moves.
-    //  Keep it under twice barItemPadding plus a digit, or neighbouring
-    //  workspaces will touch.
-    readonly property int workspacePeekSize: 20
-    //  How small the workspace number goes while the marks are showing. It
-    //  stays in the corner rather than disappearing, so you can still tell
-    //  which workspace you are looking at.
-    readonly property real workspacePeekBadgeScale: 0.7
-
-    //  How long the key has to be held before the preview appears. Super
-    //  goes down first in every one of your shortcuts, so without this the
-    //  marks flash on SUPER+E, SUPER+D and the AI key. Long enough that a
-    //  chord never triggers it, short enough that a deliberate hold feels
-    //  immediate.
-    readonly property int workspacePeekDelayMs: 275
-
     //  ---- dotfiles --------------------------------------------------------
     //  The picker is a front end for the `mono-dots` CLI, which is where the
     //  git work happens. Everything here is about the panel.
