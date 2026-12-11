@@ -1,0 +1,4 @@
+#  Paths outside $HOME mirrored into ~/.config/mono/system so they
+#  can be tracked. `mono-dots system push` copies them back.
+/etc/greetd
+/etc/pam.d/greetd
