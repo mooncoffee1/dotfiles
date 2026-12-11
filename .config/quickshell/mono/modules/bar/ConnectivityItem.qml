@@ -33,14 +33,21 @@ BarItem {
         id: popup
         anchorItem: root
         panelWidth: 280
-        property var pending: null
+        //  The SSID, not the network object. A scan replaces every object
+        //  in the list, so a held reference goes null underneath you - and
+        //  that was taking the password field away mid-typing. Resolving
+        //  from the live list by name instead means a rescan cannot lose
+        //  your place, and connectWithPsk always runs on the current object.
+        property string pendingName: ""
+        readonly property var pending: popup.pendingName === "" ? null
+            : (root.networks.find(n => n && n.name === popup.pendingName) || null)
         property bool showPassword: false
         property string message: ""
         function pskSupported(n): bool {
             return n && [WifiSecurityType.WpaPsk, WifiSecurityType.Wpa2Psk, WifiSecurityType.Sae].includes(n.security);
         }
         function selectNetwork(n): void {
-            pending = n;
+            pendingName = String(n?.name ?? "");
             showPassword = false;
             password.text = "";
             message = "";
@@ -63,7 +70,7 @@ BarItem {
             pending.connectWithPsk(secret);
         }
         onVisibleChanged: {
-            if (!visible) { pending = null; showPassword = false; password.text = ""; message = ""; }
+            if (!visible) { pendingName = ""; showPassword = false; password.text = ""; message = ""; }
         }
         Connections {
             target: popup.pending
@@ -110,7 +117,7 @@ BarItem {
             }
         }
         Rectangle {
-            visible: popup.showPassword && popup.pending !== null
+            visible: popup.showPassword && popup.pendingName !== ""
             width: parent.width
             height: 30
             color: Theme.surface
@@ -131,7 +138,7 @@ BarItem {
                 Keys.onEscapePressed: popup.close()
             }
         }
-        ControlRow { visible: popup.showPassword && popup.pending !== null; primary: true; label: "Connect to " + (popup.pending?.name || "network"); detail: password.text.length > 0 ? "\u21b5" : ""; enabled: password.text.length > 0; onClicked: popup.submitPassword() }
+        ControlRow { visible: popup.showPassword && popup.pendingName !== ""; primary: true; label: "Connect to " + (popup.pendingName || "network"); detail: popup.pending === null ? "out of range" : (password.text.length > 0 ? "\u21b5" : ""); enabled: password.text.length > 0 && popup.pending !== null; onClicked: popup.submitPassword() }
         MonoText { visible: popup.message !== ""; width: parent.width; wrapMode: Text.Wrap; text: popup.message; color: Theme.fgDim; font.pixelSize: Config.fontSmall }
         ControlRow {
             label: "Bluetooth"
