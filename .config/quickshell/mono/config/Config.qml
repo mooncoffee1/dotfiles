@@ -195,12 +195,13 @@ Singleton {
     //  text-only for the same reason. Set this false for short app names
     //  instead, which stays monochrome and loads nothing.
     readonly property bool workspacePeekIcons: true
-    //  One mark per window, up to four, in a 2x2 grid:
-    //    1 window   o        3 windows  o o
-    //    2 windows  o o                 o
-    //                        4 windows  o o
-    //                                   o o
-    readonly property int workspacePeekMax: 4
+    //  One mark per window, filling a 2x2 grid from the top left. The
+    //  fourth cell belongs to the workspace number, so three marks is the
+    //  cap - a fourth would sit under it.
+    //
+    //    1 window   o .      2 windows  o o      3 windows  o o
+    //               . 2                 . 2                 o 2
+    readonly property int workspacePeekMax: 3
 
     //  The square the marks are laid out in. It is NOT the cell width: the
     //  cell keeps the width the number gives it, and this square is drawn

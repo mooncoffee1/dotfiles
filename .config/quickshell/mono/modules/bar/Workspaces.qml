@@ -259,14 +259,16 @@ Row {
                     scale: item.peeking ? Config.workspacePeekBadgeScale : 1
                     z: 2
 
+                    //  The bottom-right cell of the board, aligned to its
+                    //  right and bottom edges so a two-digit number grows
+                    //  leftwards into its own cell instead of outwards.
                     x: item.peeking
-                        ? Math.round((face.width + Config.workspacePeekSize) / 2
+                        ? Math.round(marks.x + marks.width
                             - number.width * Config.workspacePeekBadgeScale)
                         : Math.round((face.width - width) / 2)
                     y: item.peeking
-                        ? Math.min(face.height - number.height * Config.workspacePeekBadgeScale,
-                            Math.round((face.height + Config.workspacePeekSize) / 2
-                                - number.height * Config.workspacePeekBadgeScale) + 1)
+                        ? Math.round(marks.y + marks.height
+                            - number.height * Config.workspacePeekBadgeScale)
                         : Math.round((face.height - height) / 2)
 
                     Behavior on scale {
@@ -277,21 +279,30 @@ Row {
                     }
                 }
 
-                Grid {
+                //  A fixed 2x2 board, not a grid that shrinks to its
+                //  contents: the cells have to stay put so that one mark
+                //  sits top-left and the number always has the bottom-right
+                //  corner to itself.
+                Item {
                     id: marks
 
                     anchors.centerIn: parent
-                    //  Two columns gives exactly the shapes asked for: one
-                    //  alone, two side by side, three as two-over-one, four
-                    //  as a square.
-                    columns: item.peekWindows.length > 1 ? 2 : 1
-                    spacing: 2
+                    width: Config.workspacePeekSize
+                    height: Config.workspacePeekSize
 
-                    //  Always the same size, however many there are: one
-                    //  window should look like one of four, not like a
-                    //  different kind of thing.
+                    readonly property int gap: 2
                     readonly property int cell:
-                        Math.floor((Config.workspacePeekSize - spacing) / 2)
+                        Math.floor((Config.workspacePeekSize - marks.gap) / 2)
+
+                    //  Row-major: 0 top-left, 1 top-right, 2 bottom-left,
+                    //  3 bottom-right.
+                    function cellX(i: int): int {
+                        return (i % 2) * (marks.cell + marks.gap);
+                    }
+
+                    function cellY(i: int): int {
+                        return Math.floor(i / 2) * (marks.cell + marks.gap);
+                    }
 
                     visible: item.peeking
                     opacity: item.peeking ? 1 : 0
@@ -307,7 +318,10 @@ Row {
 
                         Item {
                             required property var modelData
+                            required property int index
 
+                            x: marks.cellX(index)
+                            y: marks.cellY(index)
                             width: marks.cell
                             height: marks.cell
 
