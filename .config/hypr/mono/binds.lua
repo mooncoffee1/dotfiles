@@ -127,6 +127,8 @@ else
         { description = "Peek at workspace contents (hold)" })
     hl.bind("SUPER_L", hl.dsp.exec_cmd(cmd.peek_off), { release = true })
 end
+
+
 hl.bind(shift .. " + N",     hl.dsp.exec_cmd(cmd.dnd),          { description = "Do not disturb" })
 
 ---------------------------------------------------------------- screenshots --
