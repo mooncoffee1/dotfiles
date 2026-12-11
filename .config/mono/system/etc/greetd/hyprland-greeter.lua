@@ -49,7 +49,7 @@ hl.monitor({
     output   = "",
     mode     = "preferred",
     position = "auto",
-    scale    = "auto",
+    scale    = "1.8",
 })
 
 --  Run the greeter, then exit the compositor when it is done.
