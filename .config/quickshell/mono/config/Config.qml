@@ -21,6 +21,11 @@ Singleton {
     readonly property int fontSmall: 11
     readonly property int fontWeight: Font.Medium
     readonly property real fontSpacing: 0.4
+    //  For anything drawn out of characters rather than set as text: in
+    //  Inter the '=' and '-' advances differ, so a text meter would shift
+    //  its closing bracket as it filled. "monospace" always resolves
+    //  through fontconfig; name a family here if you want a specific one.
+    readonly property string fontMono: "monospace"
 
     //  ---- bar --------------------------------------------------------
     // Native KDE Connect tray indicator starts with the session.
@@ -112,6 +117,8 @@ Singleton {
     readonly property int popupPadding: 14
     //  Colour the battery meter green/red instead of monochrome.
     readonly property bool batteryColorCoded: true
+    //  Segments in the text level meter: [=====] full, [-----] empty.
+    readonly property int batteryBarSegments: 5
 
     //  ---- pickers and screenshots --------------------------------------
     readonly property int pickerWidth: 620

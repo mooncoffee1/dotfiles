@@ -52,11 +52,9 @@ BarItem {
             out.push({
                 "key": "battery",
                 "value": Battery.percent + "%  " + Battery.stateText,
-                //  Discharge is reported negative on most hardware.
-                "extra": Battery.changeRate !== 0
-                    ? Math.abs(Battery.changeRate).toFixed(1) + "W"
-                    : (Battery.remaining !== ""
-                        ? Battery.remaining + " left" : "")
+                "extra": Battery.remaining !== ""
+                    ? Battery.remaining + (Battery.charging ? " to full" : " left")
+                    : ""
             });
 
         if (SysInfo.uptimeText !== "")

@@ -1,7 +1,7 @@
 //  mono :: battery
 //
 //  "BAT 87" normally, "BAT +87" while charging. Hover for the detail:
-//  level meter, state, time left, draw in watts and battery health.
+//  level meter, state, time left and battery health.
 
 import QtQuick
 import qs.config
@@ -28,6 +28,21 @@ BarItem {
         return Theme.good;
     }
 
+    //  A meter made of characters: [=====] full, [-----] empty.
+    //
+    //  Floor, not round: full should mean full, so 99% keeps one segment
+    //  open rather than rounding up to a lie. The floor is then raised to
+    //  one segment while any charge remains, so the bar never reads empty
+    //  on a battery that still has 19% in it. Every value in the 20% table
+    //  lands exactly on its own step.
+    readonly property int segments: Math.max(1, Config.batteryBarSegments)
+    readonly property int filled: {
+        if (Battery.percent <= 0)
+            return 0;
+        const whole = Math.floor(Battery.ratio * root.segments);
+        return Math.max(1, Math.min(root.segments, whole));
+    }
+
     MonoText {
         text: "BAT " + (Battery.charging ? "+" : "") + Battery.percent
         color: {
@@ -46,30 +61,45 @@ BarItem {
         Column {
             spacing: 8
 
-            //  Level meter
-            Item {
-                width: 180
-                height: 10
+            //  Level meter. Four adjacent texts rather than one string, so
+            //  the filled part can carry the colour while the brackets and
+            //  the empty part stay quiet. letterSpacing is zeroed so the
+            //  characters butt together into a bar.
+            Row {
+                spacing: 0
 
-                Rectangle {
-                    anchors.fill: parent
-                    color: "transparent"
-                    border.width: 1
-                    border.color: Theme.border
+                MonoText {
+                    text: "["
+                    color: Theme.fgFaint
+                    font.family: Config.fontMono
+                    font.letterSpacing: 0
                 }
 
-                Rectangle {
-                    x: 2
-                    y: 2
-                    width: Math.max(0, (parent.width - 4) * Battery.ratio)
-                    height: parent.height - 4
+                MonoText {
+                    text: "=".repeat(root.filled)
                     color: root.levelColor
+                    font.family: Config.fontMono
+                    font.letterSpacing: 0
 
-                    Behavior on width {
-                        NumberAnimation {
+                    Behavior on color {
+                        ColorAnimation {
                             duration: Config.animNormal
                         }
                     }
+                }
+
+                MonoText {
+                    text: "-".repeat(root.segments - root.filled)
+                    color: Theme.fgFaint
+                    font.family: Config.fontMono
+                    font.letterSpacing: 0
+                }
+
+                MonoText {
+                    text: "]"
+                    color: Theme.fgFaint
+                    font.family: Config.fontMono
+                    font.letterSpacing: 0
                 }
             }
 
@@ -82,13 +112,6 @@ BarItem {
                 text: Battery.remaining !== "" ? (Battery.charging ? Battery.remaining + " until full" : Battery.remaining + " left") : "estimating"
                 color: Theme.fgDim
                 font.pixelSize: Config.fontSmall
-            }
-
-            MonoText {
-                text: Math.abs(Battery.changeRate).toFixed(1) + " W " + (Battery.charging ? "in" : "draw")
-                color: Theme.fgDim
-                font.pixelSize: Config.fontSmall
-                visible: Math.abs(Battery.changeRate) > 0.05
             }
 
             MonoText {
