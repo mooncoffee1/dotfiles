@@ -3,6 +3,7 @@
 //  Fullscreen overlay with a search box. Type to filter apps, Enter to run,
 //  Escape to close. Start the query with ">" to run a raw shell command.
 //  Text only, no icons - it stays monochrome and has nothing to load.
+//  Ordered by how often you launch things, then alphabetically.
 //
 //  Opened from Hyprland with:  qs -c mono ipc call launcher toggle
 
@@ -11,6 +12,7 @@ import Quickshell
 import Quickshell.Wayland
 import qs.config
 import qs.components
+import qs.services
 
 Scope {
     id: root
@@ -75,8 +77,15 @@ Scope {
             }
 
             scored.sort((a, b) => {
+                //  How well it matches what you typed comes first: with an
+                //  empty query everything scores the same, so the list you
+                //  see on opening is ordered purely by use.
                 if (b.score !== a.score)
                     return b.score - a.score;
+                const ua = Usage.countFor(a.entry.id);
+                const ub = Usage.countFor(b.entry.id);
+                if (ub !== ua)
+                    return ub - ua;
                 return String(a.entry.name).localeCompare(String(b.entry.name));
             });
 
@@ -143,6 +152,7 @@ Scope {
             const entry = win.results[win.selected];
             if (!entry)
                 return;
+            Usage.record(entry.id);
             entry.execute();
             root.closeLauncher();
         }

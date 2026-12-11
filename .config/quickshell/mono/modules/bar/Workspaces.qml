@@ -230,17 +230,42 @@ Row {
                 MonoText {
                     id: number
 
-                    anchors.centerIn: parent
                     text: item.modelData?.name || String(item.modelData?.id ?? "")
-                    color: item.active ? Theme.bg : (item.needsAttention ? Config.workspaceAttentionColor : Theme.fgDim)
+                    color: {
+                        if (item.active)
+                            return Theme.bg;
+                        if (item.needsAttention)
+                            return Config.workspaceAttentionColor;
+                        //  Over the marks it has to stay readable, so it
+                        //  brightens rather than staying dim.
+                        return item.peeking ? Theme.fg : Theme.fgDim;
+                    }
                     font.weight: item.needsAttention ? Font.Bold : Config.fontWeight
 
-                    opacity: item.peeking ? 0 : 1
-                    visible: opacity > 0
+                    //  Positioned by hand rather than anchored, because the
+                    //  two states want different origins and mixing anchors
+                    //  with scale fights itself.
+                    //
+                    //  Centred at full size; tucked into the top-left of the
+                    //  mark grid when peeking. The grid is centred and wider
+                    //  than the cell, so its left edge is usually negative -
+                    //  which is what puts the badge outside the number's own
+                    //  box without the cell changing width.
+                    transformOrigin: Item.TopLeft
+                    scale: item.peeking ? Config.workspacePeekBadgeScale : 1
+                    z: 2
 
-                    Behavior on opacity {
+                    x: item.peeking
+                        ? Math.round((face.width - Config.workspacePeekSize) / 2)
+                        : Math.round((face.width - width) / 2)
+                    y: item.peeking
+                        ? Math.max(0, Math.round((face.height - Config.workspacePeekSize) / 2) - 1)
+                        : Math.round((face.height - height) / 2)
+
+                    Behavior on scale {
                         NumberAnimation {
                             duration: Config.animFast
+                            easing.type: Easing.OutQuad
                         }
                     }
                 }
