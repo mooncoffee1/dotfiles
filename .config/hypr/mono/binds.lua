@@ -128,7 +128,7 @@ else
     hl.bind("SUPER_L", hl.dsp.exec_cmd(cmd.peek_off), { release = true })
 end
 
-
+hl.bind("SUPER + SHIFT + F23", hl.dsp.exec_cmd(cmd.launcher))
 hl.bind(shift .. " + N",     hl.dsp.exec_cmd(cmd.dnd),          { description = "Do not disturb" })
 
 ---------------------------------------------------------------- screenshots --
