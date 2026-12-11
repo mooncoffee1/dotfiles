@@ -1,6 +1,7 @@
 import QtQuick
 import QtQml
 import Quickshell
+import Quickshell.Io
 import Quickshell.Networking
 import Quickshell.Bluetooth
 import qs.config
@@ -43,6 +44,28 @@ BarItem {
             : (root.networks.find(n => n && n.name === popup.pendingName) || null)
         property bool showPassword: false
         property string message: ""
+        //  execDetached fails silently when the binary is missing, so these
+        //  rows looked broken rather than absent. Checked once at startup.
+        property bool hasNmEditor: false
+        property bool hasBlueman: false
+
+        Process {
+            running: true
+            command: ["sh", "-c",
+                "command -v nm-connection-editor >/dev/null && echo nm; "
+                + "command -v blueman-manager >/dev/null && echo bm; true"]
+
+            stdout: StdioCollector {
+                id: toolsOut
+
+                onStreamFinished: {
+                    const seen = String(toolsOut.text);
+                    popup.hasNmEditor = seen.indexOf("nm") >= 0;
+                    popup.hasBlueman = seen.indexOf("bm") >= 0;
+                }
+            }
+        }
+
         function pskSupported(n): bool {
             return n && [WifiSecurityType.WpaPsk, WifiSecurityType.Wpa2Psk, WifiSecurityType.Sae].includes(n.security);
         }
@@ -179,7 +202,7 @@ BarItem {
                 if (root.adapter) root.adapter.enabled = turnOn;
             }
         }
-        ControlRow { label: "Network settings"; detail: ">"; onClicked: { popup.close(); Quickshell.execDetached(["nm-connection-editor"]); } }
-        ControlRow { label: "Bluetooth pairing"; detail: ">"; onClicked: { popup.close(); Quickshell.execDetached(["blueman-manager"]); } }
+        ControlRow { label: "Network settings"; detail: popup.hasNmEditor ? ">" : "install network-manager-applet"; enabled: popup.hasNmEditor; onClicked: { popup.close(); Quickshell.execDetached(["nm-connection-editor"]); } }
+        ControlRow { label: "Bluetooth pairing"; detail: popup.hasBlueman ? ">" : "install blueman"; enabled: popup.hasBlueman; onClicked: { popup.close(); Quickshell.execDetached(["blueman-manager"]); } }
     }
 }

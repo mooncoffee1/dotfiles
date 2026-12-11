@@ -107,13 +107,16 @@ BarItem {
     //  are a different number of characters and this sits at the left end
     //  of the bar - letting it resize would shove the window title sideways
     //  every time playback toggled.
+    //
+    //  The bar font, not the mono one: a Row top-aligns its children, so
+    //  the only item here using a different font sat visibly higher than
+    //  the track title beside it. The fixed box already stops it resizing,
+    //  which is all the mono font was for.
     MonoText {
         width: 14
         horizontalAlignment: Text.AlignHCenter
         text: root.playing ? ">" : "::"
         color: root.playing ? Theme.fg : Theme.fgFaint
-        font.family: Config.fontMono
-        font.letterSpacing: 0
     }
 
     MonoText {
