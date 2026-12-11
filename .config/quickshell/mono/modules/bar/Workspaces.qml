@@ -3,9 +3,16 @@
 //  Shows the workspaces that exist on this screen. Active one is inverted,
 //  urgent one is marked. Click to switch, scroll to step through, hover to
 //  see what is on it.
+//
+//  Hold the peek key and every workspace shows its contents at once: the
+//  number shrinks into the top-left corner and the windows take its place.
+//  Nothing is built until the key goes down, and it is all torn down when
+//  the key comes up.
 
 import QtQuick
+import Quickshell
 import Quickshell.Hyprland
+import Quickshell.Widgets
 import qs.config
 import qs.components
 import qs.services
@@ -29,6 +36,60 @@ Row {
             return (w.monitor?.name ?? "") === root.screenName;
         });
         return mine.sort((a, b) => a.id - b.id);
+    }
+
+    //  Resolving a window class to a desktop entry is a scan of every
+    //  installed application, so the answer is kept. Classes do not change
+    //  and the set of installed apps barely does.
+    property var entryCache: ({})
+
+    function entryFor(cls: string): var {
+        const key = String(cls).toLowerCase().trim();
+        if (key === "")
+            return null;
+        if (root.entryCache[key] !== undefined)
+            return root.entryCache[key];
+
+        let found = null;
+        const entries = DesktopEntries.applications?.values ?? [];
+        for (let i = 0; i < entries.length && !found; i++) {
+            const e = entries[i];
+            if (!e)
+                continue;
+            const id = String(e.id ?? "").toLowerCase().replace(/\.desktop$/, "");
+            //  Exact id, then reverse-DNS (org.kde.dolphin for "dolphin"),
+            //  then the display name.
+            if (id === key || id.endsWith("." + key)
+                || String(e.name ?? "").toLowerCase() === key)
+                found = e;
+        }
+        root.entryCache[key] = found;
+        return found;
+    }
+
+    //  "" when the icon cannot be resolved, which the delegate turns into
+    //  a text label rather than an empty slot.
+    function iconFor(cls: string): string {
+        if (!Config.workspacePeekIcons)
+            return "";
+        const entry = root.entryFor(cls);
+        const name = String(entry?.icon ?? "").trim();
+        if (name === "")
+            return "";
+        try {
+            return Quickshell.iconPath(name, true);
+        } catch (e) {
+            return "";
+        }
+    }
+
+    function shortName(cls: string): string {
+        const raw = String(cls).trim();
+        if (raw === "")
+            return "?";
+        //  org.kde.dolphin -> dolphin
+        const tail = raw.split(".").pop();
+        return tail.slice(0, 3).toUpperCase();
     }
 
     function step(up: bool): void {
@@ -68,16 +129,155 @@ Row {
             //  to decide whether a popup is worth showing at all.
             readonly property int windowCount: item.modelData?.toplevels?.values?.length ?? 0
 
+            //  One entry per distinct application on this workspace, built
+            //  only while the key is held. Two windows of the same app are
+            //  one slot with a count, which is what you actually want to
+            //  know at a glance.
+            readonly property var apps: {
+                if (!Peek.active)
+                    return [];
+                const tops = item.modelData?.toplevels?.values ?? [];
+                const out = [];
+                const index = ({});
+                for (let i = 0; i < tops.length; i++) {
+                    const top = tops[i];
+                    const cls = String(top?.wayland?.appId
+                        ?? top?.lastIpcObject?.class ?? "").trim();
+                    const key = cls.toLowerCase() || ("?" + i);
+                    if (index[key] !== undefined) {
+                        out[index[key]].count += 1;
+                        continue;
+                    }
+                    if (out.length >= Config.workspacePeekMax) {
+                        //  Everything past the cap collapses into a tail
+                        //  count rather than widening the bar without end.
+                        continue;
+                    }
+                    index[key] = out.length;
+                    out.push({
+                        "cls": cls,
+                        "icon": root.iconFor(cls),
+                        "label": root.shortName(cls),
+                        "count": 1
+                    });
+                }
+                return out;
+            }
+
+            readonly property int overflow: {
+                if (!Peek.active)
+                    return 0;
+                const tops = item.modelData?.toplevels?.values ?? [];
+                const shown = item.apps.reduce((n, a) => n + a.count, 0);
+                return Math.max(0, tops.length - shown);
+            }
+
+            readonly property bool peeking: Peek.active && item.windowCount > 0
+
             onClicked: {
                 Attention.clear(item.modelData.id);
                 Hyprland.dispatch('hl.dsp.focus({ workspace = ' + item.modelData.id + ' })');
             }
             onScrolled: delta => root.step(delta > 0)
 
-            MonoText {
-                text: item.modelData?.name || String(item.modelData?.id ?? "")
-                color: item.active ? Theme.bg : (item.needsAttention ? Config.workspaceAttentionColor : Theme.fgDim)
-                font.weight: item.needsAttention ? Font.Bold : Config.fontWeight
+            //  Two states in one box: the number, and the windows. The box
+            //  owns its own width so the bar grows and shrinks smoothly
+            //  rather than snapping when the key goes down.
+            Item {
+                id: face
+
+                implicitWidth: item.peeking
+                    ? Math.max(number.implicitWidth, apps.implicitWidth)
+                    : number.implicitWidth
+                implicitHeight: Config.barHeight
+
+                Behavior on implicitWidth {
+                    NumberAnimation {
+                        duration: Config.animNormal
+                        easing.type: Easing.OutQuad
+                    }
+                }
+
+                MonoText {
+                    id: number
+
+                    text: item.modelData?.name || String(item.modelData?.id ?? "")
+                    color: item.active ? Theme.bg : (item.needsAttention ? Config.workspaceAttentionColor : Theme.fgDim)
+                    font.weight: item.needsAttention ? Font.Bold : Config.fontWeight
+
+                    //  Scale rather than font size: a transform costs
+                    //  nothing per frame, a relayout does.
+                    transformOrigin: Item.TopLeft
+                    scale: item.peeking ? Config.workspacePeekScale : 1
+                    x: item.peeking ? 0 : (face.width - width) / 2
+                    y: item.peeking ? 0 : (face.height - height) / 2
+                    opacity: item.peeking ? 0.75 : 1
+
+                    Behavior on scale { NumberAnimation { duration: Config.animNormal; easing.type: Easing.OutQuad } }
+                    Behavior on x { NumberAnimation { duration: Config.animNormal; easing.type: Easing.OutQuad } }
+                    Behavior on y { NumberAnimation { duration: Config.animNormal; easing.type: Easing.OutQuad } }
+                    Behavior on opacity { NumberAnimation { duration: Config.animFast } }
+                }
+
+                Row {
+                    id: apps
+
+                    anchors.centerIn: parent
+                    spacing: 4
+                    //  Nothing is instantiated until the key goes down, and
+                    //  the delegates are destroyed when it comes up.
+                    visible: item.peeking
+                    opacity: item.peeking ? 1 : 0
+
+                    Behavior on opacity { NumberAnimation { duration: Config.animNormal } }
+
+                    Repeater {
+                        model: item.peeking ? item.apps : []
+
+                        Item {
+                            required property var modelData
+
+                            width: Config.workspacePeekIconSize
+                            height: Config.workspacePeekIconSize
+                            anchors.verticalCenter: parent.verticalCenter
+
+                            IconImage {
+                                anchors.fill: parent
+                                source: parent.modelData.icon
+                                visible: parent.modelData.icon !== ""
+                                asynchronous: true
+                            }
+
+                            //  No icon resolved, or icons switched off: the
+                            //  app still has to be identifiable.
+                            MonoText {
+                                anchors.centerIn: parent
+                                visible: parent.modelData.icon === ""
+                                text: parent.modelData.label
+                                color: item.active ? Theme.bg : Theme.fg
+                                font.pixelSize: Config.fontSmall - 1
+                            }
+
+                            //  Two windows of the same app.
+                            MonoText {
+                                anchors.right: parent.right
+                                anchors.bottom: parent.bottom
+                                visible: parent.modelData.count > 1
+                                text: String(parent.modelData.count)
+                                color: item.active ? Theme.bg : Theme.fgDim
+                                font.pixelSize: Config.fontSmall - 2
+                            }
+                        }
+                    }
+
+                    MonoText {
+                        anchors.verticalCenter: parent.verticalCenter
+                        visible: item.overflow > 0
+                        text: "+" + item.overflow
+                        color: item.active ? Theme.bg : Theme.fgFaint
+                        font.pixelSize: Config.fontSmall
+                    }
+                }
             }
 
             BarPopup {

@@ -12,7 +12,9 @@ BarItem {
     onRightClicked: popup.toggle()
     onScrolled: delta => Audio.addVolume(delta > 0 ? 0.02 : -0.02)
     MonoText {
-        text: !Audio.ready || Audio.muted ? "VOL --" : "VOL " + Audio.percent
+        text: !Audio.ready || Audio.muted
+            ? Audio.sinkLabel + " --"
+            : Audio.sinkLabel + " " + Audio.percent
         color: !Audio.ready || Audio.muted ? Theme.fgFaint : Theme.fg
     }
     ControlPopup {

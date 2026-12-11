@@ -183,6 +183,20 @@ Singleton {
     ]
     readonly property string batteryAlertSound: "/usr/share/sounds/freedesktop/stereo/dialog-warning.oga"
 
+    //  ---- workspace peek --------------------------------------------------
+    //  Hold the peek key and each workspace shows what is on it: the number
+    //  shrinks into the corner and the windows appear in its place.
+    //
+    //  Icons are what you asked for, but they are the only colour in the
+    //  shell apart from the battery meter - the launcher is deliberately
+    //  text-only for the same reason. Set this false for short app names
+    //  instead, which stays monochrome and loads nothing.
+    readonly property bool workspacePeekIcons: true
+    readonly property int workspacePeekMax: 4
+    readonly property int workspacePeekIconSize: 15
+    //  How small the number goes while peeking.
+    readonly property real workspacePeekScale: 0.7
+
     //  ---- dotfiles --------------------------------------------------------
     //  The picker is a front end for the `mono-dots` CLI, which is where the
     //  git work happens. Everything here is about the panel.

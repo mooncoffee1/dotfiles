@@ -20,6 +20,23 @@ Singleton {
     readonly property bool ready: root.sink?.ready ?? false
     readonly property real volume: root.sink?.audio?.volume ?? 0
     readonly property bool muted: root.sink?.audio?.muted ?? false
+
+    //  Bluetooth output, so the bar can say BT instead of VOL. The node
+    //  name is checked as well as the property: device.api is not always
+    //  populated the instant a sink appears, and a label that flickers
+    //  between BT and VOL on connect would be worse than no label.
+    readonly property bool sinkIsBluetooth: {
+        const props = root.sink?.properties ?? {};
+        if (String(props["device.api"] ?? "") === "bluez5")
+            return true;
+        const bus = String(props["device.bus"] ?? "");
+        if (bus === "bluetooth")
+            return true;
+        return String(root.sink?.name ?? "").indexOf("bluez") >= 0;
+    }
+
+    //  What to call the output on the bar.
+    readonly property string sinkLabel: root.sinkIsBluetooth ? "BT" : "VOL"
     readonly property int percent: Math.round(root.volume * 100)
 
     readonly property bool micReady: root.source?.ready ?? false

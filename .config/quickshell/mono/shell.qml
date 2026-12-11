@@ -15,6 +15,7 @@
 //    emoji         toggle
 //    cheatsheet    toggle | close
 //    dots          toggle | close
+//    peek          on | off | state
 //    brightness    refresh | up | down | set <0-100> | get
 //    audio         volumeUp | volumeDown | mute | micMute | get
 //    nightlight    toggle | get
@@ -24,6 +25,7 @@
 import QtQml
 import Quickshell
 import Quickshell.Io
+import Quickshell.Hyprland
 import qs.config
 import qs.services
 import qs.modules.bar
@@ -102,6 +104,23 @@ ShellRoot {
     }
 
     BatteryAlerts {}
+
+    //  ---- peek --------------------------------------------------------
+    //  Held-key preview of what is on each workspace. A GlobalShortcut
+    //  rather than an exec bind: the shell is handed press and release
+    //  over the Wayland protocol, so holding SUPER costs nothing. An exec
+    //  bind would launch a process every time you touched the key.
+    //
+    //  Registered here, once. The bar exists per monitor and the protocol
+    //  rejects duplicate appid+name pairs.
+    GlobalShortcut {
+        appid: "mono"
+        name: "peek"
+        description: "Preview workspace contents while held"
+
+        onPressed: Peek.active = true
+        onReleased: Peek.active = false
+    }
 
     //  ---- one overlay at a time -----------------------------------------
     //  Every one of these takes exclusive keyboard focus. Two open at once
@@ -325,6 +344,18 @@ ShellRoot {
         function close(): void {
             cheatsheet.close();
         }
+    }
+
+    //  A fallback trigger for the peek preview, in case the `global`
+    //  dispatcher is not available in your Hyprland's Lua API. The
+    //  GlobalShortcut above is the cheap path; this one costs a process
+    //  launch per keypress, so it is not the default.
+    IpcHandler {
+        target: "peek"
+
+        function on(): void { Peek.active = true; }
+        function off(): void { Peek.active = false; }
+        function state(): bool { return Peek.active; }
     }
 
     IpcHandler {
