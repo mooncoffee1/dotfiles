@@ -49,7 +49,29 @@ BarItem {
     //  one segment while any charge remains, so the bar never reads empty
     //  on a battery that still has 19% in it. Every value in the 20% table
     //  lands exactly on its own step.
-    readonly property int segments: Math.max(1, Config.batteryBarSegments)
+    //  How wide the popup's content is. The meter is sized from this, so
+    //  the two cannot drift apart.
+    readonly property int popupWidth: 300
+
+    //  Ask the monospace font how wide one character is, divide the popup
+    //  by it, and keep two back for the brackets. Measured rather than
+    //  fixed, so the bar still reaches both edges if the font, the size or
+    //  the popup width ever changes. Config.batteryBarSegments covers the
+    //  frame or two before the font has loaded and advanceWidth is still 0.
+    TextMetrics {
+        id: cell
+        font.family: Config.fontMono
+        font.pixelSize: Config.fontSize
+        font.weight: Config.fontWeight
+        font.letterSpacing: 0
+        text: "="
+    }
+
+    readonly property int segments: {
+        if (cell.advanceWidth <= 0)
+            return Math.max(1, Config.batteryBarSegments);
+        return Math.max(1, Math.floor(root.popupWidth / cell.advanceWidth) - 2);
+    }
     readonly property int filled: {
         if (Battery.percent <= 0)
             return 0;
@@ -121,7 +143,7 @@ BarItem {
 
             //  A hover popup sizes to its content, and InfoRow takes its
             //  width from this - so it needs one of its own.
-            width: 300
+            width: root.popupWidth
             spacing: 5
 
             MonoText {
@@ -131,21 +153,29 @@ BarItem {
                 font.letterSpacing: 1
             }
 
-            //  Percentage and meter on one line. The two fonts have
-            //  different line heights and a Row top-aligns, so both are
-            //  centred in it.
-            Row {
-                spacing: 8
+            MonoText {
+                text: Battery.percent + "%"
+                color: Theme.fg
+                visible: Battery.available
+            }
+
+            //  The meter gets a line to itself and runs the full width of
+            //  the popup.
+            //
+            //  Clipped to that width on purpose: Qt rounds each Text to
+            //  whole pixels, so four of them in a row can land a pixel or
+            //  two over. Unclipped, that would widen the popup, which
+            //  would widen the meter, which would widen the popup. The
+            //  clip makes the width one-directional.
+            Item {
+                width: parent.width
+                implicitHeight: meter.implicitHeight
+                height: implicitHeight
+                clip: true
                 visible: Battery.available
 
-                MonoText {
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: Battery.percent + "%"
-                    color: Theme.fg
-                }
-
                 Row {
-                    anchors.verticalCenter: parent.verticalCenter
+                    id: meter
                     spacing: 0
 
                     MonoText {
