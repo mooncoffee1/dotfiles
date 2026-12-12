@@ -81,29 +81,23 @@ hl.window_rule({
 
 -- No compositor fade on repeated OSD events.
 hl.layer_rule({ name = "osd-instant", match = { namespace = "^mono-osd$" }, no_anim = true })
---  Namespaces come from the Quickshell side (WlrLayershell.namespace).
 
 hl.layer_rule({
     name  = "bar-no-anim",
     match = { namespace = "^mono-bar$" },
 
     no_anim = true,
+
 })
 
 hl.layer_rule({
     name  = "launcher",
     match = { namespace = "^mono-launcher$" },
 
-    --  Darken what is behind the launcher without blurring it.
     dim_around = true,
 
-    --  Pinned to fade while `layers` slides.
-    --
-    --  This surface is anchored to all four edges - it IS the dim. Slide
-    --  it and the darkening travels off the screen with it, which is the
-    --  behaviour you already rejected once on polkit. Delete this line
-    --  to see it.
-    animation = "fade",
+    animation  = "slide bottom",
+
 })
 
 hl.layer_rule({
@@ -115,13 +109,8 @@ hl.layer_rule({
 
     dim_around = true,
 
-    --  Pinned to fade while `layers` slides.
-    --
-    --  This surface is anchored to all four edges - it IS the dim. Slide
-    --  it and the darkening travels off the screen with it, which is the
-    --  behaviour you already rejected once on polkit. Delete this line
-    --  to see it.
-    animation = "fade",
+
+    animation = "slide bottom",
 })
 
 hl.layer_rule({
@@ -138,7 +127,7 @@ hl.layer_rule({
     --  it and the darkening travels off the screen with it, which is the
     --  behaviour you already rejected once on polkit. Delete this line
     --  to see it.
-    animation = "fade",
+    animation = "slide bottom",
 })
 
 hl.layer_rule({
@@ -171,7 +160,7 @@ hl.layer_rule({
     --  0 = below the lockscreen. Notifications must not leak while locked.
     above_lock = 0,
     no_anim    = false,
-    
+
     animation  = "slide right",
 })
 
