@@ -61,6 +61,27 @@ Variants {
         implicitWidth: Config.notifWidth + Config.notifMargin * 2
         implicitHeight: Math.max(1, column.implicitHeight + Config.notifMargin * 2)
 
+        //  The surface has to shrink on exactly the same curve as the cards
+        //  move, or the two fight.
+        //
+        //  This window is anchored to the bottom, so its height is what
+        //  decides where its top edge is. Remove a card from the top of the
+        //  stack and the column height drops instantly, which yanks the top
+        //  edge down in one frame - while the cards inside are still sliding
+        //  to their new positions over 180ms. The card nearest the bottom
+        //  ends up being redrawn at a position the surface no longer has
+        //  room for, which is the morphing you saw.
+        //
+        //  Same duration, same easing: the card's upward slide and the
+        //  surface's shrink cancel exactly, so the remaining cards hold
+        //  still on screen and only the gap closes.
+        Behavior on implicitHeight {
+            NumberAnimation {
+                duration: Config.notifAnim
+                easing.type: Easing.OutCubic
+            }
+        }
+
         Column {
             id: column
 
