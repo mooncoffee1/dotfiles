@@ -115,6 +115,7 @@ hl.layer_rule({
     --  Dimmed by the compositor rather than by a rectangle inside the
     --  surface, so the darkening stays put when the dialog moves.
     dim_around = false,
+        animation = "slide right",
 })
 
 hl.layer_rule({
