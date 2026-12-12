@@ -2,3 +2,4 @@
 #  can be tracked. `mono-dots system push` copies them back.
 /etc/greetd
 /etc/pam.d/greetd
+/etc/systemd/system/mono-charge-limit.service

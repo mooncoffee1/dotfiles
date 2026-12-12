@@ -1,0 +1,37 @@
+#  mono :: battery charge threshold
+#
+#  Stops charging at 90%. Keeping a lithium cell off a full charge is the
+#  single biggest thing you can do for its lifespan on a laptop that lives
+#  on mains power.
+#
+#  Install:
+#    sudo install -m644 mono-charge-limit.service /etc/systemd/system/
+#    sudo systemctl daemon-reload
+#    sudo systemctl enable --now mono-charge-limit.service
+#
+#  To change the limit, edit the number in ExecStart and run:
+#    sudo systemctl daemon-reload && sudo systemctl restart mono-charge-limit
+
+[Unit]
+Description=Battery charge threshold 90%
+
+#  Re-applied after every resume, not just at boot. Some firmware forgets
+#  the threshold across a suspend, and a limit that silently stops applying
+#  is worse than never having set one - you would not find out until the
+#  battery had been sitting at 100% for months.
+After=multi-user.target suspend.target hibernate.target hybrid-sleep.target suspend-then-hibernate.target
+
+#  Does nothing at all on hardware without the attribute, rather than
+#  failing and showing up red in systemctl status forever.
+ConditionPathExistsGlob=/sys/class/power_supply/BAT*/charge_control_end_threshold
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+
+#  The battery is found rather than assumed: BAT0 on this machine, but a
+#  dock or a second cell can shift the numbering.
+ExecStart=/usr/bin/sh -c 'for d in /sys/class/power_supply/BAT*; do [ -w "$d/charge_control_end_threshold" ] && printf %%s 90 > "$d/charge_control_end_threshold"; done; exit 0'
+
+[Install]
+WantedBy=multi-user.target suspend.target hibernate.target hybrid-sleep.target suspend-then-hibernate.target
