@@ -1,3 +1,4 @@
+#!/usr/bin/env python3
 #  Balance checking cannot see a function that was deleted while its callers
 #  remain. This checks that every root.<name>( call in a file resolves to a
 #  function or property declared in that same file.
