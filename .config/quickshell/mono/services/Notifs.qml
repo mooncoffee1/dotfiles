@@ -139,6 +139,7 @@ Singleton {
     }
 
     NotificationServer {
+        extraHints: ["sound"]
         id: server
 
         //  Drop notifications when the shell reloads, rather than
