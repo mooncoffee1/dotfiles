@@ -123,6 +123,8 @@ PanelWindow {
             centre: root.centre
         }
 
+        CaffeineItem {}
+
 
         MicItem {}
 
@@ -131,6 +133,8 @@ PanelWindow {
         BrightnessItem {}
 
         ConnectivityItem {}
+
+        ProfileItem {}
 
         BatteryItem {}
     }

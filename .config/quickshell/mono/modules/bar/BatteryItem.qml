@@ -4,12 +4,9 @@
 //  shows: it is the last item in a right-anchored row, so anything that
 //  changed its width would shift every other item in the bar.
 //
-//  Both indicators sit in front of it, profile then mug: "(-)" power saver,
-//  "(+)" performance, and "[_]>" while the idle inhibitor is on. Balanced
-//  shows nothing - an indicator is for the states worth noticing.
-//
-//  Left cycles the power profile, right toggles the idle inhibitor. Hover
-//  for everything else.
+//  The reading and nothing else. The power profile and the idle inhibitor
+//  have modules of their own now, so this one has no clicks at all - hover
+//  it for the detail.
 
 import QtQuick
 import qs.config
@@ -20,9 +17,9 @@ import Quickshell
 BarItem {
     id: root
 
-    //  The profile control lives here now, so the slot has to survive a
-    //  machine with no battery.
-    visible: Battery.available || Profiles.available
+    //  The profile has a module of its own again, so this slot is back to
+    //  meaning exactly one thing: a battery that exists.
+    visible: Battery.available
     active: Battery.critical
 
     //  Green when comfortable, red when it is not. The only place in the
@@ -60,9 +57,6 @@ BarItem {
         return Math.max(1, Math.min(root.segments, whole));
     }
 
-    onClicked: Profiles.cycle(false)
-    onRightClicked: Caffeine.toggle()
-
     //  Both services read only while the popup is up, so every figure
     //  behind it costs nothing whenever nobody is looking.
     Binding {
@@ -80,19 +74,7 @@ BarItem {
     //  Collapses when there is nothing to say. These change only when you
     //  press something, so the width change cannot surprise you the way an
     //  arriving notification could.
-    MonoText {
-        text: Profiles.isSaver ? "(-)" : (Profiles.isPerformance ? "(+)" : "")
-        color: Theme.fgDim
-        font.letterSpacing: 0
-        visible: text !== ""
-    }
 
-    MonoText {
-        text: Caffeine.active ? "[_]>" : ""
-        color: Theme.fgDim
-        font.letterSpacing: 0
-        visible: text !== ""
-    }
 
     MonoText {
         text: "BAT " + (Battery.charging ? "+" : "") + Battery.percent
@@ -227,17 +209,9 @@ BarItem {
 
             Rectangle { width: parent.width; height: 1; color: Theme.border }
 
-            InfoRow {
-                key: "Power profile"
-                value: Profiles.available ? Profiles.label : "no daemon"
-            }
 
 
 
-            InfoRow {
-                key: "Idle inhibitor"
-                value: Caffeine.active ? "on" : "off"
-            }
 
             Rectangle { width: parent.width; height: 1; color: Theme.border }
 
@@ -246,11 +220,6 @@ BarItem {
                 value: SysInfo.hasTemp ? SysInfo.tempC + "\u00b0C" : "no sensor"
             }
 
-            MonoText {
-                text: "click profile  ·  right caffeine"
-                color: Theme.fgFaint
-                font.pixelSize: Config.fontSmall
-            }
         }
     }
 }
