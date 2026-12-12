@@ -121,9 +121,7 @@ hl.layer_rule({
 
 hl.layer_rule({
     name  = "screenshot-overlay",
-
-    --  The selector must appear instantly and never animate, or the
-    --  animation ends up in the screenshot.
+    
     match = { namespace = "^mono-screenshot$" },
 
     no_anim         = true,
