@@ -15,15 +15,46 @@ import qs.config
 Scope {
     id: root
 
+    //  Two different things, and the difference is the whole bug below.
+    //  `locked` is what we asked for. `secure` is what the compositor has
+    //  confirmed: every screen actually covered. Anything deciding whether
+    //  the session is protected must read `secure`.
     readonly property bool locked: lock.locked
+    readonly property bool secure: lock.secure
 
-    //  Every overlay in the shell is refused while this is true, and it
-    //  only goes false on a PAM success. So a lock that gets requested but
-    //  never actually presented would refuse the launcher for the rest of
-    //  the session with nothing on screen to explain it - the one holder
-    //  of the overlay slot that is invisible. Logged on both edges so that
-    //  case can be told apart from an ordinary lock and unlock.
-    onLockedChanged: console.warn("session lock:", root.locked ? "engaged" : "released")
+    onLockedChanged: console.warn("session lock: locked =", root.locked)
+    onSecureChanged: {
+        console.warn("session lock: secure =", root.secure);
+        if (root.secure)
+            ghostWatchdog.stop();
+    }
+
+    //  "Only one WlSessionLock may be locked at a time. Attempting to
+    //  enable a lock while another lock is enabled will do nothing."
+    //
+    //  Nothing - but the property still reads true. After a resume, where
+    //  loginctl lock-session can fire again before the previous lock has
+    //  finished tearing down, that left `locked` true with no surface on
+    //  screen and no way to clear it: it only drops on a PAM success, and
+    //  there was nothing to type into. Every overlay stayed refused and
+    //  the session could never lock again, because activate() returns
+    //  early while locked is true.
+    //
+    //  Ten seconds is far longer than a real confirmation takes - the
+    //  compositor sends it as soon as the surfaces commit - so this can
+    //  only ever fire on a request that did not take.
+    Timer {
+        id: ghostWatchdog
+
+        interval: 10000
+
+        onTriggered: {
+            if (lock.locked && !lock.secure) {
+                console.warn("session lock: never became secure, clearing a ghost lock");
+                lock.locked = false;
+            }
+        }
+    }
 
     //  Shared across every screen's lock surface.
     property string password: ""
@@ -31,12 +62,13 @@ Scope {
     property bool busy: false
 
     function activate(): void {
-        if (!lock.locked) {
-            console.warn("session lock: requested");
-            root.password = "";
-            root.errorText = "";
-            lock.locked = true;
-        }
+        if (lock.locked)
+            return;
+        console.warn("session lock: requested");
+        root.password = "";
+        root.errorText = "";
+        lock.locked = true;
+        ghostWatchdog.restart();
     }
 
     function submit(): void {

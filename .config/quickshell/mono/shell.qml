@@ -140,7 +140,10 @@ ShellRoot {
     //  that silently, the only symptom was keybinds that "stopped working"
     //  with nothing in the log and no way back but restarting the shell.
     function overlayFree(name: string): bool {
-        if (session.locked) {
+        //  `secure`, not `locked`: a lock request the compositor refused
+        //  protects nothing, so refusing the launcher for it only strands
+        //  the session. A real lock sets secure and still blocks these.
+        if (session.secure) {
             console.warn("overlay refused:", name, "- the session is locked");
             return false;
         }
@@ -160,8 +163,10 @@ ShellRoot {
         target: "overlays"
 
         function owner(): string {
-            if (session.locked)
+            if (session.secure)
                 return "locked";
+            if (session.locked)
+                return "ghost-lock (requested but never confirmed)";
             const o = shell.overlayOwner();
             return o === "" ? "none" : o;
         }
@@ -180,7 +185,7 @@ ShellRoot {
                 else
                     o.item[o.prop] = false;
             }
-            if (session.locked)
+            if (session.secure)
                 return "the session is locked; that is not cleared from here";
             const left = shell.overlayOwner();
             return left === "" ? "cleared" : "still held by " + left;
