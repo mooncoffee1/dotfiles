@@ -96,6 +96,8 @@ hl.layer_rule({
 
     --  Darken what is behind the launcher without blurring it.
     dim_around = true,
+        animation = "slide bottom",
+c
 })
 
 hl.layer_rule({
@@ -135,6 +137,8 @@ hl.layer_rule({
     match = { namespace = "^mono-notification-centre$" },
 
     above_lock = 0,
+        dim_around = true,
+
 
     --  Unlike the popups, the centre is one surface that is created when
     --  you open it and destroyed when you close it - so the compositor
