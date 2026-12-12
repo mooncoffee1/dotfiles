@@ -105,7 +105,7 @@ hl.bind(shift .. " + R",     hl.dsp.reload_config(),           { description = "
 
 ----------------------------------------------------------------- shell UI --
 
-hl.bind(mod .. " + C",       hl.dsp.exec_cmd(cmd.clipboard),    { description = "Clipboard history" })
+hl.bind(mod .. " + V",       hl.dsp.exec_cmd(cmd.clipboard),    { description = "Clipboard history" })
 hl.bind(mod .. " + B",       hl.dsp.exec_cmd(cmd.emoji),        { description = "Emoji picker" })
 hl.bind(mod .. " + N",       hl.dsp.exec_cmd(cmd.notif_centre), { description = "Notification centre" })
 
