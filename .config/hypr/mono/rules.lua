@@ -69,14 +69,6 @@ hl.window_rule({
     center = true,
 })
 
---  No animation for the scratchpad, it should feel instant.
-hl.window_rule({
-    name  = "scratch-instant",
-    match = { workspace = "special:scratch" },
-
-    no_anim = true,
-})
-
 --------------------------------------------------------------- layer rules --
 
 -- No compositor fade on repeated OSD events.
@@ -133,6 +125,7 @@ hl.layer_rule({
     --  0 = below the lockscreen. Notifications must not leak while locked.
     above_lock = 0,
     no_anim    = false,
+    animation = slide left,
 })
 
 --------------------------------------------------------------- smart gaps --
