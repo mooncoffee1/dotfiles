@@ -3,6 +3,14 @@
 //  A label with a short row of mutually exclusive options on the right -
 //  80/90/100, 60/120. The chosen one inverts, the way the active workspace
 //  does, so the state is readable without a dot or a tick.
+//
+//  width comes from the parent, the way ControlRow takes it: an Item does
+//  not size itself from anchored children, so without this the row is zero
+//  wide and the options anchor themselves off the left edge of the panel.
+//
+//  `enabled` is Item's own, not a redeclared one. Shadowing it would have
+//  left the real property untouched, so a disabled row would still take
+//  clicks - and QML propagates enabled to children for free.
 
 import QtQuick
 import qs.config
@@ -14,10 +22,10 @@ Item {
     //  [{ "text": "80%", "value": 80 }, ...]
     property var options: []
     property var current: null
-    property bool enabled: true
 
     signal picked(var value)
 
+    width: parent ? parent.width : 260
     implicitHeight: 20
     height: implicitHeight
 
@@ -48,7 +56,7 @@ Item {
                 width: implicitWidth
                 height: 18
                 color: seg.on ? Theme.fg
-                    : (segMouse.containsMouse && root.enabled ? Theme.surface : "transparent")
+                    : (segMouse.containsMouse ? Theme.surface : "transparent")
                 border.width: 1
                 border.color: seg.on ? Theme.fg : Theme.border
 
@@ -65,8 +73,7 @@ Item {
                     id: segMouse
 
                     anchors.fill: parent
-                    hoverEnabled: root.enabled
-                    enabled: root.enabled
+                    hoverEnabled: true
 
                     onClicked: root.picked(seg.modelData.value)
                 }
