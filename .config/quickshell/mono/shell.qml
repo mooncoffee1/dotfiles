@@ -14,6 +14,7 @@
 //    clipboard     toggle
 //    emoji         toggle
 //    cheatsheet    toggle | close
+//    settings      toggle | close
 //    dots          toggle | close
 //    brightness    refresh | up | down | set <0-100> | get
 //    audio         volumeUp | volumeDown | mute | micMute | get
@@ -33,6 +34,7 @@ import qs.modules.notifications
 import qs.modules.osd
 import qs.modules.battery
 import qs.modules.cheatsheet
+import qs.modules.settings
 import qs.modules.dots
 import qs.modules.pickers
 import qs.modules.screenshot
@@ -101,6 +103,10 @@ ShellRoot {
         id: dots
     }
 
+    Settings {
+        id: settings
+    }
+
     BatteryAlerts {}
 
     //  ---- one overlay at a time -----------------------------------------
@@ -117,6 +123,7 @@ ShellRoot {
         { "name": "emoji", "item": emoji, "prop": "isOpen" },
         { "name": "cheatsheet", "item": cheatsheet, "prop": "isOpen" },
         { "name": "dots", "item": dots, "prop": "isOpen" },
+        { "name": "settings", "item": settings, "prop": "isOpen" },
         { "name": "session", "item": sessionMenu, "prop": "isOpen" },
         { "name": "notifications", "item": notifCentre, "prop": "isOpen" },
         { "name": "screenshot", "item": screenshot, "prop": "active" }
@@ -385,6 +392,18 @@ ShellRoot {
     }
 
     IpcHandler {
+        target: "settings"
+
+        function toggle(): void {
+            if (shell.overlayFree("settings"))
+                settings.toggle();
+        }
+        function close(): void {
+            settings.close();
+        }
+    }
+
+    IpcHandler {
         target: "dots"
 
         function toggle(): void {
@@ -482,6 +501,7 @@ ShellRoot {
             //  Nothing with exclusive keyboard focus may outlive the lock.
             cheatsheet.close();
             dots.close();
+            settings.close();
         }
     }
 
