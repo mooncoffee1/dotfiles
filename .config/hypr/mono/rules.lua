@@ -37,18 +37,6 @@ hl.window_rule({
    -- size   = "900 600",
 })
 
---  Polkit / authentication prompts stay on top and keep focus.
-hl.window_rule({
-    name  = "float-auth",
-    match = { namespace = "^mono-polkit$" },
-    
-    float       = true,
-    center      = true,
-    stay_focused = true,
-    animation = "slide bottom",
-})
-
-
 
 --  Picture-in-picture: small, floating, pinned to the corner.
 hl.window_rule({
