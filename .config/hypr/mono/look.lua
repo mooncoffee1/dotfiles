@@ -113,4 +113,4 @@ hl.animation({ leaf = "windowsOut", enabled = true, speed = 2,  bezier = "monoLi
 hl.animation({ leaf = "border",     enabled = true, speed = 8,  bezier = "monoLinear" })
 hl.animation({ leaf = "fade",       enabled = true, speed = 3,  bezier = "mono" })
 hl.animation({ leaf = "layers",     enabled = true, speed = 3,  bezier = "mono", style = "fade" })
-hl.animation({ leaf = "workspaces", enabled = true, speed = 3,  bezier = "mono", style = "fade" })
+hl.animation({ leaf = "workspaces", enabled = true, speed = 3, bezier = "mono", style = "slidefade 15%" })
