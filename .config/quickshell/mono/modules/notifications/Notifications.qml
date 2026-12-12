@@ -1,8 +1,16 @@
 //  mono :: notification popups
 //
-//  Stacked under the bar on whichever screen has focus. Click a card to
-//  dismiss it, right click to clear all. Critical notifications do not
+//  Stacked in the bottom right of whichever screen has focus. Click a card
+//  to dismiss it, right click to clear all. Critical notifications do not
 //  time out.
+//
+//  Bottom right rather than top right: the top of the screen is where the
+//  bar already is, so a notification there lands in the strip you glance at
+//  for the clock and the battery. Down here it is out of the way of both
+//  that and the window title.
+//
+//  To put them back at the top, swap `bottom` for `top` in the anchors and
+//  restore the .reverse() on `shown`.
 
 import QtQuick
 import Quickshell
@@ -28,8 +36,12 @@ Variants {
             return focused === (win.modelData?.name ?? "");
         }
 
-        //  Newest first, capped so a burst can't fill the screen.
-        readonly property var shown: (Notifs.list?.values ?? []).slice(-Config.notifMaxVisible).reverse()
+        //  Oldest first, capped so a burst can't fill the screen. Not
+        //  reversed, unlike the top-anchored version: stacking downward
+        //  from the top and upward from the bottom both want the newest
+        //  card nearest the screen edge, which is opposite ends of the
+        //  column. Older ones get pushed away from the corner.
+        readonly property var shown: (Notifs.list?.values ?? []).slice(-Config.notifMaxVisible)
 
         visible: win.shown.length > 0 && win.isFocusedScreen && !Notifs.dnd
 
@@ -37,12 +49,12 @@ Variants {
         WlrLayershell.layer: WlrLayer.Top
 
         anchors {
-            top: true
+            bottom: true
             right: true
         }
 
-        //  Normal (with no zone of our own) means this sits below the
-        //  bar instead of under it.
+        //  Normal (with no zone of our own) means this respects any
+        //  exclusive zone rather than sliding under it.
         exclusionMode: ExclusionMode.Normal
         color: "transparent"
 
