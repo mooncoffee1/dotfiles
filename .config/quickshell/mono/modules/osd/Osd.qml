@@ -92,19 +92,51 @@ Scope {
         //  away rather than a different one being chosen - and that is not
         //  worth an OSD. popup() is already armed-gated, so the one that
         //  exists at login does not announce itself.
+        //
+        //  Changing device changes the volume and the mute state too, so
+        //  all three handlers fire together and the last one to run decides
+        //  what you actually see. That is why this used to show VOLUME
+        //  instead of the device name. The volume that arrives with a new
+        //  device is a consequence of the switch, not something you asked
+        //  for, so it is suppressed for a moment afterwards.
         property string sink: Audio.sinkDescription
+        property bool switching: false
+
         onSinkChanged: {
-            if (watch.sink !== "")
-                root.popup(watch.sink, 0, false);
+            if (watch.sink === "")
+                return;
+            watch.switching = true;
+            switchGrace.restart();
+            console.warn("audio output:", watch.sink);
+            root.popup(watch.sink, 0, false);
         }
 
-        onVolumeChanged: root.popup(Audio.muted ? "MUTED" : "VOLUME", Audio.volume, true)
-        onMutedChanged: root.popup(Audio.muted ? "MUTED" : "VOLUME", Audio.volume, true)
+        onVolumeChanged: {
+            if (watch.switching)
+                return;
+            root.popup(Audio.muted ? "MUTED" : "VOLUME", Audio.volume, true);
+        }
+
+        onMutedChanged: {
+            if (watch.switching)
+                return;
+            root.popup(Audio.muted ? "MUTED" : "VOLUME", Audio.volume, true);
+        }
         onMicMutedChanged: root.popup(Audio.micMuted ? "MIC MUTED" : "MIC ON", Audio.micVolume, false)
         onBrightnessChanged: {
             if (Brightness.available)
                 root.popup("BRIGHTNESS", Brightness.percent / 100, true);
         }
+    }
+
+    //  Long enough to cover the burst of property changes a device switch
+    //  produces, short enough that the next real volume press is not eaten.
+    Timer {
+        id: switchGrace
+
+        interval: 600
+
+        onTriggered: watch.switching = false
     }
 
     Variants {
