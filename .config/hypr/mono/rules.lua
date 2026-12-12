@@ -191,7 +191,3 @@ hl.window_rule({
     no_shadow = true,
 })
 
---  (The second copy of float-utils lived here and has been merged into the
---  single rule further up, and the loose float-file-operations title rule
---  has been folded into float-dialogs. Two rules sharing one name meant the
---  first was silently dead, and the loose title match floated real windows.)
