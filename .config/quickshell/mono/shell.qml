@@ -19,6 +19,7 @@
 //    audio         volumeUp | volumeDown | mute | micMute | get
 //    nightlight    toggle | get
 //    caffeine      toggle | get
+//    animations    toggle | on | off | get
 //    power         cycle | previous | get
 
 import QtQml
@@ -491,6 +492,14 @@ ShellRoot {
             cheatsheet.close();
             dots.close();
         }
+    }
+
+    IpcHandler {
+        target: "animations"
+        function toggle(): void { Animations.toggle(); }
+        function on(): void { Animations.apply(true); }
+        function off(): void { Animations.apply(false); }
+        function get(): bool { return Animations.enabled; }
     }
 
     IpcHandler {

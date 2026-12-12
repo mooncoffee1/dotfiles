@@ -1,3 +1,7 @@
+--  mono :: keybindings
+--
+--  SUPER is the main modifier throughout.
+--  `hyprctl binds` lists everything that is currently active.
 
 local M     = require("mono.apps")
 local apps  = M.apps
@@ -27,9 +31,15 @@ hl.bind(mod .. " + Tab", hl.dsp.window.cycle_next(),              { description 
 
 
 --  Alt+Tab: plain Hyprland behaviour, no popup.
+--  "last focused window" is the classic two-window flip-flop.
 hl.bind("ALT + Tab", hl.dsp.focus({ last = true }), { description = "Last focused window" })
 
--- Profile switcher
+--  If you would rather walk through every window instead of flipping
+--  between the last two, swap the line above for these two:
+--    hl.bind("ALT + Tab", hl.dsp.window.cycle_next(), { description = "Next window" })
+--    hl.bind("ALT + Tab", hl.dsp.window.alter_zorder({ mode = "top" }))
+--  SUPER + Tab already cycles, so you have both either way.
+
 hl.bind("XF86Launch1", hl.dsp.exec_cmd("qs -c mono ipc call power cycle"), { description = "Cycle power profile" })
 
 hl.bind(mod .. " + T", hl.dsp.window.pin(),                       { description = "Pin window" })
@@ -95,7 +105,7 @@ hl.bind(shift .. " + R",     hl.dsp.reload_config(),           { description = "
 
 ----------------------------------------------------------------- shell UI --
 
-hl.bind(mod .. " + v",       hl.dsp.exec_cmd(cmd.clipboard),    { description = "Clipboard history" })
+hl.bind(mod .. " + C",       hl.dsp.exec_cmd(cmd.clipboard),    { description = "Clipboard history" })
 hl.bind(mod .. " + B",       hl.dsp.exec_cmd(cmd.emoji),        { description = "Emoji picker" })
 hl.bind(mod .. " + N",       hl.dsp.exec_cmd(cmd.notif_centre), { description = "Notification centre" })
 
@@ -106,6 +116,7 @@ hl.bind(shift .. " + D",     hl.dsp.exec_cmd(cmd.dots),         { description = 
 hl.bind(shift .. " + F23", hl.dsp.exec_cmd(cmd.launcher),  { description = "Launcher (AI key)" })
 
 hl.bind(shift .. " + N",     hl.dsp.exec_cmd(cmd.dnd),          { description = "Do not disturb" })
+hl.bind(shift .. " + A",     hl.dsp.exec_cmd(cmd.animations),   { description = "Animations on/off" })
 
 ---------------------------------------------------------------- screenshots --
 

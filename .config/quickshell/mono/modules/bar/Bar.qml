@@ -125,6 +125,8 @@ PanelWindow {
 
         CaffeineItem {}
 
+        AnimItem {}
+
 
         MicItem {}
 
