@@ -38,19 +38,12 @@ hl.bind("XF86Launch1", hl.dsp.exec_cmd("qs -c mono ipc call power cycle"), { des
 --hl.bind(mod .. " + T", hl.dsp.window.pin(),                       { description = "Pin window" })
 
 --  Focus
-hl.bind(mod .. " + H",     hl.dsp.focus({ direction = "left" }),  { description = "Focus left (or arrows)" })
-hl.bind(mod .. " + K",     hl.dsp.focus({ direction = "up" }),    { description = "Focus up" })
-hl.bind(mod .. " + J",     hl.dsp.focus({ direction = "down" }),  { description = "Focus down" })
 hl.bind(mod .. " + left",  hl.dsp.focus({ direction = "left" }))
 hl.bind(mod .. " + right", hl.dsp.focus({ direction = "right" }), { description = "Focus right (SUPER+L is unbound)" })
 hl.bind(mod .. " + up",    hl.dsp.focus({ direction = "up" }))
 hl.bind(mod .. " + down",  hl.dsp.focus({ direction = "down" }))
 
 --  Move window inside the layout
-hl.bind(shift .. " + H",     hl.dsp.window.move({ direction = "left" }),  { description = "Move window left (or arrows)" })
-hl.bind(shift .. " + L",     hl.dsp.window.move({ direction = "right" }), { description = "Move window right" })
-hl.bind(shift .. " + K",     hl.dsp.window.move({ direction = "up" }),    { description = "Move window up" })
-hl.bind(shift .. " + J",     hl.dsp.window.move({ direction = "down" }),  { description = "Move window down" })
 hl.bind(shift .. " + left",  hl.dsp.window.move({ direction = "left" }))
 hl.bind(shift .. " + right", hl.dsp.window.move({ direction = "right" }))
 hl.bind(shift .. " + up",    hl.dsp.window.move({ direction = "up" }))
