@@ -68,7 +68,7 @@ hl.bind(mod .. " + mouse_up",               hl.dsp.focus({ workspace = "e-1" }),
 
 -------------------------------------------------------------------- session --
 
-hl.bind("XF86Launch1",                      hl.dsp.exec_cmd("qs -c mono ipc call power cycle"), { description = "Cycle power profile" })
+hl.bind("XF86Launch1",                      hl.dsp.exec_cmd(cmd.power_mode), { description = "Cycle power profile" })
 hl.bind("XF86PowerOff",                     hl.dsp.exec_cmd(cmd.session_menu), { description = "Session menu (power button)" })
 hl.bind(mod .. " + Escape",                 hl.dsp.exec_cmd(cmd.session_menu), { description = "Session menu" })
 hl.bind(mod ..  " + L",                     hl.dsp.exec_cmd(cmd.lock),         { description = "Lock now" })
