@@ -27,6 +27,7 @@ M.cmd = {
     bri_down   = bin .. "mono-bri down",
     kbd_up     = bin .. "mono-bri kbd-up",
     kbd_down   = bin .. "mono-bri kbd-down",
+    hz_toggle  = bin .. "mono-hz toggle",
 
     vol_up   = "wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 5%+",
     vol_down = "wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-",
