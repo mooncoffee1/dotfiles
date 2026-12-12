@@ -139,7 +139,6 @@ Singleton {
     }
 
     NotificationServer {
-        extraHints: ["sound"]
         id: server
 
         //  Drop notifications when the shell reloads, rather than
@@ -155,14 +154,14 @@ Singleton {
 
         onNotification: notification => {
             root.record(notification);
-
-            if (root.dnd)
-                return;
-
             Attention.notification(notification);
-            root.begin(notification);
-            notification.tracked = true;
 
+            //  Tracking is what keeps a notification alive long enough to
+            //  be shown. While DND is on we record it and let it go.
+            if (!root.dnd) {
+                root.begin(notification);
+                notification.tracked = true;
+            }
         }
     }
 }
