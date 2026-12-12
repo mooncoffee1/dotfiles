@@ -548,6 +548,9 @@ ShellRoot {
                             if (event.key === Qt.Key_F1) {
                                 root.nextSession();
                                 event.accepted = true;
+                            } else if (event.key === Qt.Key_F2) {
+                                root.powerOff();
+                                event.accepted = true;
                             }
                         }
 
@@ -603,6 +606,9 @@ ShellRoot {
                         Keys.onPressed: event => {
                             if (event.key === Qt.Key_F1) {
                                 root.nextSession();
+                                event.accepted = true;
+                            } else if (event.key === Qt.Key_F2) {
+                                root.powerOff();
                                 event.accepted = true;
                             }
                         }
@@ -660,35 +666,22 @@ ShellRoot {
                 }
             }
 
-            //  power off, bottom centre
+            //  power off status, bottom centre
+            //
+            //  Nothing to click: this screen is driven entirely from the
+            //  keyboard, so f2 arms it and f2 again does it. This text is
+            //  only here to say which of those two states you are in.
             Text {
                 anchors.horizontalCenter: parent.horizontalCenter
                 anchors.bottom: parent.bottom
                 anchors.bottomMargin: 16
-                text: {
-                    if (root.powerError !== "")
-                        return "power off: " + root.powerError;
-                    return root.powerArmed ? "press again to power off" : "power off";
-                }
-                color: {
-                    if (root.powerError !== "")
-                        return root.color("urgent");
-                    if (root.powerArmed)
-                        return root.color("fg");
-                    return powerMouse.containsMouse ? root.color("fg") : root.color("fgFaint");
-                }
+                visible: root.powerArmed || root.powerError !== ""
+                text: root.powerError !== ""
+                    ? "power off: " + root.powerError
+                    : "press f2 again to power off"
+                color: root.powerError !== "" ? root.color("urgent") : root.color("fg")
                 font.family: "Inter"
                 font.pixelSize: 11
-
-                MouseArea {
-                    id: powerMouse
-
-                    anchors.fill: parent
-                    anchors.margins: -6
-                    hoverEnabled: true
-
-                    onClicked: root.powerOff()
-                }
             }
 
             //  hint, bottom right
@@ -697,11 +690,25 @@ ShellRoot {
                 anchors.bottom: parent.bottom
                 anchors.rightMargin: 20
                 anchors.bottomMargin: 16
-                text: root.editingUser ? "f1 session   tab password   enter log in"
-                                       : "f1 session   tab change user   enter log in"
+                text: root.editingUser
+                    ? "f1 session   tab password   f2 power   enter log in"
+                    : "f1 session   tab change user   f2 power   enter log in"
                 color: root.color("fgFaint")
                 font.family: "Inter"
                 font.pixelSize: 11
+            }
+
+            //  Hides the pointer over the greeter. Nothing here is
+            //  clickable, and a cursor sitting on a login screen just
+            //  invites you to look for something to click.
+            //
+            //  NoButton so it cannot swallow anything, and last so it is
+            //  on top and the shape actually applies.
+            MouseArea {
+                anchors.fill: parent
+                acceptedButtons: Qt.NoButton
+                hoverEnabled: true
+                cursorShape: Qt.BlankCursor
             }
 
             Component.onCompleted: Qt.callLater(win.initialFocus)
