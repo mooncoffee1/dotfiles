@@ -147,9 +147,8 @@ hl.layer_rule({
 
     above_lock = 0,
 
-    --  Unlike the popups, the centre is one surface that is created when
-    --  you open it and destroyed when you close it - so the compositor
-    --  animates the whole panel, which is exactly what is wanted here.
+    dim_around = true,
+
     animation  = "slide right",
 })
 
@@ -157,9 +156,7 @@ hl.layer_rule({
     name  = "notifications",
     match = { namespace = "^mono-notifications$" },
 
-    --  0 = below the lockscreen. Notifications must not leak while locked.
     above_lock = 0,
-    no_anim    = false,
 
     animation  = "slide right",
 })
@@ -201,8 +198,3 @@ hl.window_rule({
     rounding = 0,
     no_shadow = true,
 })
-
---  (The second copy of float-utils lived here and has been merged into the
---  single rule further up, and the loose float-file-operations title rule
---  has been folded into float-dialogs. Two rules sharing one name meant the
---  first was silently dead, and the loose title match floated real windows.)
