@@ -194,10 +194,7 @@ Singleton {
     //  shell reloads while already plugged in. Set either to "" to disable.
     //  `ls /usr/share/sounds/freedesktop/stereo/` for the rest of the set.
     //  ---- power popup -----------------------------------------------------
-    //  Charge thresholds offered by the battery protection picker, and the
-    //  refresh rates offered by the display picker. The rate picker rides
-    //  the mono-hz helper, which toggles, so two entries is what it can do.
-    readonly property var chargeLimitOptions: [80, 90, 100]
+    //  Refresh rates offered by the display picker.
     readonly property var refreshRates: [60, 120]
 
     readonly property string acPlugSound: "/usr/share/sounds/freedesktop/stereo/power-plug.oga"

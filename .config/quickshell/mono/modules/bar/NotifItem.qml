@@ -3,6 +3,7 @@
 //  Click opens the notification centre, right click toggles Do Not Disturb.
 //  Shows the number of notifications you have not looked at yet.
 
+import QtQuick
 import qs.config
 import qs.components
 import qs.services
@@ -56,5 +57,57 @@ BarItem {
         }
         font.family: Config.fontMono
         font.letterSpacing: 0
+    }
+
+    BarPopup {
+        anchorItem: root
+        shown: root.hoveredLong
+
+        Column {
+            spacing: 5
+
+            MonoText {
+                text: "NOTIFICATIONS"
+                color: Theme.fgDim
+                font.pixelSize: Config.fontSmall
+                font.letterSpacing: 1
+            }
+
+            MonoText {
+                text: {
+                    if (Notifs.unread === 0)
+                        return "nothing waiting";
+                    return Notifs.unread + (Notifs.unread === 1 ? " waiting" : " waiting");
+                }
+                color: Theme.fg
+            }
+
+            MonoText {
+                text: "something critical is still on screen"
+                color: Theme.urgent
+                font.pixelSize: Config.fontSmall
+                visible: Notifs.hasUrgent
+            }
+
+            MonoText {
+                text: "do not disturb is on"
+                color: Theme.fgDim
+                font.pixelSize: Config.fontSmall
+                visible: Notifs.dnd
+            }
+
+            MonoText {
+                text: Notifs.history.length + " in history"
+                color: Theme.fgFaint
+                font.pixelSize: Config.fontSmall
+                visible: Notifs.hasHistory
+            }
+
+            MonoText {
+                text: "click opens the centre  ·  right do not disturb"
+                color: Theme.fgFaint
+                font.pixelSize: Config.fontSmall
+            }
+        }
     }
 }

@@ -14,14 +14,17 @@ import qs.services
 BarItem {
     id: root
 
-    padding: 5
+    //  Hidden on a machine with no backlight.
+    visible: Brightness.available
 
     onClicked: NightLight.toggle()
     onScrolled: delta => Brightness.add(delta > 0 ? 5 : -5)
 
     MonoText {
         text: "BRI " + Brightness.percent
-        color: NightLight.active ? Theme.fgDim : Theme.fg
+        //  The one warm colour in the shell, and it earns it: this is the
+        //  only way to see at a glance that the screen is being tinted.
+        color: NightLight.active ? "#d6b58d" : Theme.fg
     }
 
     BarPopup {

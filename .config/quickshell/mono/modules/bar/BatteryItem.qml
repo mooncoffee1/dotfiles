@@ -4,12 +4,12 @@
 //  shows: it is the last item in a right-anchored row, so anything that
 //  changed its width would shift every other item in the bar.
 //
-//  "(-)" power saver and "(+)" performance sit in front of it, and "[_]"
-//  behind it while the idle inhibitor is on. Balanced shows nothing: an
-//  indicator is for the states worth noticing.
+//  Both indicators sit in front of it, profile then mug: "(-)" power saver,
+//  "(+)" performance, and "[_]>" while the idle inhibitor is on. Balanced
+//  shows nothing - an indicator is for the states worth noticing.
 //
-//  Left cycles the power profile, right toggles the idle inhibitor, middle
-//  steps the charge limit. Hover for everything else.
+//  Left cycles the power profile, right toggles the idle inhibitor. Hover
+//  for everything else.
 
 import QtQuick
 import qs.config
@@ -60,46 +60,8 @@ BarItem {
         return Math.max(1, Math.min(root.segments, whole));
     }
 
-    //  Rebuilt as the readings change, which only happens while the popup
-    //  is open. An entry with no value is left out rather than shown empty,
-    //  so a machine with no temperature sensor simply has no cpu line.
-    readonly property var readings: {
-        const out = [];
-
-        if (SysInfo.hasTemp)
-            out.push({
-                "key": "cpu",
-                "value": SysInfo.tempC + "\u00b0C",
-                "extra": "load " + SysInfo.load1.toFixed(2)
-            });
-        else if (SysInfo.load1 > 0)
-            out.push({
-                "key": "cpu",
-                "value": "load " + SysInfo.load1.toFixed(2),
-                "extra": ""
-            });
-
-        if (SysInfo.memTotalKb > 0)
-            out.push({
-                "key": "memory",
-                "value": SysInfo.human(SysInfo.memUsedKb) + " / "
-                    + SysInfo.human(SysInfo.memTotalKb),
-                "extra": SysInfo.memPercent + "%"
-            });
-
-        if (SysInfo.uptimeText !== "")
-            out.push({
-                "key": "uptime",
-                "value": SysInfo.uptimeText,
-                "extra": ""
-            });
-
-        return out;
-    }
-
     onClicked: Profiles.cycle(false)
     onRightClicked: Caffeine.toggle()
-    onMiddleClicked: PowerExtra.cycleChargeLimit(Config.chargeLimitOptions)
 
     //  Both services read only while the popup is up, so every figure
     //  behind it costs nothing whenever nobody is looking.
@@ -126,6 +88,13 @@ BarItem {
     }
 
     MonoText {
+        text: Caffeine.active ? "[_]>" : ""
+        color: Theme.fgDim
+        font.letterSpacing: 0
+        visible: text !== ""
+    }
+
+    MonoText {
         text: "BAT " + (Battery.charging ? "+" : "") + Battery.percent
         color: {
             //  Critical inverts the whole item, so the text takes the
@@ -136,13 +105,6 @@ BarItem {
                 return Theme.bad;
             return Theme.fg;
         }
-    }
-
-    MonoText {
-        text: Caffeine.active ? "[_]" : ""
-        color: Theme.fgDim
-        font.letterSpacing: 0
-        visible: text !== ""
     }
 
     component InfoRow: Item {
@@ -261,17 +223,7 @@ BarItem {
                     ? PowerExtra.healthPercent.toFixed(1) + "%" : "unknown"
             }
 
-            InfoRow {
-                key: "Capacity"
-                value: PowerExtra.energyFullWh > 0
-                    ? PowerExtra.energyFullWh.toFixed(1) + " Wh" : "unknown"
-            }
 
-            InfoRow {
-                key: "Cycle count"
-                value: PowerExtra.cycleCount >= 0
-                    ? String(PowerExtra.cycleCount) : "unknown"
-            }
 
             Rectangle { width: parent.width; height: 1; color: Theme.border }
 
@@ -280,20 +232,7 @@ BarItem {
                 value: Profiles.available ? Profiles.label : "no daemon"
             }
 
-            InfoRow {
-                key: "Charging limit"
-                value: {
-                    if (!PowerExtra.limitWritable)
-                        return "needs the udev rule";
-                    return PowerExtra.chargeLimit > 0
-                        ? PowerExtra.chargeLimit + "%" : "unset";
-                }
-            }
 
-            InfoRow {
-                key: "Refresh rate"
-                value: RefreshRate.rate > 0 ? RefreshRate.rate + " Hz" : "unknown"
-            }
 
             InfoRow {
                 key: "Idle inhibitor"
@@ -302,20 +241,13 @@ BarItem {
 
             Rectangle { width: parent.width; height: 1; color: Theme.border }
 
-            Repeater {
-                model: root.readings
-
-                InfoRow {
-                    required property var modelData
-
-                    key: modelData.key
-                    value: modelData.value
-                        + (modelData.extra !== "" ? "  " + modelData.extra : "")
-                }
+            InfoRow {
+                key: "cpu"
+                value: SysInfo.hasTemp ? SysInfo.tempC + "\u00b0C" : "no sensor"
             }
 
             MonoText {
-                text: "click profile  ·  right caffeine  ·  middle charge limit"
+                text: "click profile  ·  right caffeine"
                 color: Theme.fgFaint
                 font.pixelSize: Config.fontSmall
             }

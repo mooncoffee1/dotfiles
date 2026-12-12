@@ -13,8 +13,6 @@ import qs.services
 BarItem {
     id: root
 
-    padding: 5
-
     onClicked: Audio.toggleMute()
     onRightClicked: Quickshell.execDetached(["pavucontrol"])
     onScrolled: delta => Audio.addVolume(delta > 0 ? 0.02 : -0.02)
