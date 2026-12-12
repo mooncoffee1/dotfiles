@@ -94,12 +94,14 @@ BarItem {
         return out;
     }
 
-    onClicked: Profiles.cycle(false)
-    onRightClicked: Profiles.cycle(true)
-
-    //  Both services poll only while the popup is open, so every reading
+    //  Left opens the panel, like VOL and BRI. Right still cycles the
+    //  profile, because that was worth keeping as a one-press action even
+    //  with the picker now living in the panel.
+    //
+    //  Both services poll only while the panel is open, so every reading
     //  behind it costs nothing whenever nobody is looking.
     onClicked: popup.toggle()
+    onRightClicked: Profiles.cycle(false)
 
     Binding {
         target: SysInfo
