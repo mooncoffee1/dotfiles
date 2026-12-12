@@ -80,7 +80,7 @@ hl.bind(shift .. " + R",                    hl.dsp.reload_config(),           { 
 hl.bind(mod .. " + C",                      hl.dsp.exec_cmd(cmd.clipboard),    { description = "Clipboard history" })
 hl.bind(mod .. " + B",                      hl.dsp.exec_cmd(cmd.emoji),        { description = "Emoji picker" })
 hl.bind(mod .. " + N",                      hl.dsp.exec_cmd(cmd.notif_centre), { description = "Notification centre" })
-hl.bind("F11",                              hl.dsp.exec_cmd('"$HOME"/.local/bin/mono-hz toggle'), { description = "Toggle 60/120 Hz" })
+hl.bind("F11",                              hl.dsp.exec_cmd(cmd.hz_toggle),     { description = "Toggle 60/120 Hz" })
 hl.bind("F7",                               hl.dsp.exec_cmd(cmd.night_light), { description = "Night light on/off" })
 
 
