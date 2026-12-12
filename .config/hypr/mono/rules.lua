@@ -84,6 +84,7 @@ hl.layer_rule({
 
     --  Darken what is behind the launcher without blurring it.
     dim_around = true,
+    animation = "slide bottom",
 })
 
 hl.layer_rule({
