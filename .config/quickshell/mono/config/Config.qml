@@ -191,7 +191,7 @@ Singleton {
     //  shell reloads while already plugged in. Set either to "" to disable.
     //  `ls /usr/share/sounds/freedesktop/stereo/` for the rest of the set.
     readonly property string acPlugSound: "/usr/share/sounds/freedesktop/stereo/power-plug.oga"
-    readonly property string acUnplugSound: ""
+    readonly property string acUnplugSound: "/usr/share/sounds/freedesktop/stereo/power-unplug.oga"
 
     //  ---- dotfiles --------------------------------------------------------
     //  The picker is a front end for the `mono-dots` CLI, which is where the
