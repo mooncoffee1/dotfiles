@@ -14,20 +14,19 @@ local alt   = mod .. " + ALT"
 
 ----------------------------------------------------------------------- apps --
 
-hl.bind(mod .. " + Return", hl.dsp.exec_cmd(apps.terminal),     { description = "Terminal" })
-hl.bind(mod .. " + F",      hl.dsp.exec_cmd(apps.browser),      { description = "Browser" })
-hl.bind(mod .. " + D",      hl.dsp.exec_cmd(apps.file_manager), { description = "Files" })
-hl.bind(mod .. " + E",      hl.dsp.exec_cmd(cmd.launcher),      { description = "Launcher" })
+hl.bind(mod .. " + Return",                 hl.dsp.exec_cmd(apps.terminal),     { description = "Terminal" })
+hl.bind(mod .. " + R",                      hl.dsp.exec_cmd(apps.browser),      { description = "Browser" })
+hl.bind(mod .. " + D",                      hl.dsp.exec_cmd(apps.file_manager), { description = "Files" })
+hl.bind(mod .. " + E",                      hl.dsp.exec_cmd(cmd.launcher),      { description = "Launcher" })
 
 --------------------------------------------------------------------- window --
 
-hl.bind(mod .. " + Q", hl.dsp.window.close(),                     { description = "Close window" })
-hl.bind(mod .. " + Z", hl.dsp.window.float({ action = "toggle" }), { description = "Toggle floating" })
-hl.bind(mod .. " + X", hl.dsp.window.fullscreen(),                { description = "Fullscreen" })
-hl.bind(mod .. " + M", hl.dsp.window.fullscreen({ mode = "maximized" }), { description = "Maximize" })
-hl.bind(mod .. " + P", hl.dsp.window.pseudo(),                    { description = "Pseudotile" })
-hl.bind(mod .. " + O", hl.dsp.layout("togglesplit"),              { description = "Toggle split" })
-hl.bind(mod .. " + Tab", hl.dsp.window.cycle_next(),              { description = "Cycle windows" })
+hl.bind(mod .. " + Q",                      hl.dsp.window.close(),                     { description = "Close window" })
+hl.bind(mod .. " + Z",                      hl.dsp.window.float({ action = "toggle" }), { description = "Toggle floating" })
+hl.bind(mod .. " + F",                      hl.dsp.window.fullscreen(),                { description = "Fullscreen" })
+hl.bind(shift .. " + F",                    hl.dsp.window.fullscreen({ mode = "maximized" }), { description = "Maximize" })
+hl.bind(mod .. " + O",                      hl.dsp.layout("togglesplit"),              { description = "Toggle split" })
+hl.bind(mod .. " + Tab",                    hl.dsp.window.cycle_next(),              { description = "Cycle windows" })
 
 
 --  Alt+Tab: plain Hyprland behaviour, no popup.
