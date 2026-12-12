@@ -48,6 +48,8 @@ hl.window_rule({
     animation = "slide bottom",
 })
 
+
+
 --  Picture-in-picture: small, floating, pinned to the corner.
 hl.window_rule({
     name  = "pip",
