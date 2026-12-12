@@ -67,6 +67,22 @@ Scope {
     function submit(): void {
         if (!root.responseRequired || root.submitting || !flow)
             return;
+
+        //  Never send an empty response to PAM.
+        //
+        //  An empty submission is not an attempt that failed - it is Enter
+        //  pressed before anything was typed, or the field not having had
+        //  focus so the keystrokes went somewhere else entirely. Passing it
+        //  on records a real authentication failure against the account,
+        //  under pam_unix(polkit-1:auth), for something that was never
+        //  tried. Enough of those and it looks like the system has stopped
+        //  recognising your password.
+        if (response.text.length === 0) {
+            root.failure = "Type your password first.";
+            root.clearAndFocus();
+            return;
+        }
+
         root.submitting = true;
         const value = response.text;
         response.clear();
