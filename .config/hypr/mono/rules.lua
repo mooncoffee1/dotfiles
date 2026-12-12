@@ -125,7 +125,7 @@ hl.layer_rule({
     --  0 = below the lockscreen. Notifications must not leak while locked.
     above_lock = 0,
     no_anim    = false,
-    animation = slide left,
+    animation = "slide right",
 })
 
 --------------------------------------------------------------- smart gaps --
