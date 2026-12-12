@@ -53,7 +53,7 @@ ShellRoot {
     LazyLoader {
         id: monoPolkitLoader
         source: Qt.resolvedUrl("modules/polkit/PolkitDialog.qml")
-        active: Quickshell.env("MONO_NATIVE_POLKIT") !== "0"
+        active: false
     }
     Binding {
         target: monoPolkitLoader.item
