@@ -1,7 +1,3 @@
---  mono :: keybindings
---
---  SUPER is the main modifier throughout.
---  `hyprctl binds` lists everything that is currently active.
 
 local M     = require("mono.apps")
 local apps  = M.apps
@@ -142,3 +138,4 @@ hl.bind("XF86AudioPause", hl.dsp.exec_cmd("playerctl play-pause"), { locked = tr
 hl.bind("F11", hl.dsp.exec_cmd('"$HOME"/.local/bin/mono-hz toggle'), { description = "Toggle 60/120 Hz" })
 
 -- MONO: keyboard colour picker
+hl.bind(mod .. "+ C",  hl.dsp.exec_cmd('
