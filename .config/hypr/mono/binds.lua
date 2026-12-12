@@ -1,16 +1,13 @@
 --  mono :: keybindings
---
---  SUPER is the main modifier throughout.
---  `hyprctl binds` lists everything that is currently active.
 
-local M     = require("mono.apps")
-local apps  = M.apps
-local cmd   = M.cmd
+local M     =                               require("mono.apps")
+local apps  =                               M.apps
+local cmd   =                               M.cmd
 
-local mod   = apps.modifier
-local shift = mod .. " + SHIFT"
-local ctrl  = mod .. " + CTRL"
-local alt   = mod .. " + ALT"
+local mod   =                               apps.modifier
+local shift =                               mod .. " + SHIFT"
+local ctrl  =                               mod .. " + CTRL"
+local alt   =                               mod .. " + ALT"
 
 ----------------------------------------------------------------------- apps --
 
