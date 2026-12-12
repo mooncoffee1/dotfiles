@@ -61,27 +61,6 @@ Variants {
         implicitWidth: Config.notifWidth + Config.notifMargin * 2
         implicitHeight: Math.max(1, column.implicitHeight + Config.notifMargin * 2)
 
-        //  The surface has to shrink on exactly the same curve as the cards
-        //  move, or the two fight.
-        //
-        //  This window is anchored to the bottom, so its height is what
-        //  decides where its top edge is. Remove a card from the top of the
-        //  stack and the column height drops instantly, which yanks the top
-        //  edge down in one frame - while the cards inside are still sliding
-        //  to their new positions over 180ms. The card nearest the bottom
-        //  ends up being redrawn at a position the surface no longer has
-        //  room for, which is the morphing you saw.
-        //
-        //  Same duration, same easing: the card's upward slide and the
-        //  surface's shrink cancel exactly, so the remaining cards hold
-        //  still on screen and only the gap closes.
-        Behavior on implicitHeight {
-            NumberAnimation {
-                duration: Config.notifAnim
-                easing.type: Easing.OutCubic
-            }
-        }
-
         Column {
             id: column
 
@@ -92,13 +71,51 @@ Variants {
 
             //  Hyprland animates the layer *surface*, so its slide only
             //  ever applies to the first card: everything after it arrives
-            //  inside a surface that already exists, and the compositor has
-            //  nothing left to animate. These do the cards themselves.
+            //  inside a surface that already exists. This animates cards.
             //
-            //  `add` is the slide in. `move` is the one that was missing -
-            //  it carries the cards that are already up as the stack grows
-            //  and shrinks, including when one is dismissed and the rest
-            //  close the gap. Without it they jump.
+            //  The surface itself is never animated. It is anchored to the
+            //  bottom of the screen, so its height decides where its top
+            //  edge is, and animating that means a resize and a compositor
+            //  reconfigure on every frame - which is what made them dance.
+            //  The surface resizes in one step; what moves is this column
+            //  inside it, which costs the compositor nothing.
+            //
+            //  Where the cards end up:
+            //
+            //    screenY = screenBottom - (columnHeight + 2m) + column.y + item.y
+            //
+            //  Remove a card and columnHeight and item.y both drop by the
+            //  same amount, so the terms cancel and the remaining cards are
+            //  already in the right place. Nothing should move, which is
+            //  why there is no `move` transition: adding one made the cards
+            //  animate away from where they already belonged.
+            //
+            //  Add a card and only columnHeight changes, so everything
+            //  above it jumps up by the new card's height. That one is
+            //  worth smoothing: start the column lower by exactly that
+            //  much and glide it back.
+            property real lastHeight: 0
+
+            onImplicitHeightChanged: {
+                const delta = column.implicitHeight - column.lastHeight;
+                column.lastHeight = column.implicitHeight;
+                if (delta <= 0)
+                    return;
+                settle.stop();
+                column.y = Config.notifMargin + delta;
+                settle.start();
+            }
+
+            NumberAnimation {
+                id: settle
+
+                target: column
+                property: "y"
+                to: Config.notifMargin
+                duration: Config.notifAnim
+                easing.type: Easing.OutCubic
+            }
+
             add: Transition {
                 NumberAnimation {
                     property: "x"
@@ -112,14 +129,6 @@ Variants {
                     from: 0
                     to: 1
                     duration: Config.notifAnim
-                }
-            }
-
-            move: Transition {
-                NumberAnimation {
-                    properties: "y"
-                    duration: Config.notifAnim
-                    easing.type: Easing.OutCubic
                 }
             }
 
