@@ -51,10 +51,6 @@ hl.bind(shift .. " + down",  hl.dsp.window.move({ direction = "down" }))
 
 --  Resize
 local step = 40
-hl.bind(ctrl .. " + H",     hl.dsp.window.resize({ x = -step, y = 0,     relative = true }), { repeating = true, description = "Shrink width (or arrows)" })
-hl.bind(ctrl .. " + L",     hl.dsp.window.resize({ x = step,  y = 0,     relative = true }), { repeating = true, description = "Grow width" })
-hl.bind(ctrl .. " + K",     hl.dsp.window.resize({ x = 0,     y = -step, relative = true }), { repeating = true, description = "Shrink height" })
-hl.bind(ctrl .. " + J",     hl.dsp.window.resize({ x = 0,     y = step,  relative = true }), { repeating = true, description = "Grow height" })
 hl.bind(ctrl .. " + left",  hl.dsp.window.resize({ x = -step, y = 0,     relative = true }), { repeating = true })
 hl.bind(ctrl .. " + right", hl.dsp.window.resize({ x = step,  y = 0,     relative = true }), { repeating = true })
 hl.bind(ctrl .. " + up",    hl.dsp.window.resize({ x = 0,     y = -step, relative = true }), { repeating = true })
