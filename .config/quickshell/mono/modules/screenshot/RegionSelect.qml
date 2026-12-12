@@ -28,8 +28,14 @@ Scope {
     }
 
     function confirm(geometry: string): void {
-        if (geometry === "")
+        //  A click with no drag gives an empty geometry. Returning here
+        //  without clearing `active` left this overlay on screen holding
+        //  Exclusive keyboard focus, and - because every overlay shares
+        //  one slot - refused all the others until the shell restarted.
+        if (geometry === "") {
+            root.cancel();
             return;
+        }
         root.pending = geometry;
         root.active = false;
         //  Give the compositor a moment to drop the overlay.

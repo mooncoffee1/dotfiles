@@ -134,11 +134,57 @@ ShellRoot {
 
     //  Whether `name` may open or toggle right now. Its own name passes, so
     //  a toggle still closes what it opened.
+    //
+    //  Refusals are logged. This gate guards all eight overlays, so one
+    //  flag left set anywhere refuses every one of them - and when it did
+    //  that silently, the only symptom was keybinds that "stopped working"
+    //  with nothing in the log and no way back but restarting the shell.
     function overlayFree(name: string): bool {
-        if (session.locked)
+        if (session.locked) {
+            console.warn("overlay refused:", name, "- the session is locked");
             return false;
+        }
         const owner = shell.overlayOwner();
-        return owner === "" || owner === name;
+        if (owner !== "" && owner !== name) {
+            console.warn("overlay refused:", name, "-", owner, "holds the slot");
+            return false;
+        }
+        return true;
+    }
+
+    //  ---- escape hatch --------------------------------------------------
+    //  `qs -c mono ipc call overlays owner` says who holds the slot, and
+    //  `free` releases it, so a stuck flag is a question and a command
+    //  rather than a restart.
+    IpcHandler {
+        target: "overlays"
+
+        function owner(): string {
+            if (session.locked)
+                return "locked";
+            const o = shell.overlayOwner();
+            return o === "" ? "none" : o;
+        }
+
+        //  Deliberately cannot touch the session lock. A real lock must
+        //  never be clearable by anything able to reach this socket.
+        function free(): string {
+            for (let i = 0; i < shell.overlays.length; i++) {
+                const o = shell.overlays[i];
+                if (!o.item || !o.item[o.prop])
+                    continue;
+                if (typeof o.item.close === "function")
+                    o.item.close();
+                else if (typeof o.item.cancel === "function")
+                    o.item.cancel();
+                else
+                    o.item[o.prop] = false;
+            }
+            if (session.locked)
+                return "the session is locked; that is not cleared from here";
+            const left = shell.overlayOwner();
+            return left === "" ? "cleared" : "still held by " + left;
+        }
     }
 
     //  ---- power profile follows the power source ------------------------
