@@ -209,12 +209,6 @@ BarItem {
 
             Rectangle { width: parent.width; height: 1; color: Theme.border }
 
-
-
-
-
-            Rectangle { width: parent.width; height: 1; color: Theme.border }
-
             InfoRow {
                 key: "cpu"
                 value: SysInfo.hasTemp ? SysInfo.tempC + "\u00b0C" : "no sensor"

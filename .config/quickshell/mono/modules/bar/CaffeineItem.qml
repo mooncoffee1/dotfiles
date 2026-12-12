@@ -1,10 +1,9 @@
 //  mono :: idle inhibitor
 //
-//  "[_]D" a mug, idle allowed. "~[_]D" the same mug steaming, nothing is
-//  going to sleep. Click toggles.
-//
-//  Monospaced and padded to a constant five characters, so switching it on
-//  cannot shove the modules to its left along the bar.
+//  "IDLE", bright while the inhibitor is on and faint while it is off.
+//  Colour rather than a filled block: an inverted background is a heavy
+//  thing to put on the bar for a state you toggle often. The word never
+//  changes, so the module never resizes either.
 
 import QtQuick
 import qs.config
@@ -15,19 +14,12 @@ BarItem {
     id: root
 
     padding: 4
-    active: Caffeine.active
 
     onClicked: Caffeine.toggle()
 
     MonoText {
-        text: Caffeine.active ? "~[_]D" : " [_]D"
-        color: {
-            if (root.active)
-                return Theme.bg;
-            return Theme.fgFaint;
-        }
-        font.family: Config.fontMono
-        font.letterSpacing: 0
+        text: "IDLE"
+        color: Caffeine.active ? Theme.fg : Theme.fgFaint
     }
 
     BarPopup {
