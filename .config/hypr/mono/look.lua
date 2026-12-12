@@ -8,9 +8,6 @@ local settings = require("settings")
 
 ------------------------------------------------------------------- monitors --
 
---  "preferred" mode, automatic position and scale works for the built-in
---  display and anything you plug in. For a fixed setup, be explicit, e.g.
---    hl.monitor({ output = "eDP-1", mode = "2880x1800@120", position = "0x0", scale = 2 })
 hl.monitor({
     output   = "",
     mode     = settings.monitor_mode,
@@ -103,22 +100,6 @@ hl.config({
 
 ----------------------------------------------------------------- animations --
 
---  Sliding, not fading.
---
---  Everything that can move, moves: windows, layers and workspaces all
---  enter and leave by travelling from an edge. popin is gone entirely -
---  a box growing in place is a different language from a box arriving.
---  fade is still here but demoted to a short cross-dissolve underneath
---  the movement rather than the thing you notice.
---
---  speed is a duration, not a rate: a bigger number is slower. Decimals
---  are allowed.
---
---  Curves are asymmetric on purpose. Things that arrive decelerate into
---  place; things that leave accelerate away, so a window you have
---  already decided to close is visually gone before the animation
---  finishes. No overshoot anywhere - a flat, sharp UI that bounces reads
---  as a toy.
 hl.curve("mono",       { type = "bezier", points = { { 0.2, 0 },  { 0, 1 } } })
 hl.curve("monoOut",    { type = "bezier", points = { { 0.5, 0 },  { 0.9, 0.3 } } })
 hl.curve("monoLinear", { type = "bezier", points = { { 0, 0 },    { 1, 1 } } })
