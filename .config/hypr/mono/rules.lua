@@ -103,12 +103,9 @@ hl.layer_rule({
 hl.layer_rule({
     name  = "pickers",
 
-    --  Clipboard and emoji pickers dim what is behind them,
-    --  same as the launcher.
     match = { namespace = "^mono-(picker|emoji|session)$" },
 
     dim_around = true,
-
 
     animation = "slide bottom",
 })
@@ -116,17 +113,9 @@ hl.layer_rule({
 hl.layer_rule({
     name  = "polkit",
     match = { namespace = "^mono-polkit$" },
-
-    --  Dimmed by the compositor rather than by a rectangle inside the
-    --  surface, so the darkening stays put when the dialog moves.
+ 
     dim_around = true,
 
-    --  Pinned to fade while `layers` slides.
-    --
-    --  This surface is anchored to all four edges - it IS the dim. Slide
-    --  it and the darkening travels off the screen with it, which is the
-    --  behaviour you already rejected once on polkit. Delete this line
-    --  to see it.
     animation = "slide bottom",
 })
 
