@@ -31,11 +31,8 @@ hl.bind(mod .. " + Tab", hl.dsp.window.cycle_next(),              { description 
 
 
 --  Alt+Tab: plain Hyprland behaviour, no popup.
-hl.bind("ALT + Tab", hl.dsp.focus({ last = true }), { description = "Last focused window" })
 
-hl.bind("XF86Launch1", hl.dsp.exec_cmd("qs -c mono ipc call power cycle"), { description = "Cycle power profile" })
-
---hl.bind(mod .. " + T", hl.dsp.window.pin(),                       { description = "Pin window" })
+hl.bind("ALT + Tab",                        hl.dsp.focus({ last = true }), { description = "Last focused window" })
 
 --  Focus
 hl.bind(mod .. " + left",                   hl.dsp.focus({ direction = "left" }))
@@ -44,12 +41,14 @@ hl.bind(mod .. " + up",                     hl.dsp.focus({ direction = "up" }))
 hl.bind(mod .. " + down",                   hl.dsp.focus({ direction = "down" }))
 
 --  Move window inside the layout
+
 hl.bind(shift .. " + left",                 hl.dsp.window.move({ direction = "left" }))
 hl.bind(shift .. " + right",                hl.dsp.window.move({ direction = "right" }))
 hl.bind(shift .. " + up",                   hl.dsp.window.move({ direction = "up" }))
 hl.bind(shift .. " + down",                 hl.dsp.window.move({ direction = "down" }))
 
 --  Resize
+
 local step = 40
 hl.bind(ctrl .. " + left",                  hl.dsp.window.resize({ x = -step, y = 0,     relative = true }), { repeating = true })
 hl.bind(ctrl .. " + right",                 hl.dsp.window.resize({ x = step,  y = 0,     relative = true }), { repeating = true })
@@ -57,6 +56,7 @@ hl.bind(ctrl .. " + up",                    hl.dsp.window.resize({ x = 0,     y 
 hl.bind(ctrl .. " + down",                  hl.dsp.window.resize({ x = 0,     y = step,  relative = true }), { repeating = true })
 
 --  Mouse: drag to move, right-drag to resize
+
 hl.bind(mod .. " + mouse:272",              hl.dsp.window.drag(),   { mouse = true, description = "Drag window" })
 hl.bind(mod .. " + mouse:273",              hl.dsp.window.resize(), { mouse = true, description = "Resize window by dragging" })
 hl.bind(shift .. " + mouse:272",            hl.dsp.window.resize(), { mouse = true, description = "Resize window by dragging" })
@@ -72,6 +72,7 @@ hl.bind(mod .. " + mouse_up",               hl.dsp.focus({ workspace = "e-1" }),
 
 -------------------------------------------------------------------- session --
 
+hl.bind("XF86Launch1",                      hl.dsp.exec_cmd("qs -c mono ipc call power cycle"), { description = "Cycle power profile" })
 hl.bind("XF86PowerOff",                     hl.dsp.exec_cmd(cmd.session_menu), { description = "Session menu (power button)" })
 hl.bind(mod .. " + Escape",                 hl.dsp.exec_cmd(cmd.session_menu), { description = "Session menu" })
 hl.bind(mod ..  " + L",                     hl.dsp.exec_cmd(cmd.lock),         { description = "Lock now" })
