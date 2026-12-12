@@ -106,6 +106,7 @@ hl.layer_rule({
     match = { namespace = "^mono-(picker|emoji|session)$" },
 
     dim_around = true,
+    animation = "slide bottom",
 })
 
 hl.layer_rule({
