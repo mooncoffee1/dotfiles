@@ -80,6 +80,48 @@ ShellRoot {
         return "#808080";
     }
 
+    //  ---- power off --------------------------------------------------
+    //  Two presses. A greeter is exactly the screen a stray click lands on,
+    //  and there is no undo for this one.
+    property bool powerArmed: false
+    property string powerError: ""
+
+    function powerOff(): void {
+        if (!root.powerArmed) {
+            root.powerArmed = true;
+            powerDisarm.restart();
+            return;
+        }
+        powerDisarm.stop();
+        root.powerArmed = false;
+        root.powerError = "";
+        poweroff.running = true;
+    }
+
+    Timer {
+        id: powerDisarm
+
+        interval: 4000
+
+        onTriggered: root.powerArmed = false
+    }
+
+    Process {
+        id: poweroff
+
+        command: ["systemctl", "poweroff"]
+
+        stderr: SplitParser { onRead: line => root.powerError = line }
+
+        //  polkit can refuse this from a greeter session depending on how
+        //  the seat is set up, and a button that silently does nothing is
+        //  the worst of the options - so say so on the screen.
+        onExited: (code, status) => {
+            if (code !== 0 && root.powerError === "")
+                root.powerError = "not permitted";
+        }
+    }
+
     function nextSession(): void {
         if (root.sessions.length > 1)
             root.sessionIndex = (root.sessionIndex + 1) % root.sessions.length;
@@ -615,6 +657,37 @@ ShellRoot {
                     hoverEnabled: true
 
                     onClicked: root.nextSession()
+                }
+            }
+
+            //  power off, bottom centre
+            Text {
+                anchors.horizontalCenter: parent.horizontalCenter
+                anchors.bottom: parent.bottom
+                anchors.bottomMargin: 16
+                text: {
+                    if (root.powerError !== "")
+                        return "power off: " + root.powerError;
+                    return root.powerArmed ? "press again to power off" : "power off";
+                }
+                color: {
+                    if (root.powerError !== "")
+                        return root.color("urgent");
+                    if (root.powerArmed)
+                        return root.color("fg");
+                    return powerMouse.containsMouse ? root.color("fg") : root.color("fgFaint");
+                }
+                font.family: "Inter"
+                font.pixelSize: 11
+
+                MouseArea {
+                    id: powerMouse
+
+                    anchors.fill: parent
+                    anchors.margins: -6
+                    hoverEnabled: true
+
+                    onClicked: root.powerOff()
                 }
             }
 
