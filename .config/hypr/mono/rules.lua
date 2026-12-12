@@ -40,8 +40,8 @@ hl.window_rule({
 --  Polkit / authentication prompts stay on top and keep focus.
 hl.window_rule({
     name  = "float-auth",
-    match = { class = "^(polkit-|hyprpolkitagent|org.kde.polkit-kde-authentication-agent-1)" },
-
+    match = { namespace = "^mono-polkit$" },
+    
     float       = true,
     center      = true,
     stay_focused = true,
