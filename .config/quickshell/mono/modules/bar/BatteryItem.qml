@@ -49,15 +49,14 @@ BarItem {
     //  one segment while any charge remains, so the bar never reads empty
     //  on a battery that still has 19% in it. Every value in the 20% table
     //  lands exactly on its own step.
-    //  How wide the popup's content is. The meter is sized from this, so
-    //  the two cannot drift apart.
+    //  How wide the popup's content is, and the gap between the reading
+    //  and the meter. The meter is sized from both, so they cannot drift.
     readonly property int popupWidth: 300
+    readonly property int meterGap: 8
 
-    //  Ask the monospace font how wide one character is, divide the popup
-    //  by it, and keep two back for the brackets. Measured rather than
-    //  fixed, so the bar still reaches both edges if the font, the size or
-    //  the popup width ever changes. Config.batteryBarSegments covers the
-    //  frame or two before the font has loaded and advanceWidth is still 0.
+    //  One monospace character, and the widest reading the percentage can
+    //  ever be. Measured rather than assumed: the meter has to fill
+    //  whatever is left over, and "left over" depends on both fonts.
     TextMetrics {
         id: cell
         font.family: Config.fontMono
@@ -67,10 +66,27 @@ BarItem {
         text: "="
     }
 
+    TextMetrics {
+        id: label
+        font.family: Config.fontFamily
+        font.pixelSize: Config.fontSize
+        font.weight: Config.fontWeight
+        font.letterSpacing: Config.fontSpacing
+        text: "100%"
+    }
+
+    readonly property int labelWidth: Math.ceil(label.advanceWidth)
+
+    //  Take the popup, subtract the reading and the gap, divide what is
+    //  left by one character and keep two back for the brackets. So the
+    //  pair reaches both edges whatever the font, the size or the popup
+    //  width happen to be. Config.batteryBarSegments covers the frame or
+    //  two before the fonts have loaded and advanceWidth is still 0.
     readonly property int segments: {
         if (cell.advanceWidth <= 0)
             return Math.max(1, Config.batteryBarSegments);
-        return Math.max(1, Math.floor(root.popupWidth / cell.advanceWidth) - 2);
+        const avail = root.popupWidth - root.labelWidth - root.meterGap;
+        return Math.max(1, Math.floor(avail / cell.advanceWidth) - 2);
     }
     readonly property int filled: {
         if (Battery.percent <= 0)
@@ -153,57 +169,68 @@ BarItem {
                 font.letterSpacing: 1
             }
 
-            MonoText {
-                text: Battery.percent + "%"
-                color: Theme.fg
-                visible: Battery.available
-            }
-
-            //  The meter gets a line to itself and runs the full width of
-            //  the popup.
+            //  Reading and meter on one line, the pair spanning the popup.
             //
             //  Clipped to that width on purpose: Qt rounds each Text to
-            //  whole pixels, so four of them in a row can land a pixel or
-            //  two over. Unclipped, that would widen the popup, which
+            //  whole pixels, so several of them in a row can land a pixel
+            //  or two over. Unclipped, that would widen the popup, which
             //  would widen the meter, which would widen the popup. The
             //  clip makes the width one-directional.
             Item {
                 width: parent.width
-                implicitHeight: meter.implicitHeight
+                implicitHeight: line.implicitHeight
                 height: implicitHeight
                 clip: true
                 visible: Battery.available
 
                 Row {
-                    id: meter
-                    spacing: 0
+                    id: line
+                    spacing: root.meterGap
 
+                    //  Held at the width of the widest reading, so the
+                    //  meter starts in the same place at 9%, 48% and 100%.
+                    //  Left to size itself, the bar would gain and lose a
+                    //  segment as the battery crossed 10% and 100%.
                     MonoText {
-                        text: "["
-                        color: Theme.fgFaint
-                        font.family: Config.fontMono
-                        font.letterSpacing: 0
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: root.labelWidth
+                        text: Battery.percent + "%"
+                        color: Theme.fg
                     }
 
-                    MonoText {
-                        text: "=".repeat(root.filled)
-                        color: root.levelColor
-                        font.family: Config.fontMono
-                        font.letterSpacing: 0
-                    }
+                    //  The two fonts have different line heights and a Row
+                    //  top-aligns, so both are centred in it.
+                    Row {
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: 0
 
-                    MonoText {
-                        text: "-".repeat(root.segments - root.filled)
-                        color: Theme.fgFaint
-                        font.family: Config.fontMono
-                        font.letterSpacing: 0
-                    }
+                        MonoText {
+                            text: "["
+                            color: Theme.fgFaint
+                            font.family: Config.fontMono
+                            font.letterSpacing: 0
+                        }
 
-                    MonoText {
-                        text: "]"
-                        color: Theme.fgFaint
-                        font.family: Config.fontMono
-                        font.letterSpacing: 0
+                        MonoText {
+                            text: "=".repeat(root.filled)
+                            color: root.levelColor
+                            font.family: Config.fontMono
+                            font.letterSpacing: 0
+                        }
+
+                        MonoText {
+                            text: "-".repeat(root.segments - root.filled)
+                            color: Theme.fgFaint
+                            font.family: Config.fontMono
+                            font.letterSpacing: 0
+                        }
+
+                        MonoText {
+                            text: "]"
+                            color: Theme.fgFaint
+                            font.family: Config.fontMono
+                            font.letterSpacing: 0
+                        }
                     }
                 }
             }
