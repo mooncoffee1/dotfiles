@@ -123,7 +123,7 @@ Singleton {
     //  Segments in the text level meter: [==========] full, [----------]
     //  empty. Ten means one segment per 10%, which is the easiest to read
     //  at a glance.
-    readonly property int batteryBarSegments: 10
+    readonly property int batteryBarSegments: 28
 
     //  ---- pickers and screenshots --------------------------------------
     readonly property int pickerWidth: 620
@@ -233,10 +233,7 @@ Singleton {
     //  ---- power ---------------------------------------------------------
     //  Follow the power source. A profile you pick by hand in the bar sticks
     //  until the next time you plug in or unplug, so this never fights you.
-    readonly property bool powerProfileAuto: true
     //  "power-saver", "balanced" or "performance".
-    readonly property string powerProfileOnBattery: "power-saver"
-    readonly property string powerProfileOnAc: "balanced"
     //  How long to let UPower settle before treating an onBattery change as
     //  a real plug/unplug rather than startup probing.
     readonly property int powerProfileArmMs: 5000

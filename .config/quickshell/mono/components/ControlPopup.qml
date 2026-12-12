@@ -21,6 +21,12 @@ PopupWindow {
 
     function toggle(): void { root.visible = !root.visible; }
     function close(): void { root.visible = false; }
+    //  Anything in a panel that acts on the outside world can cost this
+    //  window its keyboard focus, and grabFocus closes on focus loss.
+    //  Controls call this after acting so a press does not dismiss it.
+    function refocus(): void {
+        Qt.callLater(() => { if (root.visible) keyScope.forceActiveFocus(); });
+    }
 
     Rectangle {
         anchors.fill: parent

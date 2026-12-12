@@ -171,56 +171,58 @@ BarItem {
         panelWidth: 300
         title: "POWER MANAGEMENT"
 
-        MonoText {
-            text: PowerExtra.batName !== "" ? PowerExtra.batName : "battery"
-            color: Theme.fgFaint
-            font.pixelSize: Config.fontSmall
-        }
-
-        MonoText {
-            text: Battery.percent + "%"
-            color: Theme.fg
-        }
-
-        //  Four adjacent texts rather than one string, so the filled part
-        //  carries the colour while the brackets and the empty part stay
-        //  quiet. letterSpacing zeroed so the characters butt into a bar.
+        //  Percentage and meter on one line. The two fonts have different
+        //  line heights, and a Row top-aligns, so both are centred in it.
         Row {
-            spacing: 0
+            spacing: 8
             visible: Battery.available
 
             MonoText {
-                text: "["
-                color: Theme.fgFaint
-                font.family: Config.fontMono
-                font.letterSpacing: 0
+                anchors.verticalCenter: parent.verticalCenter
+                text: Battery.percent + "%"
+                color: Theme.fg
             }
 
-            MonoText {
-                text: "=".repeat(root.filled)
-                color: root.levelColor
-                font.family: Config.fontMono
-                font.letterSpacing: 0
+            //  Four adjacent texts rather than one string, so the filled
+            //  part carries the colour while the brackets and the empty
+            //  part stay quiet. letterSpacing zeroed so they butt together.
+            Row {
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: 0
 
-                Behavior on color {
-                    ColorAnimation {
-                        duration: Config.animNormal
+                MonoText {
+                    text: "["
+                    color: Theme.fgFaint
+                    font.family: Config.fontMono
+                    font.letterSpacing: 0
+                }
+
+                MonoText {
+                    text: "=".repeat(root.filled)
+                    color: root.levelColor
+                    font.family: Config.fontMono
+                    font.letterSpacing: 0
+
+                    Behavior on color {
+                        ColorAnimation {
+                            duration: Config.animNormal
+                        }
                     }
                 }
-            }
 
-            MonoText {
-                text: "-".repeat(root.segments - root.filled)
-                color: Theme.fgFaint
-                font.family: Config.fontMono
-                font.letterSpacing: 0
-            }
+                MonoText {
+                    text: "-".repeat(root.segments - root.filled)
+                    color: Theme.fgFaint
+                    font.family: Config.fontMono
+                    font.letterSpacing: 0
+                }
 
-            MonoText {
-                text: "]"
-                color: Theme.fgFaint
-                font.family: Config.fontMono
-                font.letterSpacing: 0
+                MonoText {
+                    text: "]"
+                    color: Theme.fgFaint
+                    font.family: Config.fontMono
+                    font.letterSpacing: 0
+                }
             }
         }
 
@@ -282,7 +284,7 @@ BarItem {
             current: Profiles.isSaver ? "power-saver"
                 : (Profiles.isPerformance ? "performance" : "balanced")
 
-            onPicked: value => Profiles.setNamed(value)
+            onPicked: value => { Profiles.setNamed(value); popup.refocus(); }
         }
 
         Divider {}
@@ -297,7 +299,7 @@ BarItem {
             options: Config.chargeLimitOptions.map(v => ({ "text": v + "%", "value": v }))
             current: PowerExtra.chargeLimit
 
-            onPicked: value => PowerExtra.setChargeLimit(value)
+            onPicked: value => { PowerExtra.setChargeLimit(value); popup.refocus(); }
         }
 
         Divider {}
@@ -315,27 +317,20 @@ BarItem {
             onPicked: value => {
                 if (value !== RefreshRate.rate)
                     RefreshRate.toggle();
+                popup.refocus();
             }
         }
+
+        Divider {}
+
+        Header { text: "IDLE INHIBITOR" }
 
         ControlRow {
             label: "Idle inhibitor"
             detail: Caffeine.active ? "[ON]" : "[OFF]"
             selected: Caffeine.active
 
-            onClicked: Caffeine.toggle()
-        }
-
-        Divider {}
-
-        InfoRow {
-            key: "AC"
-            value: Battery.onBattery ? "disconnected" : "connected"
-        }
-
-        InfoRow {
-            key: "BAT"
-            value: Battery.stateText
+            onClicked: { Caffeine.toggle(); popup.refocus(); }
         }
 
         Divider {}

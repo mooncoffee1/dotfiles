@@ -187,11 +187,11 @@ ShellRoot {
         }
     }
 
-    //  ---- power profile follows the power source ------------------------
-    //  On a real transition only. Logging in, reloading the shell, and the
-    //  profile daemon answering late are none of them transitions, so the
-    //  profile you picked by hand is left exactly as you left it until you
-    //  actually plug in or unplug.
+    //  ---- the plug sound ------------------------------------------------
+    //  The profile does NOT follow the power source: it is whatever you set
+    //  it to, until you set it to something else. All that is left here is
+    //  working out whether a change in power source is real, so the sound
+    //  fires on a transition and not at login.
     property bool powerAutoArmed: false
     //  Deliberately not bound to Battery: this is the last state we acted
     //  on, which is a different thing from the state right now.
@@ -207,12 +207,6 @@ ShellRoot {
         if (Config.dndMutesEventSounds && Notifs.dnd)
             return;
         Quickshell.execDetached(["paplay", path]);
-    }
-
-    function applyPowerProfile(): void {
-        if (!Config.powerProfileAuto || !Profiles.available)
-            return;
-        Profiles.setNamed(shell.lastOnBattery ? Config.powerProfileOnBattery : Config.powerProfileOnAc);
     }
 
     //  UPower is probed asynchronously, so onBattery can read false and
@@ -239,7 +233,6 @@ ShellRoot {
                 return;
             shell.lastOnBattery = Battery.onBattery;
             shell.playPowerSound();
-            shell.applyPowerProfile();
         }
     }
 
