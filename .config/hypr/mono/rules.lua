@@ -37,7 +37,6 @@ hl.window_rule({
    -- size   = "900 600",
 })
 
-
 --  Picture-in-picture: small, floating, pinned to the corner.
 hl.window_rule({
     name  = "pip",
