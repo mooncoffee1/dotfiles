@@ -90,13 +90,26 @@ PaneBody {
         onClicked: Audio.toggleMicMute()
     }
 
-    PaneHeader { text: "MORE" }
+    PaneHeader { text: "APPLICATIONS" }
 
-    ControlRow {
-        label: "Per-application volumes"
-        detail: "pavucontrol >"
-        primary: true
+    Repeater {
+        model: Devices.streams
 
-        onClicked: Quickshell.execDetached(["pavucontrol"])
+        ControlSlider {
+            required property var modelData
+
+            label: Devices.appNameFor(modelData)
+            detail: (modelData?.audio?.muted ?? false)
+                ? "muted"
+                : Math.round((modelData?.audio?.volume ?? 0) * 100) + "%"
+            value: modelData?.audio?.volume ?? 0
+
+            onMoved: v => Devices.setStreamVolume(modelData, v)
+        }
+    }
+
+    PaneNote {
+        text: "nothing is playing"
+        visible: Devices.streams.length === 0
     }
 }
