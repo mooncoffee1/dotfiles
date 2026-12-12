@@ -108,23 +108,18 @@ hl.bind(shift .. " + S",        hl.dsp.exec_cmd(cmd.shot_region), { description 
 --------------------------------------------------------------- laptop keys --
 --  `locked = true` keeps these working while the lockscreen is up.
 
-hl.bind("XF86AudioRaiseVolume", hl.dsp.exec_cmd(cmd.vol_up),   { locked = true, repeating = true })
-hl.bind("XF86AudioLowerVolume", hl.dsp.exec_cmd(cmd.vol_down), { locked = true, repeating = true })
-hl.bind("XF86AudioMute",        hl.dsp.exec_cmd(cmd.vol_mute), { locked = true })
-hl.bind("XF86AudioMicMute",     hl.dsp.exec_cmd(cmd.mic_mute), { locked = true })
+hl.bind("XF86AudioRaiseVolume",             hl.dsp.exec_cmd(cmd.vol_up),   { locked = true, repeating = true })
+hl.bind("XF86AudioLowerVolume",             hl.dsp.exec_cmd(cmd.vol_down), { locked = true, repeating = true })
+hl.bind("XF86AudioMute",                    hl.dsp.exec_cmd(cmd.vol_mute), { locked = true })
+hl.bind("XF86AudioMicMute",                 hl.dsp.exec_cmd(cmd.mic_mute), { locked = true })
 
-hl.bind("XF86MonBrightnessUp",   hl.dsp.exec_cmd(cmd.bri_up),   { locked = true, repeating = true })
-hl.bind("XF86MonBrightnessDown", hl.dsp.exec_cmd(cmd.bri_down), { locked = true, repeating = true })
+hl.bind("XF86MonBrightnessUp",              hl.dsp.exec_cmd(cmd.bri_up),   { locked = true, repeating = true })
+hl.bind("XF86MonBrightnessDown",            hl.dsp.exec_cmd(cmd.bri_down), { locked = true, repeating = true })
 
 --  Keyboard backlight (ASUS Fn keys)
-hl.bind("XF86KbdBrightnessUp",   hl.dsp.exec_cmd(cmd.kbd_up),   { locked = true, repeating = true })
-hl.bind("XF86KbdBrightnessDown", hl.dsp.exec_cmd(cmd.kbd_down), { locked = true, repeating = true })
+hl.bind("XF86KbdBrightnessUp",              hl.dsp.exec_cmd(cmd.kbd_up),   { locked = true, repeating = true })
+hl.bind("XF86KbdBrightnessDown",            hl.dsp.exec_cmd(cmd.kbd_down), { locked = true, repeating = true })
 
---  Media
-hl.bind("XF86AudioNext",  hl.dsp.exec_cmd("playerctl next"),       { locked = true })
-hl.bind("XF86AudioPrev",  hl.dsp.exec_cmd("playerctl previous"),   { locked = true })
-hl.bind("XF86AudioPlay",  hl.dsp.exec_cmd("playerctl play-pause"), { locked = true })
-hl.bind("XF86AudioPause", hl.dsp.exec_cmd("playerctl play-pause"), { locked = true })
 
 -- MONO V4: internal display refresh rate
 hl.bind("F11", hl.dsp.exec_cmd('"$HOME"/.local/bin/mono-hz toggle'), { description = "Toggle 60/120 Hz" })
