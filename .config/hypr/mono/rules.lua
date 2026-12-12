@@ -37,6 +37,12 @@ hl.window_rule({
    -- size   = "900 600",
 })
 
+hl.layer_rule({
+    name  = "polkit",
+    match = { namespace = "^mono-polkit$" },
+    animation = "slide right",
+})
+
 --  Picture-in-picture: small, floating, pinned to the corner.
 hl.window_rule({
     name  = "pip",
