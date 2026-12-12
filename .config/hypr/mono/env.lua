@@ -4,6 +4,16 @@
 --  is unaffected by anything here.
 
 --  Cursor
+--  The shell only loads its polkit agent when this is set - see the
+--  LazyLoader in shell.qml. mono-session set it, which meant the agent
+--  existed at login and vanished on any hand-restarted shell, because a
+--  terminal does not inherit what mono-session exported to itself.
+--
+--  Setting it here puts it in the session environment instead, so anything
+--  Hyprland spawns gets it: mono-session, and the terminal you restart the
+--  shell from.
+hl.env("MONO_NATIVE_POLKIT", "1")
+
 hl.env("XCURSOR_THEME", "Notwaita-White")
 hl.env("XCURSOR_SIZE", "24")
 
