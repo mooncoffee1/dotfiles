@@ -1,0 +1,53 @@
+import sys, pathlib
+
+def check(path):
+    s = pathlib.Path(path).read_text()
+    i, n = 0, len(s)
+    depth = {'{':0, '(':0, '[':0}
+    pairs = {'}':'{', ')':'(', ']':'['}
+    line = 1
+    stack = []
+    while i < n:
+        c = s[i]
+        if c == '\n':
+            line += 1; i += 1; continue
+        if c == '/' and i+1 < n and s[i+1] == '/':
+            while i < n and s[i] != '\n': i += 1
+            continue
+        if c == '/' and i+1 < n and s[i+1] == '*':
+            i += 2
+            while i+1 < n and not (s[i] == '*' and s[i+1] == '/'):
+                if s[i] == '\n': line += 1
+                i += 1
+            i += 2; continue
+        if c in '"\'`':
+            q = c; i += 1
+            while i < n:
+                if s[i] == '\\': i += 2; continue
+                if s[i] == q: i += 1; break
+                if s[i] == '\n': line += 1
+                i += 1
+            continue
+        if c in '{([':
+            stack.append((c, line)); i += 1; continue
+        if c in '})]':
+            if not stack:
+                return f"{path}: stray {c!r} at line {line}"
+            o, ol = stack.pop()
+            if o != pairs[c]:
+                return f"{path}: {c!r} at line {line} closes {o!r} opened at line {ol}"
+            i += 1; continue
+        i += 1
+    if stack:
+        o, ol = stack[-1]
+        return f"{path}: unclosed {o!r} opened at line {ol}"
+    return None
+
+bad = False
+for p in sys.argv[1:]:
+    r = check(p)
+    if r:
+        bad = True; print("FAIL", r)
+    else:
+        print("ok  ", p)
+sys.exit(1 if bad else 0)

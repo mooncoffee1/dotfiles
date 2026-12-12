@@ -135,8 +135,10 @@ Singleton {
     readonly property int pickerWidth: 620
     readonly property int pickerMaxHeight: 420
     readonly property int pickerRowHeight: 32
-    //  Where screenshots are saved as well as copied. Empty = clipboard only.
-    readonly property string screenshotDir: "Pictures/Screenshots"
+    //  Where screenshots land is decided by the `mono-shot` helper, not
+    //  from here. There used to be a screenshotDir here that nothing read,
+    //  so editing it did nothing - worse than no setting at all. Edit
+    //  mono-shot if you want to move them.
 
     //  ---- do not disturb --------------------------------------------------
     //  Apps that play their alert through their ordinary output stream,
@@ -196,9 +198,6 @@ Singleton {
     //  Played on a real AC transition only: not at login, and not when the
     //  shell reloads while already plugged in. Set either to "" to disable.
     //  `ls /usr/share/sounds/freedesktop/stereo/` for the rest of the set.
-    //  ---- power popup -----------------------------------------------------
-    //  Refresh rates offered by the display picker.
-    readonly property var refreshRates: [60, 120]
 
     readonly property string acPlugSound: "/usr/share/sounds/freedesktop/stereo/power-plug.oga"
     readonly property string acUnplugSound: ""
@@ -229,9 +228,6 @@ Singleton {
     //  The MPRIS item sits in the left section, after the window title, and
     //  disappears entirely when no player is running.
     readonly property bool barShowMedia: true
-    //  Hard cap on the track line before it elides, so a long title can
-    //  never push the clock off centre.
-    readonly property int barMediaWidth: 210
 
     //  ---- power ---------------------------------------------------------
     //  Follow the power source. A profile you pick by hand in the bar sticks
