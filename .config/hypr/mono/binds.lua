@@ -63,47 +63,43 @@ hl.bind(shift .. " + mouse:272", hl.dsp.window.resize(), { mouse = true, descrip
 
 ----------------------------------------------------------------- workspaces --
 
-for i = 1, 10 do
-    local key = i % 10 -- workspace 10 sits on the 0 key
-    --  Only the first of each pair is described: ten near-identical rows
-    --  would bury the rest of the sheet, and the cheat sheet hides what
-    --  carries no description.
-    hl.bind(mod .. " + " .. key,   hl.dsp.focus({ workspace = i }),
-        { description = i == 1 and "Switch to workspace 1-9, 0" or nil })
-    hl.bind(shift .. " + " .. key, hl.dsp.window.move({ workspace = i }),
-        { description = i == 1 and "Move window to workspace 1-9, 0" or nil })
-end
+for i = 1, 10 do local key = i % 10
+    hl.bind(mod .. " + " .. key,   hl.dsp.focus({ workspace = i }),{ description = i == 1 and "Switch to workspace 1-9, 0" or nil })
+    hl.bind(shift .. " + " .. key, hl.dsp.window.move({ workspace = i }),{ description = i == 1 and "Move window to workspace 1-9, 0" or nil })end
 
-hl.bind(mod .. " + mouse_down", hl.dsp.focus({ workspace = "e+1" }), { description = "Next workspace (scroll on the bar too)" })
-hl.bind(mod .. " + mouse_up",   hl.dsp.focus({ workspace = "e-1" }), { description = "Previous workspace" })
+hl.bind(mod .. " + mouse_down",             hl.dsp.focus({ workspace = "e+1" }), { description = "Next workspace (scroll on the bar too)" })
+hl.bind(mod .. " + mouse_up",               hl.dsp.focus({ workspace = "e-1" }), { description = "Previous workspace" })
 
 -------------------------------------------------------------------- session --
 
-hl.bind("XF86PowerOff",         hl.dsp.exec_cmd(cmd.session_menu), { description = "Session menu (power button)" })
-hl.bind(mod .. " + Escape",     hl.dsp.exec_cmd(cmd.session_menu), { description = "Session menu" })
-hl.bind(mod ..  " + L",         hl.dsp.exec_cmd(cmd.lock),         { description = "Lock now" })
-hl.bind(shift .. " + M",        hl.dsp.exit(),                    { description = "Exit Hyprland" })
-hl.bind(shift .. " + R",        hl.dsp.reload_config(),           { description = "Reload config" })
+hl.bind("XF86PowerOff",                     hl.dsp.exec_cmd(cmd.session_menu), { description = "Session menu (power button)" })
+hl.bind(mod .. " + Escape",                 hl.dsp.exec_cmd(cmd.session_menu), { description = "Session menu" })
+hl.bind(mod ..  " + L",                     hl.dsp.exec_cmd(cmd.lock),         { description = "Lock now" })
+hl.bind(shift .. " + M",                    hl.dsp.exit(),                    { description = "Exit Hyprland" })
+hl.bind(shift .. " + R",                    hl.dsp.reload_config(),           { description = "Reload config" })
 
 ----------------------------------------------------------------- shell UI --
 
-hl.bind(mod .. " + C",          hl.dsp.exec_cmd(cmd.clipboard),    { description = "Clipboard history" })
-hl.bind(mod .. " + B",          hl.dsp.exec_cmd(cmd.emoji),        { description = "Emoji picker" })
-hl.bind(mod .. " + N",          hl.dsp.exec_cmd(cmd.notif_centre), { description = "Notification centre" })
+hl.bind(mod .. " + C",                      hl.dsp.exec_cmd(cmd.clipboard),    { description = "Clipboard history" })
+hl.bind(mod .. " + B",                      hl.dsp.exec_cmd(cmd.emoji),        { description = "Emoji picker" })
+hl.bind(mod .. " + N",                      hl.dsp.exec_cmd(cmd.notif_centre), { description = "Notification centre" })
+hl.bind("F11",                              hl.dsp.exec_cmd('"$HOME"/.local/bin/mono-hz toggle'), { description = "Toggle 60/120 Hz" })
+hl.bind("F7",                               hl.dsp.exec_cmd(cmd.night_light), { description = "Night light on/off" })
+
 
 --  Every bind in this file, listed from the compositor itself.
-hl.bind(mod .. " + Space",      hl.dsp.exec_cmd(cmd.cheatsheet),   { description = "Keybind cheat sheet" })
-hl.bind(shift .. " + D",        hl.dsp.exec_cmd(cmd.dots),         { description = "Dotfiles manager" })
-hl.bind(shift .. " + F23",      hl.dsp.exec_cmd(cmd.launcher),  { description = "Launcher (AI key)" })
+hl.bind(mod .. " + Space",                  hl.dsp.exec_cmd(cmd.cheatsheet),   { description = "Keybind cheat sheet" })
+hl.bind(shift .. " + D",                    hl.dsp.exec_cmd(cmd.dots),         { description = "Dotfiles manager" })
+hl.bind(shift .. " + F23",                  hl.dsp.exec_cmd(cmd.launcher),  { description = "Launcher (AI key)" })
 
-hl.bind(shift .. " + N",        hl.dsp.exec_cmd(cmd.dnd),          { description = "Do not disturb" })
-hl.bind(shift .. " + A",        hl.dsp.exec_cmd(cmd.animations),   { description = "Animations on/off" })
+hl.bind(shift .. " + N",                    hl.dsp.exec_cmd(cmd.dnd),          { description = "Do not disturb" })
+hl.bind(shift .. " + A",                    hl.dsp.exec_cmd(cmd.animations),   { description = "Animations on/off" })
 
 ---------------------------------------------------------------- screenshots --
 
-hl.bind(mod .. "+ Print",       hl.dsp.exec_cmd(cmd.shot_screen), { description = "Screenshot: screen" })
-hl.bind("Print",                hl.dsp.exec_cmd(cmd.shot_region), { description = "Screenshot: region" })
-hl.bind(shift .. " + S",        hl.dsp.exec_cmd(cmd.shot_region), { description = "Screenshot: region" })
+hl.bind(mod .. "+ Print",                   hl.dsp.exec_cmd(cmd.shot_screen), { description = "Screenshot: screen" })
+hl.bind("Print",                            hl.dsp.exec_cmd(cmd.shot_region), { description = "Screenshot: region" })
+hl.bind(shift .. " + S",                    hl.dsp.exec_cmd(cmd.shot_region), { description = "Screenshot: region" })
 
 --------------------------------------------------------------- laptop keys --
 --  `locked = true` keeps these working while the lockscreen is up.
@@ -119,14 +115,3 @@ hl.bind("XF86MonBrightnessDown",            hl.dsp.exec_cmd(cmd.bri_down), { loc
 --  Keyboard backlight (ASUS Fn keys)
 hl.bind("XF86KbdBrightnessUp",              hl.dsp.exec_cmd(cmd.kbd_up),   { locked = true, repeating = true })
 hl.bind("XF86KbdBrightnessDown",            hl.dsp.exec_cmd(cmd.kbd_down), { locked = true, repeating = true })
-
-
--- MONO V4: internal display refresh rate
-hl.bind("F11", hl.dsp.exec_cmd('"$HOME"/.local/bin/mono-hz toggle'), { description = "Toggle 60/120 Hz" })
-
---  Night light had no key at all until now - only a click on the bar.
---  BRI turns orange while it is on, so this needs no OSD of its own.
-hl.bind("F7",  hl.dsp.exec_cmd(cmd.night_light), { description = "Night light on/off" })
-
-
--- MONO: keyboard colour picker
