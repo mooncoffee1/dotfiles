@@ -33,6 +33,7 @@ hl.bind(mod .. " + Tab", hl.dsp.window.cycle_next(),              { description 
 --  Alt+Tab: plain Hyprland behaviour, no popup.
 hl.bind("ALT + Tab", hl.dsp.focus({ last = true }), { description = "Last focused window" })
 
+-- Profile switcher
 hl.bind("XF86Launch1", hl.dsp.exec_cmd("qs -c mono ipc call power cycle"), { description = "Cycle power profile" })
 
 hl.bind(mod .. " + T", hl.dsp.window.pin(),                       { description = "Pin window" })
