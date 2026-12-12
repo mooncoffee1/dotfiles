@@ -18,8 +18,10 @@ BarItem {
 
     padding: 4
 
-    //  Hidden in the good case. Nothing else in the bar depends on this
-    //  slot's width, so appearing and vanishing shifts only itself.
+    //  Hidden in the good case. It sits in the left section after the
+    //  media item, so appearing claims room the window title would
+    //  otherwise take - Bar.qml subtracts this width from titleLimit for
+    //  exactly that reason.
     visible: !Animations.enabled
 
     onClicked: Animations.toggle()

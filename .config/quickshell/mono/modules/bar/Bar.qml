@@ -72,10 +72,13 @@ PanelWindow {
         WindowTitle {
             id: windowTitle
 
-            //  The media item takes its share of the left section first, so
-            //  the title gives way to it rather than the other way round.
+            //  The media item and the animation marker take their share of
+            //  the left section first, so the title gives way to them rather
+            //  than the other way round. Either can appear while the title
+            //  is already long, so both are subtracted here.
             titleLimit: Math.max(0, centreSection.x - leftSection.x - workspaceGroup.width - 28
-                                    - (media.visible ? media.width + 12 : 0))
+                                    - (media.visible ? media.width + 12 : 0)
+                                    - (anim.visible ? anim.width + 12 : 0))
             visible: Config.barShowTitle && windowTitle.label !== "" && titleLimit > 20
         }
 
@@ -85,6 +88,14 @@ PanelWindow {
 
         MediaItem {
             id: media
+        }
+
+        Separator {
+            visible: anim.visible
+        }
+
+        AnimItem {
+            id: anim
         }
     }
 
@@ -124,9 +135,6 @@ PanelWindow {
         }
 
         CaffeineItem {}
-
-        AnimItem {}
-
 
         MicItem {}
 
