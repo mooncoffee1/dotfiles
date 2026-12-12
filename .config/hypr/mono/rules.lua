@@ -37,10 +37,14 @@ hl.window_rule({
    -- size   = "900 600",
 })
 
-hl.layer_rule({
-    name  = "polkit",
-    match = { namespace = "^mono-polkit$" },
-    animation = "slide right",
+--  Polkit / authentication prompts stay on top and keep focus.
+hl.window_rule({
+    name  = "float-auth",
+    match = { class = "^(polkit-|hyprpolkitagent|org.kde.polkit-kde-authentication-agent-1)" },
+
+    float       = true,
+    center      = true,
+    stay_focused = true,
 })
 
 --  Picture-in-picture: small, floating, pinned to the corner.
@@ -65,6 +69,14 @@ hl.window_rule({
     center = true,
 })
 
+--  No animation for the scratchpad, it should feel instant.
+hl.window_rule({
+    name  = "scratch-instant",
+    match = { workspace = "special:scratch" },
+
+    no_anim = true,
+})
+
 --------------------------------------------------------------- layer rules --
 
 -- No compositor fade on repeated OSD events.
@@ -84,7 +96,6 @@ hl.layer_rule({
 
     --  Darken what is behind the launcher without blurring it.
     dim_around = true,
-    animation = "slide bottom",
 })
 
 hl.layer_rule({
@@ -94,6 +105,15 @@ hl.layer_rule({
     --  same as the launcher.
     match = { namespace = "^mono-(picker|emoji|session)$" },
 
+    dim_around = true,
+})
+
+hl.layer_rule({
+    name  = "polkit",
+    match = { namespace = "^mono-polkit$" },
+
+    --  Dimmed by the compositor rather than by a rectangle inside the
+    --  surface, so the darkening stays put when the dialog moves.
     dim_around = true,
 })
 
@@ -113,16 +133,29 @@ hl.layer_rule({
     match = { namespace = "^mono-notification-centre$" },
 
     above_lock = 0,
+
+    --  Unlike the popups, the centre is one surface that is created when
+    --  you open it and destroyed when you close it - so the compositor
+    --  animates the whole panel, which is exactly what is wanted here.
     animation  = "slide right",
 })
 
 hl.layer_rule({
-    name  = "notifications-above-lock",
+    name  = "notifications",
     match = { namespace = "^mono-notifications$" },
 
     --  0 = below the lockscreen. Notifications must not leak while locked.
     above_lock = 0,
-    animation = "slide right",
+    no_anim    = false,
+
+    --  Slide rather than the global fade for layers. Direction is taken
+    --  from the edge the surface is anchored to, which is bottom right,
+    --  so it enters from the corner rather than appearing in place.
+    --
+    --  One rule per namespace on purpose: a second hl.layer_rule matching
+    --  the same namespace raises the question of which wins, and the
+    --  answer is not worth depending on.
+    animation  = "slide right",
 })
 
 --------------------------------------------------------------- smart gaps --

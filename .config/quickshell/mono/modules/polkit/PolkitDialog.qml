@@ -135,7 +135,13 @@ Scope {
             if (visible) Qt.callLater(root.restorePromptFocus);
             else response.clear();
         }
-        Rectangle { anchors.fill: parent; color: "#88000000" }
+        //  No backdrop here on purpose. The dim is a layer rule now -
+        //  `dim_around` in rules.lua - which dims what is *behind* this
+        //  surface rather than painting over it from inside.
+        //
+        //  Painted here it was part of the surface, so any movement of the
+        //  surface dragged the darkening across the screen with it. The
+        //  launcher and the pickers already dim this way.
         MouseArea {
             anchors.fill: parent
             onClicked: {
@@ -161,6 +167,38 @@ Scope {
                 color: Theme.bg
                 border.width: 1
                 border.color: Theme.border
+
+                //  The surface is a full-screen transparent sheet with a
+                //  dim backdrop, so a compositor slide would drag the whole
+                //  screen across. What should move is this box.
+                //
+                //  A Translate rather than an x binding: the panel is
+                //  centred by anchors, and anchors win over x.
+                //
+                //  140ms deliberately. Focus is handed to the password
+                //  field immediately by restorePromptFocus, so typing works
+                //  from the first frame - but a prompt that takes any
+                //  longer than this to settle is one you can start typing
+                //  into while it is still moving.
+                opacity: win.visible ? 1 : 0
+
+                transform: Translate {
+                    x: win.visible ? 0 : 48
+
+                    Behavior on x {
+                        NumberAnimation {
+                            duration: 140
+                            easing.type: Easing.OutCubic
+                        }
+                    }
+                }
+
+                Behavior on opacity {
+                    NumberAnimation {
+                        duration: 140
+                        easing.type: Easing.OutCubic
+                    }
+                }
                 MouseArea { anchors.fill: parent }
                 Column {
                     id: content
