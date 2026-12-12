@@ -96,8 +96,14 @@ hl.layer_rule({
 
     --  Darken what is behind the launcher without blurring it.
     dim_around = true,
-        animation = "slide bottom",
-c
+
+    --  Pinned to fade while `layers` slides.
+    --
+    --  This surface is anchored to all four edges - it IS the dim. Slide
+    --  it and the darkening travels off the screen with it, which is the
+    --  behaviour you already rejected once on polkit. Delete this line
+    --  to see it.
+    animation = "fade",
 })
 
 hl.layer_rule({
@@ -108,7 +114,14 @@ hl.layer_rule({
     match = { namespace = "^mono-(picker|emoji|session)$" },
 
     dim_around = true,
-    animation = "slide bottom",
+
+    --  Pinned to fade while `layers` slides.
+    --
+    --  This surface is anchored to all four edges - it IS the dim. Slide
+    --  it and the darkening travels off the screen with it, which is the
+    --  behaviour you already rejected once on polkit. Delete this line
+    --  to see it.
+    animation = "fade",
 })
 
 hl.layer_rule({
@@ -118,7 +131,14 @@ hl.layer_rule({
     --  Dimmed by the compositor rather than by a rectangle inside the
     --  surface, so the darkening stays put when the dialog moves.
     dim_around = true,
-    animation = "slide bottom",
+
+    --  Pinned to fade while `layers` slides.
+    --
+    --  This surface is anchored to all four edges - it IS the dim. Slide
+    --  it and the darkening travels off the screen with it, which is the
+    --  behaviour you already rejected once on polkit. Delete this line
+    --  to see it.
+    animation = "fade",
 })
 
 hl.layer_rule({
@@ -137,8 +157,10 @@ hl.layer_rule({
     match = { namespace = "^mono-notification-centre$" },
 
     above_lock = 0,
-    
-    dim_around = true,
+
+    --  Unlike the popups, the centre is one surface that is created when
+    --  you open it and destroyed when you close it - so the compositor
+    --  animates the whole panel, which is exactly what is wanted here.
     animation  = "slide right",
 })
 
@@ -150,6 +172,13 @@ hl.layer_rule({
     above_lock = 0,
     no_anim    = false,
 
+    --  Slide rather than the global fade for layers. Direction is taken
+    --  from the edge the surface is anchored to, which is bottom right,
+    --  so it enters from the corner rather than appearing in place.
+    --
+    --  One rule per namespace on purpose: a second hl.layer_rule matching
+    --  the same namespace raises the question of which wins, and the
+    --  answer is not worth depending on.
     animation  = "slide right",
 })
 
@@ -191,3 +220,7 @@ hl.window_rule({
     no_shadow = true,
 })
 
+--  (The second copy of float-utils lived here and has been merged into the
+--  single rule further up, and the loose float-file-operations title rule
+--  has been folded into float-dialogs. Two rules sharing one name meant the
+--  first was silently dead, and the loose title match floated real windows.)
