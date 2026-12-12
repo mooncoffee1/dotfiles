@@ -155,14 +155,14 @@ Singleton {
 
         onNotification: notification => {
             root.record(notification);
-            Attention.notification(notification);
 
-            //  Tracking is what keeps a notification alive long enough to
-            //  be shown. While DND is on we record it and let it go.
-            if (!root.dnd) {
-                root.begin(notification);
-                notification.tracked = true;
-            }
+            if (root.dnd)
+                return;
+
+            Attention.notification(notification);
+            root.begin(notification);
+            notification.tracked = true;
+
         }
     }
 }
