@@ -123,7 +123,6 @@ PanelWindow {
             centre: root.centre
         }
 
-        CaffeineItem {}
 
         MicItem {}
 

@@ -1,19 +1,18 @@
 //  mono :: battery
 //
-//  "BAT 87" normally, "BAT +87" while charging.
+//  "BAT 87" normally, "BAT +87" while charging. That is all this slot ever
+//  shows: it is the last item in a right-anchored row, so anything that
+//  changed its width would shift every other item in the bar.
 //
-//  One slot, two jobs: put the pointer on it and the battery reading gives
-//  way to the power profile, which is also when clicking changes it. Take
-//  the pointer away and the battery comes back. The two never need to be
-//  read at the same time, so they do not need two slots.
-//
-//  Hover for the detail: level meter, state, time left, watts, health, and
-//  what the machine is doing right now.
+//  Click for POWER MANAGEMENT: the level meter, what the battery is doing,
+//  the readings sysfs has that UPower does not, and the controls - power
+//  profile, charge threshold, refresh rate, idle inhibitor.
 
 import QtQuick
 import qs.config
 import qs.components
 import qs.services
+import Quickshell
 
 BarItem {
     id: root
@@ -98,190 +97,257 @@ BarItem {
     onClicked: Profiles.cycle(false)
     onRightClicked: Profiles.cycle(true)
 
-    //  SysInfo polls only while this is true, so the readings behind the
-    //  popup cost nothing when nobody is looking at them.
-    onHoveredLongChanged: SysInfo.active = root.hoveredLong
+    //  Both services poll only while the popup is open, so every reading
+    //  behind it costs nothing whenever nobody is looking.
+    onClicked: popup.toggle()
 
-    //  The battery reading sets the width and the profile glyph is centred
-    //  in it, so swapping between them cannot resize the item. This is the
-    //  last thing in a right-anchored row: a width change here would shift
-    //  every item in the bar.
-    Item {
-        implicitWidth: level.implicitWidth
-        implicitHeight: Config.barHeight
+    Binding {
+        target: SysInfo
+        property: "active"
+        value: popup.visible
+    }
 
-        MonoText {
-            id: level
+    Binding {
+        target: PowerExtra
+        property: "active"
+        value: popup.visible
+    }
 
-            anchors.centerIn: parent
-            text: "BAT " + (Battery.charging ? "+" : "") + Battery.percent
-            color: {
-                //  Critical inverts the whole item, so the text takes the
-                //  background colour to stay legible against it.
-                if (root.active)
-                    return Theme.bg;
-                if (root.warning)
-                    return Theme.bad;
-                return Theme.fg;
-            }
-
-            opacity: root.hovered ? 0 : 1
-            visible: opacity > 0
-
-            Behavior on opacity {
-                NumberAnimation {
-                    duration: Config.animFast
-                }
-            }
-        }
-
-        MonoText {
-            anchors.centerIn: parent
-            text: Profiles.shortLabel
-            color: root.active ? Theme.bg
-                : (Profiles.isPerformance ? Theme.fg : Theme.fgDim)
-            //  Words now, not glyphs, so they take the bar's own font like
-            //  VOL and BRI do. The box is sized by the battery text, so the
-            //  three labels being slightly different widths cannot resize
-            //  anything - they just centre.
-
-            opacity: root.hovered ? 1 : 0
-            visible: opacity > 0
-
-            Behavior on opacity {
-                NumberAnimation {
-                    duration: Config.animFast
-                }
-            }
+    MonoText {
+        text: "BAT " + (Battery.charging ? "+" : "") + Battery.percent
+        color: {
+            //  Critical inverts the whole item, so the text takes the
+            //  background colour to stay legible against it.
+            if (root.active)
+                return Theme.bg;
+            if (root.warning)
+                return Theme.bad;
+            return Theme.fg;
         }
     }
 
-    BarPopup {
+    //  label left, value right - the shape every reading in here uses.
+    component InfoRow: Item {
+        property string key: ""
+        property string value: ""
+
+        width: parent ? parent.width : 0
+        implicitHeight: 15
+        height: implicitHeight
+
+        MonoText {
+            anchors.left: parent.left
+            text: parent.key
+            color: Theme.fgFaint
+            font.pixelSize: Config.fontSmall
+        }
+
+        MonoText {
+            anchors.right: parent.right
+            text: parent.value
+            color: Theme.fgDim
+            font.pixelSize: Config.fontSmall
+        }
+    }
+
+    component Header: MonoText {
+        color: Theme.fgDim
+        font.pixelSize: Config.fontSmall
+        font.letterSpacing: 1
+    }
+
+    component Divider: Rectangle {
+        width: parent ? parent.width : 0
+        height: 1
+        color: Theme.border
+    }
+
+    ControlPopup {
+        id: popup
+
         anchorItem: root
-        shown: root.hoveredLong
+        panelWidth: 300
+        title: "POWER MANAGEMENT"
 
-        Column {
-            spacing: 8
+        MonoText {
+            text: PowerExtra.batName !== "" ? PowerExtra.batName : "battery"
+            color: Theme.fgFaint
+            font.pixelSize: Config.fontSmall
+        }
 
-            //  Level meter. Four adjacent texts rather than one string, so
-            //  the filled part can carry the colour while the brackets and
-            //  the empty part stay quiet. letterSpacing is zeroed so the
-            //  characters butt together into a bar.
-            Row {
-                spacing: 0
-                visible: Battery.available
+        MonoText {
+            text: Battery.percent + "%"
+            color: Theme.fg
+        }
 
-                MonoText {
-                    text: "["
-                    color: Theme.fgFaint
-                    font.family: Config.fontMono
-                    font.letterSpacing: 0
-                }
-
-                MonoText {
-                    text: "=".repeat(root.filled)
-                    color: root.levelColor
-                    font.family: Config.fontMono
-                    font.letterSpacing: 0
-
-                    Behavior on color {
-                        ColorAnimation {
-                            duration: Config.animNormal
-                        }
-                    }
-                }
-
-                MonoText {
-                    text: "-".repeat(root.segments - root.filled)
-                    color: Theme.fgFaint
-                    font.family: Config.fontMono
-                    font.letterSpacing: 0
-                }
-
-                MonoText {
-                    text: "]"
-                    color: Theme.fgFaint
-                    font.family: Config.fontMono
-                    font.letterSpacing: 0
-                }
-            }
+        //  Four adjacent texts rather than one string, so the filled part
+        //  carries the colour while the brackets and the empty part stay
+        //  quiet. letterSpacing zeroed so the characters butt into a bar.
+        Row {
+            spacing: 0
+            visible: Battery.available
 
             MonoText {
-                text: Battery.percent + "%  " + Battery.stateText
-                color: Theme.fg
-                visible: Battery.available
-            }
-
-            MonoText {
-                text: Battery.remaining !== "" ? (Battery.charging ? Battery.remaining + " until full" : Battery.remaining + " left") : "estimating"
-                color: Theme.fgDim
-                font.pixelSize: Config.fontSmall
-            }
-
-            MonoText {
-                text: Math.abs(Battery.changeRate).toFixed(1) + " W "
-                    + (Battery.charging ? "in" : "draw")
-                color: Theme.fgDim
-                font.pixelSize: Config.fontSmall
-                visible: Math.abs(Battery.changeRate) > 0.05
-            }
-
-            MonoText {
-                text: "health " + Math.round(Battery.health) + "%"
+                text: "["
                 color: Theme.fgFaint
-                font.pixelSize: Config.fontSmall
-                visible: Battery.healthSupported && Battery.health > 0
-            }
-
-            //  What the machine is doing, below what the battery is doing.
-            //  Same popup because they are the same question.
-            Rectangle {
-                width: parent.width
-                height: 1
-                color: Theme.border
+                font.family: Config.fontMono
+                font.letterSpacing: 0
             }
 
             MonoText {
-                text: Profiles.label
-                color: Theme.fg
-            }
+                text: "=".repeat(root.filled)
+                color: root.levelColor
+                font.family: Config.fontMono
+                font.letterSpacing: 0
 
-            Repeater {
-                model: root.readings
-
-                Row {
-                    required property var modelData
-
-                    spacing: 8
-
-                    MonoText {
-                        width: 52
-                        text: parent.modelData.key
-                        color: Theme.fgFaint
-                        font.pixelSize: Config.fontSmall
-                    }
-
-                    MonoText {
-                        text: parent.modelData.value
-                        color: Theme.fgDim
-                        font.pixelSize: Config.fontSmall
-                    }
-
-                    MonoText {
-                        text: parent.modelData.extra
-                        color: Theme.fgFaint
-                        font.pixelSize: Config.fontSmall
-                        visible: text !== ""
+                Behavior on color {
+                    ColorAnimation {
+                        duration: Config.animNormal
                     }
                 }
             }
 
             MonoText {
-                text: Profiles.available
-                    ? "click to cycle  \u00b7  right click to go back"
-                    : "enable a PowerProfiles D-Bus provider"
+                text: "-".repeat(root.segments - root.filled)
                 color: Theme.fgFaint
-                font.pixelSize: Config.fontSmall
+                font.family: Config.fontMono
+                font.letterSpacing: 0
+            }
+
+            MonoText {
+                text: "]"
+                color: Theme.fgFaint
+                font.family: Config.fontMono
+                font.letterSpacing: 0
+            }
+        }
+
+        MonoText {
+            text: {
+                const state = Battery.stateText.charAt(0).toUpperCase()
+                    + Battery.stateText.slice(1);
+                if (Battery.remaining === "")
+                    return state;
+                return state + " / " + Battery.remaining
+                    + (Battery.charging ? " until full" : " remaining");
+            }
+            color: Theme.fgDim
+            font.pixelSize: Config.fontSmall
+        }
+
+        Divider {}
+
+        InfoRow {
+            key: "Consumption"
+            value: Math.abs(PowerExtra.powerW > 0 ? PowerExtra.powerW
+                : Battery.changeRate).toFixed(1) + " W"
+        }
+
+        InfoRow {
+            key: "Battery health"
+            value: PowerExtra.healthPercent > 0
+                ? PowerExtra.healthPercent.toFixed(1) + "%"
+                : "unknown"
+        }
+
+        InfoRow {
+            key: "Capacity"
+            value: PowerExtra.energyFullWh > 0
+                ? PowerExtra.energyFullWh.toFixed(1) + " Wh"
+                : "unknown"
+        }
+
+        InfoRow {
+            key: "Cycle count"
+            value: PowerExtra.cycleCount >= 0
+                ? String(PowerExtra.cycleCount)
+                : "unknown"
+        }
+
+        Divider {}
+
+        Header { text: "POWER PROFILE" }
+
+        SegmentRow {
+            label: Profiles.available ? "Profile" : "no PowerProfiles daemon"
+            enabled: Profiles.available
+            options: Profiles.performanceAvailable
+                ? [{ "text": "SAV", "value": "power-saver" },
+                   { "text": "BAL", "value": "balanced" },
+                   { "text": "PER", "value": "performance" }]
+                : [{ "text": "SAV", "value": "power-saver" },
+                   { "text": "BAL", "value": "balanced" }]
+            current: Profiles.isSaver ? "power-saver"
+                : (Profiles.isPerformance ? "performance" : "balanced")
+
+            onPicked: value => Profiles.setNamed(value)
+        }
+
+        Divider {}
+
+        Header { text: "BATTERY PROTECTION" }
+
+        SegmentRow {
+            //  The threshold is root-owned until a udev rule hands it over,
+            //  so say so rather than offering a control that cannot work.
+            label: PowerExtra.limitWritable ? "Charging limit" : "needs the udev rule"
+            enabled: PowerExtra.limitWritable
+            options: Config.chargeLimitOptions.map(v => ({ "text": v + "%", "value": v }))
+            current: PowerExtra.chargeLimit
+
+            onPicked: value => PowerExtra.setChargeLimit(value)
+        }
+
+        Divider {}
+
+        Header { text: "DISPLAY & POWER" }
+
+        SegmentRow {
+            label: "Refresh rate"
+            enabled: RefreshRate.rate > 0
+            options: Config.refreshRates.map(v => ({ "text": v + " Hz", "value": v }))
+            current: RefreshRate.rate
+
+            //  mono-hz toggles between the two modes, so picking the one
+            //  that is not current is the same thing as toggling.
+            onPicked: value => {
+                if (value !== RefreshRate.rate)
+                    RefreshRate.toggle();
+            }
+        }
+
+        ControlRow {
+            label: "Idle inhibitor"
+            detail: Caffeine.active ? "[ON]" : "[OFF]"
+            selected: Caffeine.active
+
+            onClicked: Caffeine.toggle()
+        }
+
+        Divider {}
+
+        InfoRow {
+            key: "AC"
+            value: Battery.onBattery ? "disconnected" : "connected"
+        }
+
+        InfoRow {
+            key: "BAT"
+            value: Battery.stateText
+        }
+
+        Divider {}
+
+        Header { text: "SYSTEM" }
+
+        Repeater {
+            model: root.readings
+
+            InfoRow {
+                required property var modelData
+
+                key: modelData.key
+                value: modelData.value + (modelData.extra !== "" ? "  " + modelData.extra : "")
             }
         }
     }
