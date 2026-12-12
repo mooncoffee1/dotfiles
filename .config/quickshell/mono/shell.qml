@@ -20,7 +20,6 @@
 //    nightlight    toggle | get
 //    caffeine      toggle | get
 //    animations    toggle | on | off | get
-//    osd           show <text> | bar <text> <0..1>
 //    power         cycle | previous | get
 
 import QtQml
@@ -492,20 +491,6 @@ ShellRoot {
             //  Nothing with exclusive keyboard focus may outlive the lock.
             cheatsheet.close();
             dots.close();
-        }
-    }
-
-    //  Lets a shell script say something through the OSD, so a key that
-    //  the firmware handles on its own can still get visible feedback.
-    IpcHandler {
-        target: "osd"
-
-        function show(label: string): void {
-            osd.popup(label, 0, false);
-        }
-
-        function bar(label: string, value: real): void {
-            osd.popup(label, value, true);
         }
     }
 
