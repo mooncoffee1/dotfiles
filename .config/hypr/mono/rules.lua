@@ -45,6 +45,7 @@ hl.window_rule({
     float       = true,
     center      = true,
     stay_focused = true,
+        animation = "slide right",
 })
 
 --  Picture-in-picture: small, floating, pinned to the corner.
