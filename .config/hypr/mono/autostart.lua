@@ -15,6 +15,7 @@ hl.on("hyprland.start", function()
     end
     hl.exec_cmd("Telegram -startintray")
     hl.exec_cmd("hyprctl setcursor Notwaita-White 24")
+    hl.exec_cmd("wl-clip-persist --clipboard regular")
 end)
 
 --  Workspace 1 is always there, so the bar has something to show at login.
