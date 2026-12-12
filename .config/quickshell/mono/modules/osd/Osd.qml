@@ -87,6 +87,17 @@ Scope {
                 root.popup(Profiles.labelFor(watch.profile), 0, false);
         }
 
+        //  Switching speakers, or a bluetooth set connecting and taking
+        //  over as default. Blank means no sink at all - a device going
+        //  away rather than a different one being chosen - and that is not
+        //  worth an OSD. popup() is already armed-gated, so the one that
+        //  exists at login does not announce itself.
+        property string sink: Audio.sinkDescription
+        onSinkChanged: {
+            if (watch.sink !== "")
+                root.popup(watch.sink, 0, false);
+        }
+
         onVolumeChanged: root.popup(Audio.muted ? "MUTED" : "VOLUME", Audio.volume, true)
         onMutedChanged: root.popup(Audio.muted ? "MUTED" : "VOLUME", Audio.volume, true)
         onMicMutedChanged: root.popup(Audio.micMuted ? "MIC MUTED" : "MIC ON", Audio.micVolume, false)

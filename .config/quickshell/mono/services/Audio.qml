@@ -37,6 +37,18 @@ Singleton {
 
     //  What to call the output on the bar.
     readonly property string sinkLabel: root.sinkIsBluetooth ? "BT" : "VOL"
+
+    //  The human name of the current output, for the OSD that fires when
+    //  it changes. Capped: PipeWire descriptions run to things like
+    //  "Family 17h/19h HD Audio Controller Analog Stereo", and an OSD as
+    //  wide as the screen is worse than one that trails off.
+    readonly property string sinkDescription: {
+        const d = String(root.sink?.description ?? "").trim();
+        const name = d !== "" ? d : String(root.sink?.name ?? "").trim();
+        if (name.length <= 32)
+            return name;
+        return name.slice(0, 31) + "\u2026";
+    }
     readonly property int percent: Math.round(root.volume * 100)
 
     readonly property bool micReady: root.source?.ready ?? false
