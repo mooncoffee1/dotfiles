@@ -15,7 +15,7 @@ local alt   = mod .. " + ALT"
 ----------------------------------------------------------------------- apps --
 
 hl.bind(mod .. " + Return", hl.dsp.exec_cmd(apps.terminal),     { description = "Terminal" })
-hl.bind(mod .. " + R",      hl.dsp.exec_cmd(apps.browser),      { description = "Browser" })
+hl.bind(mod .. " + F",      hl.dsp.exec_cmd(apps.browser),      { description = "Browser" })
 hl.bind(mod .. " + D",      hl.dsp.exec_cmd(apps.file_manager), { description = "Files" })
 hl.bind(mod .. " + E",      hl.dsp.exec_cmd(cmd.launcher),      { description = "Launcher" })
 
@@ -23,11 +23,11 @@ hl.bind(mod .. " + E",      hl.dsp.exec_cmd(cmd.launcher),      { description = 
 
 hl.bind(mod .. " + Q", hl.dsp.window.close(),                     { description = "Close window" })
 hl.bind(mod .. " + Z", hl.dsp.window.float({ action = "toggle" }), { description = "Toggle floating" })
-hl.bind(mod .. " + F", hl.dsp.window.fullscreen(),                { description = "Fullscreen" })
-hl.bind(shift .. " + F", hl.dsp.window.fullscreen({ mode = "maximized" }), { description = "Maximize" })
---hl.bind(mod .. " + P", hl.dsp.window.pseudo(),                    { description = "Pseudotile" })
---hl.bind(mod .. " + O", hl.dsp.layout("togglesplit"),              { description = "Toggle split" })
---hl.bind(mod .. " + Tab", hl.dsp.window.cycle_next(),              { description = "Cycle windows" })
+hl.bind(mod .. " + X", hl.dsp.window.fullscreen(),                { description = "Fullscreen" })
+hl.bind(mod .. " + M", hl.dsp.window.fullscreen({ mode = "maximized" }), { description = "Maximize" })
+hl.bind(mod .. " + P", hl.dsp.window.pseudo(),                    { description = "Pseudotile" })
+hl.bind(mod .. " + O", hl.dsp.layout("togglesplit"),              { description = "Toggle split" })
+hl.bind(mod .. " + Tab", hl.dsp.window.cycle_next(),              { description = "Cycle windows" })
 
 
 --  Alt+Tab: plain Hyprland behaviour, no popup.
@@ -105,7 +105,7 @@ hl.bind(shift .. " + R",     hl.dsp.reload_config(),           { description = "
 
 ----------------------------------------------------------------- shell UI --
 
-hl.bind(mod .. " + V",       hl.dsp.exec_cmd(cmd.clipboard),    { description = "Clipboard history" })
+hl.bind(mod .. " + C",       hl.dsp.exec_cmd(cmd.clipboard),    { description = "Clipboard history" })
 hl.bind(mod .. " + B",       hl.dsp.exec_cmd(cmd.emoji),        { description = "Emoji picker" })
 hl.bind(mod .. " + N",       hl.dsp.exec_cmd(cmd.notif_centre), { description = "Notification centre" })
 
@@ -147,5 +147,14 @@ hl.bind("XF86AudioPause", hl.dsp.exec_cmd("playerctl play-pause"), { locked = tr
 
 -- MONO V4: internal display refresh rate
 hl.bind("F11", hl.dsp.exec_cmd('"$HOME"/.local/bin/mono-hz toggle'), { description = "Toggle 60/120 Hz" })
+
+--  Night light had no key at all until now - only a click on the bar.
+--  BRI turns orange while it is on, so this needs no OSD of its own.
+hl.bind("F7",  hl.dsp.exec_cmd(cmd.night_light), { description = "Night light on/off" })
+
+--  The power button, once logind has been told to let go of it. Without
+--  the drop-in in .config/mono/system/etc/systemd/logind.conf.d/ this
+--  bind never fires: logind grabs the key before the compositor sees it.
+hl.bind("XF86PowerOff", hl.dsp.exec_cmd(cmd.session_menu), { description = "Session menu (power button)" })
 
 -- MONO: keyboard colour picker
