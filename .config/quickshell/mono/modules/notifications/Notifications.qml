@@ -69,6 +69,39 @@ Variants {
             width: Config.notifWidth
             spacing: Config.notifSpacing
 
+            //  Hyprland animates the layer *surface*, so its slide only
+            //  ever applies to the first card: everything after it arrives
+            //  inside a surface that already exists, and the compositor has
+            //  nothing left to animate. These do the cards themselves.
+            //
+            //  `add` is the slide in. `move` is the one that was missing -
+            //  it carries the cards that are already up as the stack grows
+            //  and shrinks, including when one is dismissed and the rest
+            //  close the gap. Without it they jump.
+            add: Transition {
+                NumberAnimation {
+                    property: "x"
+                    from: Config.notifWidth
+                    duration: Config.notifAnim
+                    easing.type: Easing.OutCubic
+                }
+
+                NumberAnimation {
+                    property: "opacity"
+                    from: 0
+                    to: 1
+                    duration: Config.notifAnim
+                }
+            }
+
+            move: Transition {
+                NumberAnimation {
+                    properties: "y"
+                    duration: Config.notifAnim
+                    easing.type: Easing.OutCubic
+                }
+            }
+
             Repeater {
                 model: ScriptModel {
                     values: win.isFocusedScreen && !Notifs.dnd ? win.shown : []

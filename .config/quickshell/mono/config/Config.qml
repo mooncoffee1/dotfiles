@@ -88,6 +88,9 @@ Singleton {
     //  ignore this and stay until dismissed.
     readonly property int notifTimeout: 6000
     readonly property int notifMaxVisible: 5
+    //  How long a card takes to slide in, and how long the stack takes to
+    //  settle when one is added or removed, in ms.
+    readonly property int notifAnim: 180
 
     //  ---- on-screen display ------------------------------------------
     readonly property int osdWidth: 240
