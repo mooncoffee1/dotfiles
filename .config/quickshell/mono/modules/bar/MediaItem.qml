@@ -1,9 +1,12 @@
 //  mono :: media
 //
-//  Transport buttons only - ">" or "=" to play/pause and ">>" to skip -
-//  sitting with the window title rather than in the status cluster. The
+//  "o/ o/" - a pair of notes - sitting with the window title rather than
+//  in the status cluster. Bright while playing, faint while paused. The
 //  track itself is on the hover popup, so a long title can never push the
 //  clock off centre and the bar keeps a constant width while music plays.
+//
+//  Click toggles play/pause, right-click skips, scroll moves either way,
+//  middle-click raises the player.
 //
 //  Hides itself completely when no player is running, so the bar looks
 //  exactly as it did before whenever nothing is playing.
@@ -14,7 +17,7 @@ import Quickshell.Services.Mpris
 import qs.config
 import qs.components
 
-Row {
+BarItem {
     id: root
 
     readonly property var players: Array.from(Mpris.players?.values ?? [])
@@ -79,110 +82,35 @@ Row {
         }
     }
 
-    height: Config.barHeight
-    spacing: 0
     visible: Config.barShowMedia && root.player !== null && root.line !== ""
 
-    //  The pair share one hover state, because each BarItem only knows
-    //  about its own pointer. Sweeping from one button to the other would
-    //  otherwise drop the first item's hover, close the popup, and open it
-    //  again a moment later from the second - a blink in the middle of the
-    //  cluster. Opening waits for the usual dwell; closing waits a little
-    //  too, which covers the frame where the pointer has left one button
-    //  and not yet arrived at the next.
-    readonly property bool anyHovered: toggleButton.hovered || nextButton.hovered
-
-    property bool hoveredLong: false
-
-    onAnyHoveredChanged: {
-        if (root.anyHovered) {
-            closeTimer.stop();
-            if (!root.hoveredLong && Config.barPopups)
-                openTimer.restart();
-        } else {
-            openTimer.stop();
-            closeTimer.restart();
-        }
+    onClicked: {
+        if (root.player?.canTogglePlaying)
+            root.player.togglePlaying();
     }
 
-    Timer {
-        id: openTimer
-
-        interval: Config.popupDelay
-
-        onTriggered: root.hoveredLong = true
+    onRightClicked: {
+        if (root.player?.canGoNext)
+            root.player.next();
     }
 
-    Timer {
-        id: closeTimer
-
-        interval: 150
-
-        onTriggered: root.hoveredLong = false
+    onMiddleClicked: {
+        if (root.player?.canRaise)
+            root.player.raise();
     }
 
-    //  The glyph is the action, not the state: ">" while paused means press
-    //  to play, "=" while playing means press to pause. Fixed width and
-    //  centred, because the two are different widths and this sits at the
-    //  left end of the bar - letting it resize would shove the window title
-    //  sideways every time playback toggled.
-    BarItem {
-        id: toggleButton
+    onScrolled: delta => root.step(delta > 0)
 
-        padding: 5
-
-        onClicked: {
-            if (root.player?.canTogglePlaying)
-                root.player.togglePlaying();
-        }
-
-        //  Raising the player is the thing you want far less often.
-        onMiddleClicked: {
-            if (root.player?.canRaise)
-                root.player.raise();
-        }
-
-        onScrolled: delta => root.step(delta > 0)
-
-        MonoText {
-            width: 14
-            horizontalAlignment: Text.AlignHCenter
-            text: root.playing ? "=" : ">"
-            color: toggleButton.hovered ? Theme.fg : Theme.fgDim
-            //  Qt puts letter spacing after the last character too, which
-            //  would shift the glyph off the centre of its box.
-            font.letterSpacing: 0
-        }
+    //  Constant text, so this never resizes and never shoves the window
+    //  title sideways. letterSpacing zeroed so the two notes sit together.
+    MonoText {
+        text: "o/ o/"
+        color: root.playing ? Theme.fg : Theme.fgFaint
+        font.letterSpacing: 0
     }
 
-    //  Always present, dimmed when the player has nowhere to skip to, so a
-    //  video with no next track cannot change the width of the cluster.
-    BarItem {
-        id: nextButton
-
-        padding: 5
-
-        onClicked: {
-            if (root.player?.canGoNext)
-                root.player.next();
-        }
-
-        onScrolled: delta => root.step(delta > 0)
-
-        MonoText {
-            text: ">>"
-            color: {
-                if (!(root.player?.canGoNext ?? false))
-                    return Theme.fgFaint;
-                return nextButton.hovered ? Theme.fg : Theme.fgDim;
-            }
-            font.letterSpacing: 0
-        }
-    }
-
-    //  One popup for the pair, anchored to the row so it sits under both
-    //  buttons rather than jumping between them as the pointer moves.
     BarPopup {
+
         anchorItem: root
         shown: root.hoveredLong && root.player !== null
 
@@ -215,7 +143,7 @@ Row {
             }
 
             MonoText {
-                text: "scroll track  ·  middle-click raises the player"
+                text: "click play/pause  ·  right-click next  ·  scroll track"
                 color: Theme.fgFaint
                 font.pixelSize: Config.fontSmall
             }

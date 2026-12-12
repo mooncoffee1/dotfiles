@@ -7,6 +7,8 @@ PopupWindow {
     id: root
     required property Item anchorItem
     property int panelWidth: 260
+    //  Shown at the top of the panel. Empty leaves the row out entirely.
+    property string title: ""
     default property alias content: column.data
     anchor.item: anchorItem
     anchor.edges: Config.barTop ? Edges.Bottom : Edges.Top
@@ -15,7 +17,7 @@ PopupWindow {
     visible: false
     color: "transparent"
     implicitWidth: panelWidth + 2 * Config.popupPadding + 2
-    implicitHeight: column.implicitHeight + 2 * Config.popupPadding + 2
+    implicitHeight: outer.implicitHeight + 2 * Config.popupPadding + 2
 
     function toggle(): void { root.visible = !root.visible; }
     function close(): void { root.visible = false; }
@@ -31,11 +33,27 @@ PopupWindow {
             focus: true
             Keys.onEscapePressed: root.close()
             Column {
-                id: column
+                id: outer
+
                 x: Config.popupPadding + 1
                 y: Config.popupPadding + 1
                 width: root.panelWidth
                 spacing: 6
+
+                MonoText {
+                    visible: root.title !== ""
+                    text: root.title
+                    color: Theme.fgDim
+                    font.pixelSize: Config.fontSmall
+                    font.letterSpacing: 1
+                }
+
+                Column {
+                    id: column
+
+                    width: parent.width
+                    spacing: 6
+                }
             }
         }
     }

@@ -34,6 +34,7 @@ BarItem {
         id: popup
         anchorItem: root
         panelWidth: 280
+        title: "CONNECTIVITY"
         //  The SSID, not the network object. A scan replaces every object
         //  in the list, so a held reference goes null underneath you - and
         //  that was taking the password field away mid-typing. Resolving
@@ -108,7 +109,6 @@ BarItem {
                 if (popup.pending?.connected) { popup.message = "Connected"; popup.showPassword = false; password.text = ""; }
             }
         }
-        MonoText { text: "CONNECTIVITY"; color: Theme.fgDim; font.pixelSize: Config.fontSmall }
         ControlRow {
             label: "Wi-Fi"
             detail: !root.nmAvailable ? "N/A" : !Networking.wifiHardwareEnabled ? "BLOCKED" : root.wifiOn ? "ON" : "OFF"

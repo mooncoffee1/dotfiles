@@ -28,6 +28,7 @@ BarItem {
 
         anchorItem: root
         panelWidth: 240
+        title: "DISPLAY"
 
         ControlSlider {
             label: "Screen"

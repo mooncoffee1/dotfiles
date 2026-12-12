@@ -22,6 +22,7 @@ BarItem {
         id: popup
         anchorItem: root
         panelWidth: 300
+        title: "VOLUME"
         readonly property var devices: visible ? Array.from(Pipewire.nodes?.values ?? []).filter(n => n && !n.isStream && n.audio) : []
         readonly property var outputs: devices.filter(n => n.isSink)
         readonly property var inputs: devices.filter(n => !n.isSink)
