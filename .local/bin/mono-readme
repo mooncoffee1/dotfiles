@@ -489,7 +489,9 @@ else:
 
 print()
 print("  track them, then push:")
-print('    g() { git --git-dir="$HOME/.local/share/mono-dots/repo.git" --work-tree="$HOME" "$@"; }')
-print("    g add -f ~/README.md ~/packages.txt")
-print('    g commit -m "readme: install guide"')
-print("    g push")
+print("    (")
+print('      export GIT_DIR="$HOME/.local/share/mono-dots/repo.git" GIT_WORK_TREE="$HOME"')
+print("      git add -f ~/README.md ~/packages.txt")
+print('      git commit -m "readme: install guide"')
+print("      git push")
+print("    )")
