@@ -21,7 +21,6 @@ M.cmd = {
     emoji        = "qs -c mono ipc call emoji toggle",
     notif_centre = "qs -c mono ipc call notifications toggle",
     cheatsheet   = "qs -c mono ipc call cheatsheet toggle",
-    settings     = "qs -c mono ipc call settings toggle",
     dots         = "qs -c mono ipc call dots toggle",
     dnd          = "qs -c mono ipc call notifications dnd",
     bri_up     = bin .. "mono-bri up",

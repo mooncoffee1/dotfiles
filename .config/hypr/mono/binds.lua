@@ -111,7 +111,6 @@ hl.bind(mod .. " + N",       hl.dsp.exec_cmd(cmd.notif_centre), { description = 
 
 --  Every bind in this file, listed from the compositor itself.
 hl.bind(mod .. " + Space",          hl.dsp.exec_cmd(cmd.cheatsheet),   { description = "Keybind cheat sheet" })
-hl.bind(mod .. " + comma",          hl.dsp.exec_cmd(cmd.settings),     { description = "Settings" })
 hl.bind(shift .. " + D",     hl.dsp.exec_cmd(cmd.dots),         { description = "Dotfiles manager" })
 
 hl.bind(shift .. " + F23", hl.dsp.exec_cmd(cmd.launcher),  { description = "Launcher (AI key)" })

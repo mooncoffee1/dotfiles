@@ -245,11 +245,6 @@ Singleton {
     //  twenty workspace binds, and every media key printed on the keyboard
     //  anyway. Set false to see every bind Hyprland knows about.
     readonly property bool cheatsheetDescribedOnly: true
-    //  ---- settings window --------------------------------------------
-    readonly property int settingsWidth: 720
-    readonly property int settingsHeight: 460
-    readonly property int settingsNavWidth: 150
-
     readonly property int cheatsheetWidth: 760
     readonly property int cheatsheetMaxHeight: 520
     //  Width of the key column. Widen if your longest combo elides.
