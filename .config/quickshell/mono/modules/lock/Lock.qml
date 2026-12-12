@@ -17,6 +17,14 @@ Scope {
 
     readonly property bool locked: lock.locked
 
+    //  Every overlay in the shell is refused while this is true, and it
+    //  only goes false on a PAM success. So a lock that gets requested but
+    //  never actually presented would refuse the launcher for the rest of
+    //  the session with nothing on screen to explain it - the one holder
+    //  of the overlay slot that is invisible. Logged on both edges so that
+    //  case can be told apart from an ordinary lock and unlock.
+    onLockedChanged: console.warn("session lock:", root.locked ? "engaged" : "released")
+
     //  Shared across every screen's lock surface.
     property string password: ""
     property string errorText: ""
@@ -24,6 +32,7 @@ Scope {
 
     function activate(): void {
         if (!lock.locked) {
+            console.warn("session lock: requested");
             root.password = "";
             root.errorText = "";
             lock.locked = true;
