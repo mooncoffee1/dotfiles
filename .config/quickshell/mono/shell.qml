@@ -41,11 +41,19 @@ import qs.modules.session
 ShellRoot {
     id: shell
 
-    // mono-polkit-loader — only active when enabled by mono-session.
+    //  mono-polkit-loader
+    //
+    //  Opt-out, not opt-in. This used to require MONO_NATIVE_POLKIT=1,
+    //  which only mono-session set - and set for itself, not for the
+    //  session - so the agent existed at login and silently vanished from
+    //  every shell restarted by hand. An authentication agent that is
+    //  missing until you notice is worse than one you have to turn off.
+    //
+    //  Set MONO_NATIVE_POLKIT=0 to use a different agent instead.
     LazyLoader {
         id: monoPolkitLoader
         source: Qt.resolvedUrl("modules/polkit/PolkitDialog.qml")
-        active: Quickshell.env("MONO_NATIVE_POLKIT") === "1"
+        active: Quickshell.env("MONO_NATIVE_POLKIT") !== "0"
     }
     Binding {
         target: monoPolkitLoader.item
