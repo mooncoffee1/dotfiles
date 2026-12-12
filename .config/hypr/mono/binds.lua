@@ -152,9 +152,6 @@ hl.bind("F11", hl.dsp.exec_cmd('"$HOME"/.local/bin/mono-hz toggle'), { descripti
 --  BRI turns orange while it is on, so this needs no OSD of its own.
 hl.bind("F7",  hl.dsp.exec_cmd(cmd.night_light), { description = "Night light on/off" })
 
---  The power button, once logind has been told to let go of it. Without
---  the drop-in in .config/mono/system/etc/systemd/logind.conf.d/ this
---  bind never fires: logind grabs the key before the compositor sees it.
 hl.bind("XF86PowerOff", hl.dsp.exec_cmd(cmd.session_menu), { description = "Session menu (power button)" })
 
 -- MONO: keyboard colour picker
