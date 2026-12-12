@@ -150,13 +150,6 @@ hl.layer_rule({
     above_lock = 0,
     no_anim    = false,
 
-    --  Slide rather than the global fade for layers. Direction is taken
-    --  from the edge the surface is anchored to, which is bottom right,
-    --  so it enters from the corner rather than appearing in place.
-    --
-    --  One rule per namespace on purpose: a second hl.layer_rule matching
-    --  the same namespace raises the question of which wins, and the
-    --  answer is not worth depending on.
     animation  = "slide right",
 })
 
