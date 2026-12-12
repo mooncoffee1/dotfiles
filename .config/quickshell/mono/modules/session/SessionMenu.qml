@@ -182,9 +182,8 @@ Scope {
 
                             MouseArea {
                                 anchors.fill: parent
-                                hoverEnabled: true
 
-                                onEntered: root.selected = row.index
+                                //  Keyboard owns the selection; see Launcher.
                                 onClicked: root.run(row.modelData.action)
                             }
 

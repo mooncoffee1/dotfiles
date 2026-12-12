@@ -287,11 +287,16 @@ Scope {
                         height: Config.launcherRowHeight
                         color: row.index === win.selected ? Theme.fg : "transparent"
 
+                            //  No hoverEnabled on purpose: selection is
+                            //  the keyboard's alone. A filtered or
+                            //  scrolled list moves rows under a pointer
+                            //  that never moved, which fires an enter and
+                            //  drags the selection to whatever happens to
+                            //  be under the cursor - so you press Enter on
+                            //  something you did not choose.
                         MouseArea {
                             anchors.fill: parent
-                            hoverEnabled: true
 
-                            onEntered: win.selected = row.index
                             onClicked: {
                                 win.selected = row.index;
                                 win.accept();

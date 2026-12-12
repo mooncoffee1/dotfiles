@@ -522,13 +522,11 @@ Scope {
 
                             MouseArea {
                                 anchors.fill: parent
-                                hoverEnabled: true
 
-                                //  onPositionChanged, not onEntered: a row
-                                //  rebuilt under a pointer that has not
-                                //  moved counts as an "enter", which would
-                                //  drag the keyboard cursor along with it.
-                                onPositionChanged: list.currentIndex = row.index
+                                //  Was onPositionChanged, which only kept
+                                //  a still pointer from stealing the
+                                //  selection. Any real jitter still did.
+                                //  Keyboard owns it outright now.
                                 onClicked: root.toggleEntry(row.modelData)
                             }
 
