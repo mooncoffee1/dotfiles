@@ -116,6 +116,7 @@ hl.layer_rule({
     match = { namespace = "^mono-notification-centre$" },
 
     above_lock = 0,
+    animation  = "slide right",
 })
 
 hl.layer_rule({
@@ -124,7 +125,6 @@ hl.layer_rule({
 
     --  0 = below the lockscreen. Notifications must not leak while locked.
     above_lock = 0,
-    no_anim    = false,
     animation = "slide right",
 })
 
