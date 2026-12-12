@@ -31,14 +31,7 @@ hl.bind(mod .. " + Tab", hl.dsp.window.cycle_next(),              { description 
 
 
 --  Alt+Tab: plain Hyprland behaviour, no popup.
---  "last focused window" is the classic two-window flip-flop.
 hl.bind("ALT + Tab", hl.dsp.focus({ last = true }), { description = "Last focused window" })
-
---  If you would rather walk through every window instead of flipping
---  between the last two, swap the line above for these two:
---    hl.bind("ALT + Tab", hl.dsp.window.cycle_next(), { description = "Next window" })
---    hl.bind("ALT + Tab", hl.dsp.window.alter_zorder({ mode = "top" }))
---  SUPER + Tab already cycles, so you have both either way.
 
 hl.bind("XF86Launch1", hl.dsp.exec_cmd("qs -c mono ipc call power cycle"), { description = "Cycle power profile" })
 
