@@ -186,6 +186,13 @@ Singleton {
     ]
     readonly property string batteryAlertSound: "/usr/share/sounds/freedesktop/stereo/dialog-warning.oga"
 
+    //  ---- power source sounds ---------------------------------------------
+    //  Played on a real AC transition only: not at login, and not when the
+    //  shell reloads while already plugged in. Set either to "" to disable.
+    //  `ls /usr/share/sounds/freedesktop/stereo/` for the rest of the set.
+    readonly property string acPlugSound: "/usr/share/sounds/freedesktop/stereo/power-plug.oga"
+    readonly property string acUnplugSound: ""
+
     //  ---- dotfiles --------------------------------------------------------
     //  The picker is a front end for the `mono-dots` CLI, which is where the
     //  git work happens. Everything here is about the panel.

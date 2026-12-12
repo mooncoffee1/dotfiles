@@ -197,6 +197,18 @@ ShellRoot {
     //  on, which is a different thing from the state right now.
     property bool lastOnBattery: false
 
+    //  Reached only from the transition handler, which is itself gated on
+    //  powerAutoArmed - so plugging in makes a sound and logging in does
+    //  not. Muted under Do Not Disturb, like every other event sound.
+    function playPowerSound(): void {
+        const path = Battery.onBattery ? Config.acUnplugSound : Config.acPlugSound;
+        if (path === "")
+            return;
+        if (Config.dndMutesEventSounds && Notifs.dnd)
+            return;
+        Quickshell.execDetached(["paplay", path]);
+    }
+
     function applyPowerProfile(): void {
         if (!Config.powerProfileAuto || !Profiles.available)
             return;
@@ -226,6 +238,7 @@ ShellRoot {
             if (Battery.onBattery === shell.lastOnBattery)
                 return;
             shell.lastOnBattery = Battery.onBattery;
+            shell.playPowerSound();
             shell.applyPowerProfile();
         }
     }

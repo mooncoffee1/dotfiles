@@ -3,13 +3,38 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 
-// Mono owns only the process it launches. No polling and no startup daemon.
+// Mono owns the process it launches, and adopts one a previous shell left.
 Singleton {
     id: root
     property int temperature: 4500
     property bool requested: false
     property bool stopping: false
-    readonly property bool active: requested && sunset.running
+
+    //  An hyprsunset started by an earlier shell outlives the shell that
+    //  started it, so after a restart the screen can already be warm while
+    //  this service believes night light is off. Refusing to start a second
+    //  instance then left the toggle doing nothing at all, with the only
+    //  explanation on stderr - which is the bug this property fixes. What
+    //  matters is whether the screen is warm, not who made it warm.
+    property bool adopted: false
+
+    readonly property bool active: (root.requested && sunset.running) || root.adopted
+
+    //  Asked once per shell start, so the indicator is right immediately
+    //  rather than after one toggle has already failed.
+    Process {
+        id: probe
+
+        running: true
+        command: ["sh", "-c", "pgrep -x -u \"$(id -u)\" hyprsunset >/dev/null"]
+
+        onExited: code => {
+            if (code === 0) {
+                root.adopted = true;
+                console.warn("night light: adopted an hyprsunset left running");
+            }
+        }
+    }
 
     //  A running hyprsunset keeps whatever temperature it was started with,
     //  so storing a new value is not enough - the live one has to be told.
@@ -33,7 +58,7 @@ Singleton {
 
     function toggle(): void {
         if (root.stopping) return;
-        if (sunset.running) {
+        if (root.active) {
             root.stopping = true;
             reset.running = true;
             return;
@@ -45,11 +70,12 @@ Singleton {
 
     Process {
         id: reset
-        command: ["hyprctl", "hyprsunset", "identity"]
+        command: ["sh", "-c", "hyprctl hyprsunset identity; pkill -x -u \"$(id -u)\" hyprsunset || true"]
         stderr: SplitParser { onRead: line => console.warn(line) }
         onExited: (code, status) => {
             root.requested = false;
             root.stopping = false;
+            root.adopted = false;
             sunset.running = false;
         }
     }
@@ -58,8 +84,14 @@ Singleton {
         id: sunset
         stderr: SplitParser { onRead: line => console.warn(line) }
         onExited: (code, status) => {
-            if (root.requested && code !== 0)
-                console.warn("Mono night light exited: " + code);
+            //  Non-zero here while we were starting means the guard refused
+            //  because an instance already exists - so adopt it rather than
+            //  leave the toggle inert. Not while stopping: the pkill above
+            //  kills this very process, and that exit is not a refusal.
+            if (root.requested && !root.stopping && code !== 0) {
+                root.adopted = true;
+                console.warn("night light: hyprsunset already running, adopted it");
+            }
             root.requested = false;
         }
     }
