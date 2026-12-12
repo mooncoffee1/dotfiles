@@ -95,6 +95,18 @@ Item {
                 Keys.onEnterPressed: root.controller.submit()
                 Keys.onEscapePressed: input.text = ""
 
+                //  A key held as the machine suspends never gets its release
+                //  event, so on resume the compositor is still repeating it
+                //  and the field fills with characters nobody typed.
+                //
+                //  Auto-repeat has no legitimate use here: nobody's password
+                //  is a held-down key. Dropping it costs nothing and makes
+                //  that burst impossible.
+                Keys.onPressed: event => {
+                    if (event.isAutoRepeat)
+                        event.accepted = true;
+                }
+
                 cursorDelegate: TextCursor { active: input.activeFocus }
 
                 //  The controller clears the password after a failed attempt.
@@ -140,5 +152,29 @@ Item {
         running: !input.activeFocus && !root.controller.busy
         repeat: true
         onTriggered: input.forceActiveFocus()
+    }
+
+    //  Second line of defence, and good hygiene on its own: anything typed
+    //  and then abandoned is wiped. If a burst does get through some other
+    //  way, you come back to an empty field rather than to a screen full of
+    //  asterisks you have to clear before you can start.
+    //
+    //  Restarted on every keystroke, so it cannot fire mid-password.
+    Timer {
+        id: idleWipe
+
+        interval: 30000
+        running: input.text !== "" && !root.controller.busy
+
+        onTriggered: input.text = ""
+    }
+
+    Connections {
+        target: input
+
+        function onTextChanged() {
+            if (input.text !== "")
+                idleWipe.restart();
+        }
     }
 }
