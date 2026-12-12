@@ -32,12 +32,15 @@ Singleton {
     // Optional extra PHONE shortcut (left: app, right: discover).
     readonly property bool kdeConnectShortcut: false
     readonly property int trayIconSize: 12
+    //  Used to run terminal programs from the bar - nmtui and the like.
+    readonly property string terminal: "kitty"
+
     readonly property int trayPadding: 4
     //  The state the tray rests in: true for folded behind the chevron.
     readonly property bool trayCollapsed: true
     //  Fold back up on its own once the pointer leaves the group. Held off
     //  while one of the tray menus is open.
-    readonly property bool trayAutoCollapse: true
+    readonly property bool trayAutoCollapse: false
     readonly property int trayCollapseDelay: 2500
     readonly property int barHeight: 28
     readonly property int barPadding: 10

@@ -4,9 +4,12 @@
 //  shows: it is the last item in a right-anchored row, so anything that
 //  changed its width would shift every other item in the bar.
 //
-//  Click for POWER MANAGEMENT: the level meter, what the battery is doing,
-//  the readings sysfs has that UPower does not, and the controls - power
-//  profile, charge threshold, refresh rate, idle inhibitor.
+//  "(-)" power saver and "(+)" performance sit in front of it, and "[_]"
+//  behind it while the idle inhibitor is on. Balanced shows nothing: an
+//  indicator is for the states worth noticing.
+//
+//  Left cycles the power profile, right toggles the idle inhibitor, middle
+//  steps the charge limit. Hover for everything else.
 
 import QtQuick
 import qs.config
@@ -94,25 +97,32 @@ BarItem {
         return out;
     }
 
-    //  Left opens the panel, like VOL and BRI. Right still cycles the
-    //  profile, because that was worth keeping as a one-press action even
-    //  with the picker now living in the panel.
-    //
-    //  Both services poll only while the panel is open, so every reading
-    //  behind it costs nothing whenever nobody is looking.
-    onClicked: popup.toggle()
-    onRightClicked: Profiles.cycle(false)
+    onClicked: Profiles.cycle(false)
+    onRightClicked: Caffeine.toggle()
+    onMiddleClicked: PowerExtra.cycleChargeLimit(Config.chargeLimitOptions)
 
+    //  Both services read only while the popup is up, so every figure
+    //  behind it costs nothing whenever nobody is looking.
     Binding {
         target: SysInfo
         property: "active"
-        value: popup.visible
+        value: root.hoveredLong
     }
 
     Binding {
         target: PowerExtra
         property: "active"
-        value: popup.visible
+        value: root.hoveredLong
+    }
+
+    //  Collapses when there is nothing to say. These change only when you
+    //  press something, so the width change cannot surprise you the way an
+    //  arriving notification could.
+    MonoText {
+        text: Profiles.isSaver ? "(-)" : (Profiles.isPerformance ? "(+)" : "")
+        color: Theme.fgDim
+        font.letterSpacing: 0
+        visible: text !== ""
     }
 
     MonoText {
@@ -128,7 +138,13 @@ BarItem {
         }
     }
 
-    //  label left, value right - the shape every reading in here uses.
+    MonoText {
+        text: Caffeine.active ? "[_]" : ""
+        color: Theme.fgDim
+        font.letterSpacing: 0
+        visible: text !== ""
+    }
+
     component InfoRow: Item {
         property string key: ""
         property string value: ""
@@ -152,199 +168,156 @@ BarItem {
         }
     }
 
-    component Header: MonoText {
-        color: Theme.fgDim
-        font.pixelSize: Config.fontSmall
-        font.letterSpacing: 1
-    }
-
-    component Divider: Rectangle {
-        width: parent ? parent.width : 0
-        height: 1
-        color: Theme.border
-    }
-
-    ControlPopup {
-        id: popup
-
+    BarPopup {
         anchorItem: root
-        panelWidth: 300
-        title: "POWER MANAGEMENT"
+        shown: root.hoveredLong
 
-        //  Percentage and meter on one line. The two fonts have different
-        //  line heights, and a Row top-aligns, so both are centred in it.
-        Row {
-            spacing: 8
-            visible: Battery.available
+        Column {
+            id: panel
+
+            //  A hover popup sizes to its content, and InfoRow takes its
+            //  width from this - so it needs one of its own.
+            width: 300
+            spacing: 5
 
             MonoText {
-                anchors.verticalCenter: parent.verticalCenter
-                text: Battery.percent + "%"
-                color: Theme.fg
+                text: "POWER MANAGEMENT"
+                color: Theme.fgDim
+                font.pixelSize: Config.fontSmall
+                font.letterSpacing: 1
             }
 
-            //  Four adjacent texts rather than one string, so the filled
-            //  part carries the colour while the brackets and the empty
-            //  part stay quiet. letterSpacing zeroed so they butt together.
+            //  Percentage and meter on one line. The two fonts have
+            //  different line heights and a Row top-aligns, so both are
+            //  centred in it.
             Row {
-                anchors.verticalCenter: parent.verticalCenter
-                spacing: 0
+                spacing: 8
+                visible: Battery.available
 
                 MonoText {
-                    text: "["
-                    color: Theme.fgFaint
-                    font.family: Config.fontMono
-                    font.letterSpacing: 0
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: Battery.percent + "%"
+                    color: Theme.fg
                 }
 
-                MonoText {
-                    text: "=".repeat(root.filled)
-                    color: root.levelColor
-                    font.family: Config.fontMono
-                    font.letterSpacing: 0
+                Row {
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: 0
 
-                    Behavior on color {
-                        ColorAnimation {
-                            duration: Config.animNormal
-                        }
+                    MonoText {
+                        text: "["
+                        color: Theme.fgFaint
+                        font.family: Config.fontMono
+                        font.letterSpacing: 0
+                    }
+
+                    MonoText {
+                        text: "=".repeat(root.filled)
+                        color: root.levelColor
+                        font.family: Config.fontMono
+                        font.letterSpacing: 0
+                    }
+
+                    MonoText {
+                        text: "-".repeat(root.segments - root.filled)
+                        color: Theme.fgFaint
+                        font.family: Config.fontMono
+                        font.letterSpacing: 0
+                    }
+
+                    MonoText {
+                        text: "]"
+                        color: Theme.fgFaint
+                        font.family: Config.fontMono
+                        font.letterSpacing: 0
                     }
                 }
+            }
 
-                MonoText {
-                    text: "-".repeat(root.segments - root.filled)
-                    color: Theme.fgFaint
-                    font.family: Config.fontMono
-                    font.letterSpacing: 0
+            MonoText {
+                text: {
+                    const state = Battery.stateText.charAt(0).toUpperCase()
+                        + Battery.stateText.slice(1);
+                    if (Battery.remaining === "")
+                        return state;
+                    return state + " / " + Battery.remaining
+                        + (Battery.charging ? " until full" : " remaining");
                 }
-
-                MonoText {
-                    text: "]"
-                    color: Theme.fgFaint
-                    font.family: Config.fontMono
-                    font.letterSpacing: 0
-                }
+                color: Theme.fgDim
+                font.pixelSize: Config.fontSmall
             }
-        }
 
-        MonoText {
-            text: {
-                const state = Battery.stateText.charAt(0).toUpperCase()
-                    + Battery.stateText.slice(1);
-                if (Battery.remaining === "")
-                    return state;
-                return state + " / " + Battery.remaining
-                    + (Battery.charging ? " until full" : " remaining");
-            }
-            color: Theme.fgDim
-            font.pixelSize: Config.fontSmall
-        }
-
-        Divider {}
-
-        InfoRow {
-            key: "Consumption"
-            value: Math.abs(PowerExtra.powerW > 0 ? PowerExtra.powerW
-                : Battery.changeRate).toFixed(1) + " W"
-        }
-
-        InfoRow {
-            key: "Battery health"
-            value: PowerExtra.healthPercent > 0
-                ? PowerExtra.healthPercent.toFixed(1) + "%"
-                : "unknown"
-        }
-
-        InfoRow {
-            key: "Capacity"
-            value: PowerExtra.energyFullWh > 0
-                ? PowerExtra.energyFullWh.toFixed(1) + " Wh"
-                : "unknown"
-        }
-
-        InfoRow {
-            key: "Cycle count"
-            value: PowerExtra.cycleCount >= 0
-                ? String(PowerExtra.cycleCount)
-                : "unknown"
-        }
-
-        Divider {}
-
-        Header { text: "POWER PROFILE" }
-
-        SegmentRow {
-            label: Profiles.available ? "Profile" : "no PowerProfiles daemon"
-            enabled: Profiles.available
-            options: Profiles.performanceAvailable
-                ? [{ "text": "SAV", "value": "power-saver" },
-                   { "text": "BAL", "value": "balanced" },
-                   { "text": "PER", "value": "performance" }]
-                : [{ "text": "SAV", "value": "power-saver" },
-                   { "text": "BAL", "value": "balanced" }]
-            current: Profiles.isSaver ? "power-saver"
-                : (Profiles.isPerformance ? "performance" : "balanced")
-
-            onPicked: value => { Profiles.setNamed(value); popup.refocus(); }
-        }
-
-        Divider {}
-
-        Header { text: "BATTERY PROTECTION" }
-
-        SegmentRow {
-            //  The threshold is root-owned until a udev rule hands it over,
-            //  so say so rather than offering a control that cannot work.
-            label: PowerExtra.limitWritable ? "Charging limit" : "needs the udev rule"
-            enabled: PowerExtra.limitWritable
-            options: Config.chargeLimitOptions.map(v => ({ "text": v + "%", "value": v }))
-            current: PowerExtra.chargeLimit
-
-            onPicked: value => { PowerExtra.setChargeLimit(value); popup.refocus(); }
-        }
-
-        Divider {}
-
-        Header { text: "DISPLAY & POWER" }
-
-        SegmentRow {
-            label: "Refresh rate"
-            enabled: RefreshRate.rate > 0
-            options: Config.refreshRates.map(v => ({ "text": v + " Hz", "value": v }))
-            current: RefreshRate.rate
-
-            //  mono-hz toggles between the two modes, so picking the one
-            //  that is not current is the same thing as toggling.
-            onPicked: value => {
-                if (value !== RefreshRate.rate)
-                    RefreshRate.toggle();
-                popup.refocus();
-            }
-        }
-
-        Divider {}
-
-        Header { text: "IDLE INHIBITOR" }
-
-        ControlRow {
-            label: "Idle inhibitor"
-            detail: Caffeine.active ? "[ON]" : "[OFF]"
-            selected: Caffeine.active
-
-            onClicked: { Caffeine.toggle(); popup.refocus(); }
-        }
-
-        Divider {}
-
-        Header { text: "SYSTEM" }
-
-        Repeater {
-            model: root.readings
+            Rectangle { width: parent.width; height: 1; color: Theme.border }
 
             InfoRow {
-                required property var modelData
+                key: "Consumption"
+                value: Math.abs(PowerExtra.powerW > 0 ? PowerExtra.powerW
+                    : Battery.changeRate).toFixed(1) + " W"
+            }
 
-                key: modelData.key
-                value: modelData.value + (modelData.extra !== "" ? "  " + modelData.extra : "")
+            InfoRow {
+                key: "Battery health"
+                value: PowerExtra.healthPercent > 0
+                    ? PowerExtra.healthPercent.toFixed(1) + "%" : "unknown"
+            }
+
+            InfoRow {
+                key: "Capacity"
+                value: PowerExtra.energyFullWh > 0
+                    ? PowerExtra.energyFullWh.toFixed(1) + " Wh" : "unknown"
+            }
+
+            InfoRow {
+                key: "Cycle count"
+                value: PowerExtra.cycleCount >= 0
+                    ? String(PowerExtra.cycleCount) : "unknown"
+            }
+
+            Rectangle { width: parent.width; height: 1; color: Theme.border }
+
+            InfoRow {
+                key: "Power profile"
+                value: Profiles.available ? Profiles.label : "no daemon"
+            }
+
+            InfoRow {
+                key: "Charging limit"
+                value: {
+                    if (!PowerExtra.limitWritable)
+                        return "needs the udev rule";
+                    return PowerExtra.chargeLimit > 0
+                        ? PowerExtra.chargeLimit + "%" : "unset";
+                }
+            }
+
+            InfoRow {
+                key: "Refresh rate"
+                value: RefreshRate.rate > 0 ? RefreshRate.rate + " Hz" : "unknown"
+            }
+
+            InfoRow {
+                key: "Idle inhibitor"
+                value: Caffeine.active ? "on" : "off"
+            }
+
+            Rectangle { width: parent.width; height: 1; color: Theme.border }
+
+            Repeater {
+                model: root.readings
+
+                InfoRow {
+                    required property var modelData
+
+                    key: modelData.key
+                    value: modelData.value
+                        + (modelData.extra !== "" ? "  " + modelData.extra : "")
+                }
+            }
+
+            MonoText {
+                text: "click profile  ·  right caffeine  ·  middle charge limit"
+                color: Theme.fgFaint
+                font.pixelSize: Config.fontSmall
             }
         }
     }

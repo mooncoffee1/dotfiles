@@ -101,6 +101,15 @@ Singleton {
         limitWriter.running = true;
     }
 
+    //  Middle-click on the battery steps through the offered thresholds.
+    //  An unknown current value starts from the first one.
+    function cycleChargeLimit(options: var): void {
+        if (!root.limitWritable || !options || options.length === 0)
+            return;
+        const i = options.indexOf(root.chargeLimit);
+        root.setChargeLimit(options[(i + 1) % options.length]);
+    }
+
     Process {
         id: limitWriter
 

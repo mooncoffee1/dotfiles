@@ -1,5 +1,8 @@
-// Left-click opens the panel like every other item, right-click mutes,
-// scroll adjusts without opening anything.
+//  mono :: volume
+//
+//  Left mutes, right opens pavucontrol, scroll changes the level. Hover for
+//  the detail - no panel, nothing to click inside.
+
 import QtQuick
 import Quickshell
 import Quickshell.Services.Pipewire
@@ -9,102 +12,59 @@ import qs.services
 
 BarItem {
     id: root
-    onClicked: popup.toggle()
-    onRightClicked: Audio.toggleMute()
+
+    padding: 5
+
+    onClicked: Audio.toggleMute()
+    onRightClicked: Quickshell.execDetached(["pavucontrol"])
     onScrolled: delta => Audio.addVolume(delta > 0 ? 0.02 : -0.02)
+
     MonoText {
         text: !Audio.ready || Audio.muted
             ? Audio.sinkLabel + " --"
-            : Audio.sinkLabel + " " + Audio.percent
-        color: !Audio.ready || Audio.muted ? Theme.fgFaint : Theme.fg
+            : Audio.sinkLabel + " " + Math.round(Audio.volume * 100)
+        color: Audio.muted ? Theme.fgFaint : Theme.fg
     }
-    ControlPopup {
-        id: popup
+
+    BarPopup {
         anchorItem: root
-        panelWidth: 300
-        title: "VOLUME"
-        readonly property var devices: visible ? Array.from(Pipewire.nodes?.values ?? []).filter(n => n && !n.isStream && n.audio) : []
-        readonly property var outputs: devices.filter(n => n.isSink)
-        readonly property var inputs: devices.filter(n => !n.isSink)
-        PwObjectTracker { objects: popup.devices }
+        shown: root.hoveredLong
 
-        //  The levels first: changing them is what this panel is opened for
-        //  most of the time, and switching device is the rarer errand.
-        ControlSlider {
-            label: Audio.sinkIsBluetooth ? "Volume (bluetooth)" : "Volume"
-            detail: Audio.muted ? "muted" : Audio.percent + "%"
-            value: Audio.muted ? 0 : Audio.volume
-            enabled: Audio.ready
+        Column {
+            spacing: 5
 
-            onMoved: v => {
-                //  Dragging a muted slider means you want to hear it.
-                if (Audio.muted && v > 0)
-                    Audio.toggleMute();
-                Audio.setVolume(v);
+            MonoText {
+                text: "VOLUME"
+                color: Theme.fgDim
+                font.pixelSize: Config.fontSmall
+                font.letterSpacing: 1
+            }
+
+            MonoText {
+                text: Audio.muted
+                    ? "muted"
+                    : Math.round(Audio.volume * 100) + "%"
+                color: Theme.fg
+            }
+
+            MonoText {
+                text: String(Audio.sink?.description ?? "")
+                color: Theme.fgDim
+                font.pixelSize: Config.fontSmall
+                visible: text !== ""
+            }
+
+            MonoText {
+                text: "mic " + (Audio.micMuted ? "muted" : "live")
+                color: Theme.fgFaint
+                font.pixelSize: Config.fontSmall
+            }
+
+            MonoText {
+                text: "click mute  ·  right pavucontrol  ·  scroll level"
+                color: Theme.fgFaint
+                font.pixelSize: Config.fontSmall
             }
         }
-
-        ControlSlider {
-            label: "Microphone"
-            detail: Audio.micMuted ? "muted" : Audio.micPercent + "%"
-            value: Audio.micMuted ? 0 : Audio.micVolume
-            enabled: Audio.micReady
-
-            onMoved: v => {
-                if (Audio.micMuted && v > 0)
-                    Audio.toggleMicMute();
-                Audio.setMicVolume(v);
-            }
-        }
-
-        Rectangle { width: parent.width; height: 1; color: Theme.border }
-
-        MonoText { text: "OUTPUT"; color: Theme.fgDim; font.pixelSize: Config.fontSmall }
-        Flickable {
-            width: parent.width
-            height: Math.min(outList.implicitHeight, 168)
-            contentWidth: width
-            contentHeight: outList.implicitHeight
-            clip: true
-            Column {
-                id: outList
-                width: parent.width
-                Repeater {
-                    model: popup.outputs
-                    ControlRow {
-                        required property var modelData
-                        label: modelData.description || modelData.nickname || modelData.name
-                        selected: modelData === Pipewire.defaultAudioSink
-                        detail: selected ? "ACTIVE" : ""
-                        onClicked: Pipewire.preferredDefaultAudioSink = modelData
-                    }
-                }
-                MonoText { visible: popup.outputs.length === 0; text: "No output available"; color: Theme.fgFaint }
-            }
-        }
-        MonoText { text: "INPUT"; color: Theme.fgDim; font.pixelSize: Config.fontSmall }
-        Flickable {
-            width: parent.width
-            height: Math.min(inList.implicitHeight, 168)
-            contentWidth: width
-            contentHeight: inList.implicitHeight
-            clip: true
-            Column {
-                id: inList
-                width: parent.width
-                Repeater {
-                    model: popup.inputs
-                    ControlRow {
-                        required property var modelData
-                        label: modelData.description || modelData.nickname || modelData.name
-                        selected: modelData === Pipewire.defaultAudioSource
-                        detail: selected ? "ACTIVE" : ""
-                        onClicked: Pipewire.preferredDefaultAudioSource = modelData
-                    }
-                }
-                MonoText { visible: popup.inputs.length === 0; text: "No input available"; color: Theme.fgFaint }
-            }
-        }
-        ControlRow { label: "Advanced audio settings"; detail: ">"; onClicked: { popup.close(); Quickshell.execDetached(["pavucontrol"]); } }
     }
 }
