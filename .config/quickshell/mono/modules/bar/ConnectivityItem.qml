@@ -106,7 +106,7 @@ BarItem {
             //  Only drawn when something is actually connected: a meter
             //  reading zero and a meter with nothing to measure look the
             //  same, and one of them is a lie.
-            Meter {
+            SegmentMeter {
                 visible: root.strength >= 0
                 value: root.strength / 100
                 label: root.strength + "%"

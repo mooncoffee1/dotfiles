@@ -122,7 +122,7 @@ BarItem {
                 font.letterSpacing: 1
             }
 
-            Meter {
+            SegmentMeter {
                 visible: Battery.available
                 value: Battery.ratio
                 label: Battery.percent + "%"

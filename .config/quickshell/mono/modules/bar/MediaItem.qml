@@ -175,7 +175,7 @@ BarItem {
 
             //  Accent while it moves, faint while it does not - the
             //  colour says whether the bar you are looking at is live.
-            Meter {
+            SegmentMeter {
                 visible: root.hasProgress
                 value: root.hasProgress
                     ? root.player.position / root.player.length

@@ -41,7 +41,7 @@ BarItem {
 
             //  Red when muted: the number still reads 35%, so the colour
             //  is the only thing saying you will not hear it.
-            Meter {
+            SegmentMeter {
                 value: Audio.volume
                 label: Audio.muted ? "mute" : Math.round(Audio.volume * 100) + "%"
                 widest: "100%"

@@ -1,0 +1,136 @@
+//  mono :: segment meter
+//
+//  [==========------------] with a reading in front of it, filling the
+//  width it is given.
+//
+//  Not to be confused with Meter, which is the OSD's graphical fill bar.
+//  This one is made of characters and lives in the hover popups.
+//
+//  The segment count is measured, not fixed: ask the monospace face how
+//  wide one character is, take off the reading and the gap, divide what
+//  is left, and keep two back for the brackets. So it reaches both edges
+//  whatever the font, the size or the popup width happen to be.
+//
+//  Clipped on purpose. Qt rounds each Text to whole pixels, so several in
+//  a row can land a pixel or two over. Unclipped, that would widen the
+//  popup, which would widen the meter, which would widen the popup.
+
+import QtQuick
+import qs.config
+
+Item {
+    id: root
+
+    //  0..1, clamped. A caller that divides by zero cannot overrun this.
+    property real value: 0
+
+    //  The reading on the left. "" gives the bar the whole width.
+    property string label: ""
+
+    //  The widest the reading can ever be. The label is held at this
+    //  width so the bar starts in the same place at "9%" and "100%" -
+    //  left to size itself it would gain and lose a segment as digits
+    //  come and go, and the brackets would drift while you watched.
+    property string widest: "100%"
+
+    property color fill: Theme.fg
+    property color track: Theme.fgFaint
+    property int gap: 8
+
+    //  Covers the frame or two before the fonts have loaded and
+    //  advanceWidth is still 0.
+    property int fallbackSegments: 28
+
+    width: parent ? parent.width : Config.popupWidth
+    implicitHeight: line.implicitHeight
+    height: implicitHeight
+    clip: true
+
+    readonly property real ratio: Math.max(0, Math.min(1, root.value))
+
+    readonly property int labelWidth: root.label === ""
+        ? 0
+        : Math.ceil(widestText.advanceWidth)
+
+    readonly property int segments: {
+        if (cell.advanceWidth <= 0)
+            return Math.max(1, root.fallbackSegments);
+        const avail = root.width - root.labelWidth - (root.label === "" ? 0 : root.gap);
+        return Math.max(1, Math.floor(avail / cell.advanceWidth) - 2);
+    }
+
+    //  Anything above zero gets at least one segment, so a quiet-but-not-
+    //  silent reading never looks like nothing at all.
+    readonly property int filled: {
+        if (root.ratio <= 0)
+            return 0;
+        const whole = Math.floor(root.ratio * root.segments);
+        return Math.max(1, Math.min(root.segments, whole));
+    }
+
+    TextMetrics {
+        id: cell
+        font.family: Config.fontMono
+        font.pixelSize: Config.fontSize
+        font.weight: Config.fontWeight
+        font.letterSpacing: 0
+        text: "="
+    }
+
+    TextMetrics {
+        id: widestText
+        font.family: Config.fontFamily
+        font.pixelSize: Config.fontSize
+        font.weight: Config.fontWeight
+        font.letterSpacing: Config.fontSpacing
+        text: root.widest
+    }
+
+    Row {
+        id: line
+        spacing: root.label === "" ? 0 : root.gap
+
+        MonoText {
+            anchors.verticalCenter: parent.verticalCenter
+            visible: root.label !== ""
+            width: root.labelWidth
+            text: root.label
+            color: Theme.fg
+        }
+
+        //  The two fonts have different line heights and a Row top-aligns,
+        //  so both are centred in it.
+        Row {
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: 0
+
+            MonoText {
+                text: "["
+                color: Theme.fgFaint
+                font.family: Config.fontMono
+                font.letterSpacing: 0
+            }
+
+            MonoText {
+                text: "=".repeat(root.filled)
+                color: root.fill
+                font.family: Config.fontMono
+                font.letterSpacing: 0
+            }
+
+            MonoText {
+                text: "-".repeat(root.segments - root.filled)
+                color: root.track
+                font.family: Config.fontMono
+                font.letterSpacing: 0
+            }
+
+            MonoText {
+                text: "]"
+                color: Theme.fgFaint
+                font.family: Config.fontMono
+                font.letterSpacing: 0
+            }
+        }
+    }
+}
