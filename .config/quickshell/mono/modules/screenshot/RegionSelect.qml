@@ -59,7 +59,12 @@ Scope {
     Timer {
         id: shotTimer
 
-        interval: 160
+        //  Long enough for the selector's surface to be gone before grim
+        //  looks, and no longer. With no_anim on mono-screenshot there is
+        //  no animation to outlast - it is one or two frames of compositor
+        //  work, so 90ms at 120Hz is about ten frames of margin. Raise it
+        //  if you ever catch the selection edge in a shot.
+        interval: 90
 
         onTriggered: {
             if (root.pending === "")

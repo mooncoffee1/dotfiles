@@ -65,13 +65,21 @@ off)
     ;;
 
 shot)
-    #  The overlay has just been told to go. Give the compositor a frame
-    #  to drop it, or the selector ends up in the picture.
-    sleep 0.2
+    #  No wait here. The shell already held this back while the selector
+    #  came down - waiting a second time for the same thing is just a
+    #  frozen screen with nothing happening on it.
     mono-shot geometry "${2:-}"
-    #  A short tail so the screen is still held if mono-shot handed grim
-    #  off to the background rather than waiting for it.
-    sleep 0.4
+
+    #  mono-shot may hand grim off to the background instead of waiting
+    #  for it, and letting go of the screen first means grim shoots the
+    #  live desktop. Watch for grim to actually finish rather than
+    #  guessing with a sleep: when mono-shot already waited, this falls
+    #  through on the first check and costs nothing.
+    i=0
+    while pgrep -x grim >/dev/null 2>&1 && [ "$i" -lt 40 ]; do
+        i=$((i + 1))
+        sleep 0.02
+    done
     rm -f "$flag"
     ;;
 
