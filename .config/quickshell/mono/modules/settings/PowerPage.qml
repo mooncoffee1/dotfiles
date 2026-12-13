@@ -28,16 +28,16 @@ Item {
 
     Flickable {
         anchors.fill: parent
-        contentHeight: body.implicitHeight + 56
+        contentHeight: body.implicitHeight + 48
         boundsBehavior: Flickable.StopAtBounds
         clip: true
 
         Column {
             id: body
 
-            x: 28
-            y: 28
-            width: parent.width - 56
+            x: 16
+            y: 18
+            width: parent.width - 32
             spacing: 20
 
             //  ---- battery ---------------------------------------------
@@ -231,7 +231,7 @@ Item {
             //  ---- brightness step --------------------------------------
             Item {
                 width: parent.width
-                implicitHeight: 38
+                implicitHeight: 46
 
                 MonoText {
                     id: stepCap
@@ -250,7 +250,7 @@ Item {
 
                 Row {
                     anchors.right: parent.right
-                    anchors.verticalCenter: parent.verticalCenter
+                    anchors.top: parent.top
                     spacing: 6
 
                     Action {

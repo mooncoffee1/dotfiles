@@ -76,13 +76,11 @@ Singleton {
 
         root.seconds = 0;
         root.recording = true;
-        tick.start();
     }
 
     function stop(): void {
         if (!root.recording)
             return;
-        tick.stop();
         root.recording = false;
         root.lastFile = root.file;
         //  -x so a window with wf-recorder in its title is not caught.
@@ -118,6 +116,11 @@ Singleton {
 
         interval: 1000
         repeat: true
+        //  Bound, not started and stopped by hand. Three paths end a
+        //  recording - stop(), the process exiting on its own, and an
+        //  error - and any one of them forgetting to stop this leaves a
+        //  wakeup every second for the rest of the session.
+        running: root.recording
 
         onTriggered: root.seconds = root.seconds + 1
     }
@@ -126,7 +129,6 @@ Singleton {
         id: recProc
 
         onExited: (code, status) => {
-            tick.stop();
             if (root.recording) {
                 //  It stopped on its own - a bad geometry, no permission,
                 //  a full disk. Say so rather than showing a timer that

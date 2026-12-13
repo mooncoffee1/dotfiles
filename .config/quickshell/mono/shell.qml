@@ -67,7 +67,7 @@ ShellRoot {
 
     Bars {
         centre: notifCentre
-        settings: settings
+        settings: settingsPanel
     }
 
     Notifications {}
@@ -113,11 +113,8 @@ ShellRoot {
         id: dots
     }
 
-    //  An ordinary window rather than an overlay, so it is deliberately
-    //  not in the overlay registry below: it takes no exclusive keyboard
-    //  focus and nothing it does should refuse the launcher.
     SettingsWindow {
-        id: settings
+        id: settingsPanel
     }
 
     BatteryAlerts {}
@@ -150,6 +147,7 @@ ShellRoot {
         { "name": "dots", "item": dots, "prop": "isOpen" },
         { "name": "session", "item": sessionMenu, "prop": "isOpen" },
         { "name": "notifications", "item": notifCentre, "prop": "isOpen" },
+        { "name": "settings", "item": settingsPanel, "prop": "isOpen" },
         { "name": "screenshot", "item": screenshot, "prop": "active" }
     ]
 
@@ -395,28 +393,31 @@ ShellRoot {
         target: "settings"
 
         function open(): void {
-            settings.open();
+            if (shell.overlayFree("settings"))
+                settingsPanel.open();
         }
 
         function close(): void {
-            settings.close();
+            settingsPanel.close();
         }
 
         function toggle(): void {
-            settings.toggle();
+            if (settingsPanel.isOpen || shell.overlayFree("settings"))
+                settingsPanel.toggle();
         }
 
         //  Opens on whatever page you were last on.
         function show(): void {
-            settings.open();
+            settingsPanel.open();
         }
 
         //  `qs -c mono ipc call settings page audio` jumps straight in.
         function page(name: string): string {
-            if (!settings.has(name))
+            if (!settingsPanel.has(name))
                 return "no such page: " + name;
-            settings.page = name;
-            settings.open();
+            settingsPanel.page = name;
+            if (settingsPanel.isOpen || shell.overlayFree("settings"))
+                settingsPanel.open();
             return name;
         }
     }

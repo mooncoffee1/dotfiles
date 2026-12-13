@@ -2,19 +2,24 @@ pragma Singleton
 
 //  mono :: processes and resources
 //
-//  What the system panel reads. Counted watchers, like SysInfo: `ps` and
-//  `df` every two seconds behind a window nobody has open is two process
-//  spawns a second for nothing.
+//  Counted watchers: `ps` every two seconds behind a panel nobody has
+//  open is a process spawn a second for nothing.
 //
-//  `ps` rather than walking /proc in QML. Reading, parsing and diffing a
-//  few hundred /proc/<pid>/stat files from JavaScript every two seconds
-//  on a laptop is a real cost; one spawn that does it in C and hands back
-//  thirty sorted lines is not.
+//  One command for all three readings rather than a FileView for the cpu
+//  and a Process each for the disk and the table. Three mechanisms meant
+//  three ways to fail quietly, and two of them did: the cpu and disk
+//  meters drew empty with no label and no error anywhere.
 //
-//  CPU is read from /proc/stat as a delta between polls, because the
-//  figure in /proc/stat is cumulative since boot - reading it once tells
-//  you the average since you turned the machine on, which is never what
-//  anyone wants to see.
+//  The output is tagged line by line, so a line that does not parse is
+//  skipped instead of shifting everything after it:
+//
+//      C <busy> <total>          cpu jiffies, cumulative since boot
+//      D <used> <total>          disk, 1K blocks
+//      P <pid> <cpu> <mem> <name>
+//
+//  cpu is a delta between polls. The figure in /proc/stat is cumulative,
+//  so reading it once tells you the average since you booted, which is
+//  never what anyone means by "cpu usage".
 
 import QtQuick
 import Quickshell
@@ -43,25 +48,43 @@ Singleton {
     property real diskRatio: 0
     property string diskText: ""
 
-    //  Previous /proc/stat totals, for the delta.
     property real lastBusy: -1
     property real lastTotal: -1
 
+    //  Set once a reading has actually arrived, so a panel can tell
+    //  "nothing is running" apart from "nothing has been read yet".
+    property bool ready: false
+
     function poll(): void {
-        if (!psProc.running)
-            psProc.running = true;
-        statFile.reload();
-        if (!dfProc.running)
-            dfProc.running = true;
+        if (!probe.running)
+            probe.running = true;
     }
 
     function kill(pid: int, hard: bool): void {
         if (pid <= 1)
             return;
         Quickshell.execDetached(["kill", hard ? "-KILL" : "-TERM", String(pid)]);
-        //  Give it a moment to actually go before re-reading, or the row
-        //  you just killed is still in the list and looks like a failure.
         settle.restart();
+    }
+
+    function human(kb: real): string {
+        const mb = kb / 1024;
+        if (mb < 1024)
+            return Math.round(mb) + "M";
+        const gb = mb / 1024;
+        return gb < 100 ? gb.toFixed(1) + "G" : Math.round(gb) + "G";
+    }
+
+    //  Whitespace split without a regex: ps pads its columns, so a plain
+    //  split on a single space leaves empty strings between them.
+    function fields(line: string): var {
+        const out = [];
+        const parts = String(line).split(" ");
+        for (let i = 0; i < parts.length; i++) {
+            if (parts[i] !== "")
+                out.push(parts[i]);
+        }
+        return out;
     }
 
     Timer {
@@ -82,107 +105,79 @@ Singleton {
     }
 
     onActiveChanged: if (root.active) {
-        //  A fresh watcher gets a fresh baseline: the delta from whenever
-        //  the panel was last open would be meaningless.
+        //  A fresh watcher gets a fresh baseline: a delta measured from
+        //  whenever the panel was last open would be meaningless.
         root.lastBusy = -1;
         root.lastTotal = -1;
         root.poll();
     }
 
     Process {
-        id: psProc
+        id: probe
 
         command: ["sh", "-c",
-            "ps -eo pid=,pcpu=,pmem=,comm= --sort=-pcpu 2>/dev/null | head -n 24"]
+            "awk '/^cpu /{t=0; for (i = 2; i <= NF; i++) t += $i;"
+          + " print \"C\", t - ($5 + $6), t; exit}' /proc/stat 2>/dev/null; "
+          + "df -P / 2>/dev/null | awk 'NR == 2 {print \"D\", $3, $3 + $4}'; "
+          + "{ ps -eo pid=,pcpu=,pmem=,comm= --sort=-pcpu 2>/dev/null"
+          + " || ps -eo pid=,pcpu=,pmem=,comm= 2>/dev/null; } "
+          + "| head -n 24 | sed 's/^/P /'"]
 
         stdout: StdioCollector {
-            id: psOut
+            id: probeOut
 
             onStreamFinished: {
-                const out = [];
-                const lines = String(psOut.text).split("\n");
+                const lines = String(probeOut.text).split("\n");
+                const procs = [];
+
                 for (let i = 0; i < lines.length; i++) {
-                    const line = lines[i].trim();
-                    if (line === "")
+                    const f = root.fields(lines[i]);
+                    if (f.length < 2)
                         continue;
-                    //  Split on runs of whitespace, but only the first
-                    //  three times: a command name can contain spaces.
-                    const m = line.match(/^(\d+)\s+(\S+)\s+(\S+)\s+(.*)$/);
-                    if (!m)
+
+                    if (f[0] === "C" && f.length >= 3) {
+                        const busy = Number(f[1]);
+                        const total = Number(f[2]);
+                        if (!Number.isFinite(busy) || !Number.isFinite(total))
+                            continue;
+                        if (root.lastTotal >= 0) {
+                            const dt = total - root.lastTotal;
+                            const db = busy - root.lastBusy;
+                            if (dt > 0)
+                                root.cpuRatio = Math.max(0, Math.min(1, db / dt));
+                        }
+                        root.lastBusy = busy;
+                        root.lastTotal = total;
                         continue;
-                    out.push({
-                        "pid": Number(m[1]),
-                        "cpu": Number(m[2]) || 0,
-                        "mem": Number(m[3]) || 0,
-                        "name": String(m[4]).trim()
-                    });
+                    }
+
+                    if (f[0] === "D" && f.length >= 3) {
+                        const used = Number(f[1]);
+                        const size = Number(f[2]);
+                        if (!Number.isFinite(used) || !Number.isFinite(size) || size <= 0)
+                            continue;
+                        root.diskRatio = Math.max(0, Math.min(1, used / size));
+                        root.diskText = root.human(used) + " of " + root.human(size);
+                        continue;
+                    }
+
+                    if (f[0] === "P" && f.length >= 5) {
+                        const pid = Number(f[1]);
+                        if (!Number.isFinite(pid))
+                            continue;
+                        procs.push({
+                            "pid": pid,
+                            "cpu": Number(f[2]) || 0,
+                            "mem": Number(f[3]) || 0,
+                            //  A command name can contain spaces.
+                            "name": f.slice(4).join(" ")
+                        });
+                    }
                 }
-                root.list = out;
+
+                root.list = procs;
+                root.ready = true;
             }
-        }
-    }
-
-    Process {
-        id: dfProc
-
-        command: ["sh", "-c", "df -P / 2>/dev/null | tail -1"]
-
-        stdout: StdioCollector {
-            id: dfOut
-
-            onStreamFinished: {
-                const parts = String(dfOut.text).trim().split(/\s+/);
-                if (parts.length < 5)
-                    return;
-                const used = Number(parts[2]);
-                const avail = Number(parts[3]);
-                const total = used + avail;
-                if (!Number.isFinite(total) || total <= 0)
-                    return;
-                root.diskRatio = Math.max(0, Math.min(1, used / total));
-                root.diskText = root.human(used) + " of " + root.human(total);
-            }
-        }
-    }
-
-    //  df -P reports 1K blocks.
-    function human(kb: real): string {
-        const mb = kb / 1024;
-        if (mb < 1024)
-            return Math.round(mb) + "M";
-        const gb = mb / 1024;
-        return gb < 100 ? gb.toFixed(1) + "G" : Math.round(gb) + "G";
-    }
-
-    FileView {
-        id: statFile
-
-        path: "/proc/stat"
-        printErrors: false
-
-        onLoaded: {
-            const first = String(statFile.text()).split("\n")[0] ?? "";
-            const parts = first.trim().split(/\s+/);
-            if (parts[0] !== "cpu")
-                return;
-            //  user nice system idle iowait irq softirq steal …
-            let total = 0;
-            for (let i = 1; i < parts.length; i++) {
-                const v = Number(parts[i]);
-                if (Number.isFinite(v))
-                    total += v;
-            }
-            const idle = (Number(parts[4]) || 0) + (Number(parts[5]) || 0);
-            const busy = total - idle;
-
-            if (root.lastTotal >= 0) {
-                const dt = total - root.lastTotal;
-                const db = busy - root.lastBusy;
-                if (dt > 0)
-                    root.cpuRatio = Math.max(0, Math.min(1, db / dt));
-            }
-            root.lastBusy = busy;
-            root.lastTotal = total;
         }
     }
 }

@@ -222,16 +222,16 @@ Item {
 
     Flickable {
         anchors.fill: parent
-        contentHeight: body.implicitHeight + 56
+        contentHeight: body.implicitHeight + 48
         boundsBehavior: Flickable.StopAtBounds
         clip: true
 
         Column {
             id: body
 
-            x: 28
-            y: 28
-            width: parent.width - 56
+            x: 16
+            y: 18
+            width: parent.width - 32
             spacing: 22
 
             //  ---- output ------------------------------------------------

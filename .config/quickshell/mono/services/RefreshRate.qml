@@ -10,7 +10,32 @@ Singleton {
     property int rate: 0
     property bool pending: false
     readonly property string helper: Quickshell.env("HOME") + "/.local/bin/mono-hz"
-    function toggle(): void { Quickshell.execDetached([root.helper, "toggle"]); }
+    //  Re-probe after a toggle. Hyprland emits no event for a mode change
+    //  made through the helper, so the reading never moved and the button
+    //  said 120 hz whatever it had just switched to.
+    function toggle(): void {
+        Quickshell.execDetached([root.helper, "toggle"]);
+        settle.count = 0;
+        settle.restart();
+    }
+
+    //  Twice, half a second apart: the first catches a quick switch, the
+    //  second covers a monitor that takes its time coming back.
+    Timer {
+        id: settle
+
+        property int count: 0
+
+        interval: 500
+        repeat: true
+
+        onTriggered: {
+            settle.count = settle.count + 1;
+            root.refresh();
+            if (settle.count >= 3)
+                settle.stop();
+        }
+    }
     function refresh(): void {
         if (probe.running) { root.pending = true; return; }
         probe.running = true;

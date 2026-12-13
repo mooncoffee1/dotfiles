@@ -59,11 +59,24 @@ Singleton {
     Process {
         id: battery
 
+        //  Two kinds of battery exist in sysfs and this only knew about
+        //  one. Laptops that report ENERGY expose energy_full in
+        //  microwatt-hours; laptops that report CHARGE expose charge_full
+        //  in microamp-hours instead, and have no energy_* node at all.
+        //  The old loop required energy_full to be readable before it
+        //  would print anything, so on a charge-reporting battery it
+        //  printed nothing and every row read "unknown".
+        //
+        //  Everything readable is dumped and the arithmetic is done in
+        //  parseBattery, where it can be seen.
         command: ["sh", "-c",
-            'for d in /sys/class/power_supply/BAT*; do '
-          + '[ -r "$d/energy_full" ] || continue; '
+            'for d in /sys/class/power_supply/BAT* /sys/class/power_supply/CMB*; do '
+          + '[ -d "$d" ] || continue; '
+          + '[ -r "$d/energy_full" ] || [ -r "$d/charge_full" ] || continue; '
           + 'echo "name=${d##*/}"; '
-          + 'for k in cycle_count energy_full energy_full_design power_now; do '
+          + 'for k in cycle_count energy_full energy_full_design power_now '
+          + 'charge_full charge_full_design current_now '
+          + 'voltage_now voltage_min_design; do '
           + '[ -r "$d/$k" ] && echo "$k=$(cat "$d/$k" 2>/dev/null)"; done; '
           + 'break; done']
 
@@ -75,6 +88,7 @@ Singleton {
     }
 
     function parseBattery(text: string): void {
+        const raw = ({});
         const lines = text.split("\n");
         for (let i = 0; i < lines.length; i++) {
             const eq = lines[i].indexOf("=");
@@ -82,19 +96,40 @@ Singleton {
                 continue;
             const key = lines[i].slice(0, eq);
             const val = lines[i].slice(eq + 1).trim();
-            if (val === "")
-                continue;
-            //  energy_* and power_now are microwatt-hours and microwatts.
-            if (key === "name")
-                root.batName = val;
-            else if (key === "cycle_count")
-                root.cycleCount = parseInt(val, 10);
-            else if (key === "energy_full")
-                root.energyFullWh = parseInt(val, 10) / 1000000;
-            else if (key === "energy_full_design")
-                root.energyDesignWh = parseInt(val, 10) / 1000000;
-            else if (key === "power_now")
-                root.powerW = parseInt(val, 10) / 1000000;
+            if (val !== "")
+                raw[key] = val;
         }
+
+        if (raw["name"] !== undefined)
+            root.batName = raw["name"];
+        root.cycleCount = raw["cycle_count"] !== undefined
+            ? parseInt(raw["cycle_count"], 10) : -1;
+
+        //  Everything in sysfs here is micro-something: microwatt-hours,
+        //  microamp-hours, microvolts, microwatts, microamps.
+        const micro = k => (raw[k] !== undefined ? parseInt(raw[k], 10) / 1000000 : -1);
+
+        //  Volts, for turning amp-hours into watt-hours. The nominal
+        //  design voltage is the right one for a capacity figure - the
+        //  live voltage sags under load and would make the battery look
+        //  like it shrank every time you opened a browser.
+        const volts = micro("voltage_min_design") > 0
+            ? micro("voltage_min_design") : micro("voltage_now");
+
+        const energyFull = micro("energy_full");
+        const chargeFull = micro("charge_full");
+        root.energyFullWh = energyFull > 0 ? energyFull
+            : (chargeFull > 0 && volts > 0 ? chargeFull * volts : 0);
+
+        const energyDesign = micro("energy_full_design");
+        const chargeDesign = micro("charge_full_design");
+        root.energyDesignWh = energyDesign > 0 ? energyDesign
+            : (chargeDesign > 0 && volts > 0 ? chargeDesign * volts : 0);
+
+        //  Same again for the draw: watts directly, or amps times volts.
+        const watts = micro("power_now");
+        const amps = micro("current_now");
+        root.powerW = watts > 0 ? watts
+            : (amps > 0 && micro("voltage_now") > 0 ? amps * micro("voltage_now") : 0);
     }
 }

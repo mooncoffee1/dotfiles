@@ -41,6 +41,22 @@ Item {
     //  advanceWidth is still 0.
     property int fallbackSegments: 28
 
+    //  Off by default, and deliberately. A meter you are dragging has to
+    //  track the pointer exactly - animating the volume would put the
+    //  bar behind your own hand. A meter fed by a two-second poll is the
+    //  opposite case: without this the cpu reading jumps in steps and
+    //  reads as a glitch rather than as a measurement.
+    property bool animate: false
+
+    Behavior on value {
+        enabled: root.animate
+
+        NumberAnimation {
+            duration: 420
+            easing.type: Easing.OutCubic
+        }
+    }
+
     width: parent ? parent.width : Config.popupWidth
     implicitHeight: line.implicitHeight
     height: implicitHeight

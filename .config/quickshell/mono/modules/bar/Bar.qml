@@ -61,12 +61,6 @@ PanelWindow {
         //  between them than the status cluster does.
         spacing: Config.barLeftSpacing
 
-        LogoItem {
-            id: logo
-
-            settings: root.settings
-        }
-
         Workspaces {
             id: workspaceGroup
             screenName: root.modelData?.name ?? ""
@@ -83,8 +77,7 @@ PanelWindow {
             //  the left section first, so the title gives way to them rather
             //  than the other way round. Either can appear while the title
             //  is already long, so both are subtracted here.
-            titleLimit: Math.max(0, centreSection.x - leftSection.x - workspaceGroup.width
-                - (logo.visible ? logo.width : 0) - 28
+            titleLimit: Math.max(0, centreSection.x - leftSection.x - workspaceGroup.width - 28
                                     - (media.visible ? media.width + 12 : 0)
                                     - (anim.visible ? anim.width + 12 : 0))
             visible: Config.barShowTitle && windowTitle.label !== "" && titleLimit > 20
@@ -121,7 +114,9 @@ PanelWindow {
         id: rightSection
 
         anchors.right: parent.right
-        anchors.rightMargin: Config.barPadding - 4
+        //  No margin: the sliver at the end of this row has to reach the
+        //  screen edge, or throwing the pointer into the corner misses it.
+        anchors.rightMargin: 0
         anchors.top: parent.top
         height: Config.barHeight
         spacing: 2
@@ -155,5 +150,9 @@ PanelWindow {
         ProfileItem {}
 
         BatteryItem {}
+
+        SettingsPeek {
+            settings: root.settings
+        }
     }
 }

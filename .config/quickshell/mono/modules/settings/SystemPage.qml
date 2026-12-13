@@ -41,7 +41,7 @@ Item {
 
             x: 2
             anchors.verticalCenter: parent.verticalCenter
-            width: 58
+            width: 46
             text: String(proc.entry.pid)
             color: Theme.fgFaint
             font.family: Config.fontMono
@@ -65,7 +65,7 @@ Item {
             anchors.right: buttons.left
             anchors.rightMargin: 14
             anchors.verticalCenter: parent.verticalCenter
-            text: proc.entry.cpu.toFixed(1) + "%  ·  " + proc.entry.mem.toFixed(1) + "%"
+            text: proc.entry.cpu.toFixed(1) + " " + proc.entry.mem.toFixed(1)
             color: proc.entry.cpu >= 20 ? Theme.fg : Theme.fgFaint
             font.family: Config.fontMono
             font.pixelSize: Config.fontSmall
@@ -111,16 +111,16 @@ Item {
 
     Flickable {
         anchors.fill: parent
-        contentHeight: body.implicitHeight + 56
+        contentHeight: body.implicitHeight + 48
         boundsBehavior: Flickable.StopAtBounds
         clip: true
 
         Column {
             id: body
 
-            x: 28
-            y: 28
-            width: parent.width - 56
+            x: 16
+            y: 18
+            width: parent.width - 32
             spacing: 18
 
             MonoText {
@@ -135,23 +135,29 @@ Item {
 
                 SegmentMeter {
                     width: parent.width
+                    animate: true
                     value: Procs.cpuRatio
                     label: "cpu " + Procs.cpuPercent + "%"
                     widest: "cpu 100%"
+                    fill: Procs.cpuRatio > 0.85 ? Theme.urgent : Theme.fg
                 }
 
                 SegmentMeter {
                     width: parent.width
+                    animate: true
                     value: SysInfo.memRatio
                     label: "ram " + SysInfo.memPercent + "%"
                     widest: "cpu 100%"
+                    fill: SysInfo.memRatio > 0.9 ? Theme.urgent : Theme.fg
                 }
 
                 SegmentMeter {
                     width: parent.width
+                    animate: true
                     value: Procs.diskRatio
                     label: "ssd " + Math.round(Procs.diskRatio * 100) + "%"
                     widest: "cpu 100%"
+                    fill: Procs.diskRatio > 0.9 ? Theme.urgent : Theme.fg
                 }
             }
 
@@ -222,7 +228,7 @@ Item {
             }
 
             MonoText {
-                text: "nothing to show yet"
+                text: Procs.ready ? "nothing to show" : "reading…"
                 color: Theme.fgFaint
                 font.pixelSize: Config.fontSmall
                 visible: Procs.list.length === 0

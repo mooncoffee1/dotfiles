@@ -1,20 +1,24 @@
 //  mono :: settings
 //
-//  One window instead of pavucontrol, blueman, nm-connection-editor and
-//  the rest. Opened with: qs -c mono ipc call settings open
+//  A panel down the right edge, the same shape as the notification
+//  centre, rather than a window of its own.
 //
-//  A FloatingWindow, not a layer surface - this is the first thing in the
-//  shell that is an ordinary application window, so Hyprland tiles,
-//  floats and moves it like anything else, and it does not take the
-//  overlay slot the launcher and the pickers share.
+//  It was a FloatingWindow first. That was wrong for this shell: every
+//  other surface here is anchored to an edge and driven by the keyboard,
+//  and a floating window meant a thing to find, move and resize before
+//  you could use it. On the right it is one keypress away and gone
+//  again with Escape.
 //
-//  The nav lists every panel we mean to build, not only the ones that
-//  exist. A panel that is not written yet says so when you open it; the
-//  alternative is a sidebar that grows a line at a time and never shows
-//  where it is going.
+//  Because it takes exclusive keyboard focus it belongs in the overlay
+//  registry in shell.qml, unlike the window version which did not.
+//
+//  The nav is a wrapped row of names rather than a sidebar: a sidebar
+//  costs 190px of a 520px panel and this is a list of eleven words.
 
 import QtQuick
 import Quickshell
+import Quickshell.Wayland
+import Quickshell.Hyprland
 import qs.config
 import qs.components
 
@@ -23,28 +27,13 @@ Scope {
 
     property bool isOpen: false
     property string page: "overview"
-
-    function open(): void {
-        root.isOpen = true;
-    }
-
-    function close(): void {
-        root.isOpen = false;
-    }
-
-    function toggle(): void {
-        if (root.isOpen)
-            root.close();
-        else
-            root.open();
-    }
+    property var targetScreen: null
 
     readonly property var pages: [
         { "id": "overview",      "label": "overview",      "file": "OverviewPage.qml" },
         { "id": "audio",         "label": "audio",         "file": "AudioPage.qml" },
         { "id": "network",       "label": "network",       "file": "NetworkPage.qml" },
         { "id": "bluetooth",     "label": "bluetooth",     "file": "BluetoothPage.qml" },
-        { "id": "display",       "label": "display",       "file": "DisplayPage.qml" },
         { "id": "power",         "label": "power",         "file": "PowerPage.qml" },
         { "id": "input",         "label": "input",         "file": "InputPage.qml" },
         { "id": "notifications", "label": "notifications", "file": "NotificationsPage.qml" },
@@ -54,31 +43,95 @@ Scope {
     ]
 
     function has(id: string): bool {
+        return root.indexOf(id) >= 0;
+    }
+
+    function indexOf(id: string): int {
         for (let i = 0; i < root.pages.length; i++) {
             if (root.pages[i].id === id)
-                return true;
+                return i;
         }
-        return false;
+        return -1;
     }
 
     function fileFor(id: string): string {
-        for (let i = 0; i < root.pages.length; i++) {
-            if (root.pages[i].id === id)
-                return root.pages[i].file;
-        }
-        return "";
+        const i = root.indexOf(id);
+        return i < 0 ? "" : String(root.pages[i].file);
     }
 
-    FloatingWindow {
+    //  Wraps, so holding Down walks the whole list rather than stopping.
+    function step(delta: int): void {
+        const i = root.indexOf(root.page);
+        if (i < 0)
+            return;
+        const n = root.pages.length;
+        root.page = root.pages[(i + delta + n) % n].id;
+    }
+
+    function open(): void {
+        const name = Hyprland.focusedMonitor?.name ?? "";
+        root.targetScreen = Quickshell.screens[0] ?? null;
+        for (const screen of Quickshell.screens) {
+            if (screen.name === name) {
+                root.targetScreen = screen;
+                break;
+            }
+        }
+        root.isOpen = true;
+        Qt.callLater(() => {
+            if (root.isOpen) {
+                grab.active = true;
+                keys.forceActiveFocus();
+            }
+        });
+    }
+
+    function close(): void {
+        root.isOpen = false;
+        grab.active = false;
+    }
+
+    function toggle(): void {
+        if (root.isOpen)
+            root.close();
+        else
+            root.open();
+    }
+
+    HyprlandFocusGrab {
+        id: grab
+
+        windows: [win]
+
+        onCleared: root.close()
+    }
+
+    PanelWindow {
         id: win
 
         visible: root.isOpen
+        screen: root.targetScreen
+
+        WlrLayershell.namespace: "mono-settings"
+        WlrLayershell.layer: WlrLayer.Top
+        WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
+
+        anchors {
+            top: true
+            bottom: true
+            right: true
+        }
+
+        exclusionMode: ExclusionMode.Normal
+        implicitWidth: Config.settingsWidth
         color: Theme.bg
 
-        implicitWidth: Config.settingsWidth
-        implicitHeight: Config.settingsHeight
-        minimumSize: Qt.size(640, 460)
-
+        //  Keys are handled here rather than per page, so every panel
+        //  behaves the same and a page cannot forget to.
+        //
+        //  A page that wants a key for itself - the search field in a
+        //  picker, the password box - takes focus and these stop firing,
+        //  which is the behaviour you want and comes for free.
         Item {
             id: keys
 
@@ -86,6 +139,23 @@ Scope {
             focus: true
 
             Keys.onEscapePressed: root.close()
+            Keys.onUpPressed: root.step(-1)
+            Keys.onDownPressed: root.step(1)
+            Keys.onLeftPressed: root.step(-1)
+            Keys.onRightPressed: root.step(1)
+
+            Keys.onPressed: event => {
+                if (event.key === Qt.Key_Tab) {
+                    root.step(event.modifiers & Qt.ShiftModifier ? -1 : 1);
+                    event.accepted = true;
+                } else if (event.key === Qt.Key_Home) {
+                    root.page = root.pages[0].id;
+                    event.accepted = true;
+                } else if (event.key === Qt.Key_End) {
+                    root.page = root.pages[root.pages.length - 1].id;
+                    event.accepted = true;
+                }
+            }
 
             Connections {
                 target: root
@@ -97,95 +167,112 @@ Scope {
             }
         }
 
-        //  ---- title bar --------------------------------------------------
+        Rectangle {
+            id: edge
+
+            anchors.left: parent.left
+            width: 1
+            height: parent.height
+            color: Theme.border
+        }
+
+        //  ---- header ------------------------------------------------------
         Item {
-            id: titleBar
+            id: header
 
             anchors.top: parent.top
-            anchors.left: parent.left
+            anchors.left: edge.right
             anchors.right: parent.right
             height: 44
 
             MonoText {
-                x: 18
+                x: 16
                 anchors.verticalCenter: parent.verticalCenter
-                text: "/\\/\\  ::  mono settings"
+                text: "/\\/\\  ::  settings"
                 color: Theme.fgDim
                 font.family: Config.fontMono
                 font.letterSpacing: 0
             }
 
-            MonoText {
+            Row {
                 anchors.right: parent.right
-                anchors.rightMargin: 18
+                anchors.rightMargin: 14
                 anchors.verticalCenter: parent.verticalCenter
-                text: root.page
-                color: Theme.fgFaint
-                font.pixelSize: Config.fontSmall
-                font.letterSpacing: 1
+                spacing: 6
+
+                MonoText {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: "↑↓ to move"
+                    color: Theme.fgFaint
+                    font.pixelSize: Config.fontSmall
+                }
+
+                Action {
+                    label: "x"
+                    onActivated: root.close()
+                }
             }
         }
 
         Rectangle {
-            id: titleLine
+            id: headerLine
 
-            anchors.top: titleBar.bottom
-            anchors.left: parent.left
+            anchors.top: header.bottom
+            anchors.left: edge.right
             anchors.right: parent.right
             height: 1
             color: Theme.border
         }
 
-        //  ---- nav ----------------------------------------------------------
-        Item {
+        //  ---- nav -----------------------------------------------------------
+        Flow {
             id: nav
 
-            anchors.top: titleLine.bottom
-            anchors.bottom: parent.bottom
-            anchors.left: parent.left
-            width: Config.settingsNavWidth
+            anchors.top: headerLine.bottom
+            anchors.topMargin: 10
+            anchors.left: edge.right
+            anchors.leftMargin: 14
+            anchors.right: parent.right
+            anchors.rightMargin: 14
+            spacing: 6
 
-            Column {
-                anchors.top: parent.top
-                anchors.topMargin: 10
-                anchors.left: parent.left
-                anchors.right: parent.right
+            Repeater {
+                model: root.pages
 
-                Repeater {
-                    model: root.pages
+                Rectangle {
+                    id: chip
 
-                    Rectangle {
-                        id: entry
+                    required property var modelData
 
-                        required property var modelData
+                    readonly property bool current: root.page === chip.modelData.id
 
-                        readonly property bool current: root.page === entry.modelData.id
-                        readonly property bool built: String(entry.modelData.file) !== ""
+                    implicitWidth: chipText.implicitWidth + 16
+                    implicitHeight: 24
+                    width: implicitWidth
+                    height: implicitHeight
+                    color: chip.current ? Theme.fg
+                        : (chipHover.containsMouse ? Theme.surface : "transparent")
+                    border.width: 1
+                    border.color: chip.current ? Theme.fg : Theme.border
 
-                        width: nav.width
-                        height: 30
-                        color: entry.current ? Theme.surface : "transparent"
+                    MonoText {
+                        id: chipText
 
-                        Rectangle {
-                            anchors.left: parent.left
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: 2
-                            height: parent.height
-                            color: Theme.fg
-                            visible: entry.current
-                        }
+                        anchors.centerIn: parent
+                        text: chip.modelData.label
+                        color: chip.current ? Theme.bg : Theme.fgDim
+                        font.pixelSize: Config.fontSmall
+                    }
 
-                        MonoText {
-                            x: 18
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: entry.modelData.label
-                            color: entry.current ? Theme.fg
-                                : entry.built ? Theme.fgDim : Theme.fgFaint
-                        }
+                    MouseArea {
+                        id: chipHover
 
-                        MouseArea {
-                            anchors.fill: parent
-                            onClicked: root.page = entry.modelData.id
+                        anchors.fill: parent
+                        hoverEnabled: true
+
+                        onClicked: {
+                            root.page = chip.modelData.id;
+                            keys.forceActiveFocus();
                         }
                     }
                 }
@@ -195,10 +282,11 @@ Scope {
         Rectangle {
             id: navLine
 
-            anchors.top: titleLine.bottom
-            anchors.bottom: parent.bottom
-            anchors.left: nav.right
-            width: 1
+            anchors.top: nav.bottom
+            anchors.topMargin: 10
+            anchors.left: edge.right
+            anchors.right: parent.right
+            height: 1
             color: Theme.border
         }
 
@@ -206,41 +294,17 @@ Scope {
         Loader {
             id: pageLoader
 
-            anchors.top: titleLine.bottom
-            anchors.left: navLine.right
+            anchors.top: navLine.bottom
+            anchors.left: edge.right
             anchors.right: parent.right
             anchors.bottom: parent.bottom
 
-            //  Only while the window is up: a page that polls should not
-            //  poll at a window nobody has open.
+            //  Only while the panel is up: a page that polls should not
+            //  poll at a panel nobody has open. Every page that watches a
+            //  service releases it in Component.onDestruction, and this
+            //  is what destroys them.
             active: root.isOpen
             source: root.fileFor(root.page)
-        }
-
-        //  Shown where a page has no file yet. Not an error - the nav
-        //  lists the whole plan on purpose.
-        Item {
-            anchors.fill: pageLoader
-            visible: root.fileFor(root.page) === ""
-
-            Column {
-                anchors.centerIn: parent
-                spacing: 6
-
-                MonoText {
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    text: root.page
-                    color: Theme.fgDim
-                    font.letterSpacing: 1
-                }
-
-                MonoText {
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    text: "not built yet"
-                    color: Theme.fgFaint
-                    font.pixelSize: Config.fontSmall
-                }
-            }
         }
     }
 }

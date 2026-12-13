@@ -32,6 +32,9 @@ Item {
 
     property string note: ""
 
+    //  Which row has its buttons showing.
+    property var opened: null
+
     function call(obj, name): bool {
         if (!obj || typeof obj[name] !== "function")
             return false;
@@ -113,17 +116,24 @@ Item {
         readonly property bool here: row.dev?.connected ?? false
         readonly property bool known: row.dev?.paired ?? false
         readonly property real batt: page.batteryOf(row.dev)
+        readonly property bool expanded: page.opened === row.dev
 
         width: parent ? parent.width : 0
-        implicitHeight: 34
+        implicitHeight: row.expanded ? 58 : 32
         height: implicitHeight
-        color: hover.hovered ? Theme.surface : "transparent"
+        color: hover.hovered || row.expanded ? Theme.surface : "transparent"
+
+        //  A HoverHandler rather than a MouseArea: a hoverEnabled
+        //  MouseArea filling the row swallows hover from the buttons
+        //  sitting on top of it, and they stop lighting up under the
+        //  pointer. A handler is passive and lets both see it.
+        HoverHandler { id: hover }
 
         MonoText {
             id: mark
 
             x: 2
-            anchors.verticalCenter: parent.verticalCenter
+            y: 8
             text: row.here ? ">" : " "
             color: Theme.fg
             font.family: Config.fontMono
@@ -131,35 +141,50 @@ Item {
         }
 
         MonoText {
+            id: devName
+
             anchors.left: mark.right
             anchors.leftMargin: 10
-            anchors.verticalCenter: parent.verticalCenter
-            width: row.width - 330
+            anchors.right: battery.left
+            anchors.rightMargin: 10
+            y: 8
             elide: Text.ElideRight
             text: page.nameOf(row.dev)
             color: row.here ? Theme.fg : Theme.fgDim
         }
 
+        //  Three buttons and a meter will not share 500px with a device
+        //  name, so the buttons live under it and a click reveals them.
         SegmentMeter {
             id: battery
 
-            anchors.right: actions.left
-            anchors.rightMargin: 14
-            anchors.verticalCenter: parent.verticalCenter
-            width: 120
+            anchors.right: parent.right
+            anchors.rightMargin: 2
+            y: 8
+            width: row.batt >= 0 ? Math.max(90, row.width * 0.3) : 0
             visible: row.batt >= 0
             value: row.batt
             label: Math.round(row.batt * 100) + "%"
             widest: "100%"
         }
 
+        MonoText {
+            anchors.left: devName.left
+            anchors.top: devName.bottom
+            text: row.here ? "connected" : row.known ? "paired" : "not paired"
+            color: Theme.fgFaint
+            font.pixelSize: Config.fontSmall
+            visible: !row.expanded
+        }
+
         Row {
             id: actions
 
-            anchors.right: parent.right
-            anchors.rightMargin: 2
-            anchors.verticalCenter: parent.verticalCenter
+            anchors.left: devName.left
+            anchors.top: devName.bottom
+            anchors.topMargin: 4
             spacing: 6
+            visible: row.expanded
 
             Action {
                 label: row.here ? "disconnect" : row.known ? "connect" : "pair"
@@ -180,27 +205,28 @@ Item {
             }
         }
 
-        //  A HoverHandler rather than a MouseArea: a hoverEnabled
-        //  MouseArea filling the row swallows hover from the buttons
-        //  sitting on top of it, and they stop lighting up under the
-        //  pointer. A handler is passive and lets both see it.
-        HoverHandler {
-            id: hover
+        MouseArea {
+            anchors.fill: parent
+            //  Not over the buttons: a click meant for "forget" should
+            //  not also fold the row shut under it.
+            anchors.bottomMargin: row.expanded ? 26 : 0
+
+            onClicked: page.opened = row.expanded ? null : row.dev
         }
     }
 
     Flickable {
         anchors.fill: parent
-        contentHeight: body.implicitHeight + 56
+        contentHeight: body.implicitHeight + 48
         boundsBehavior: Flickable.StopAtBounds
         clip: true
 
         Column {
             id: body
 
-            x: 28
-            y: 28
-            width: parent.width - 56
+            x: 16
+            y: 18
+            width: parent.width - 32
             spacing: 22
 
             MonoText {

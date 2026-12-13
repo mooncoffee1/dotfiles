@@ -3,13 +3,13 @@
 //  What nm-applet and nm-connection-editor were for.
 //
 //  Quickshell ships no NetworkManager secret agent, so connect() on a
-//  network nobody has saved comes back asking for a password and nothing
-//  appears to ask you for one. connectWithPsk() is the way round that:
-//  try connect() first, and only put the field up when it is refused.
+//  network nobody has saved comes back refused with nothing on screen
+//  asking for a password. connectWithPsk() is the way round that: try
+//  connect() first, and only put the field up when it is needed.
 //
 //  Every call is guarded on typeof. The networking API has grown method
 //  by method across Quickshell releases, and a missing one should grey a
-//  row out rather than take the shell down on load.
+//  button out rather than take the shell down on load.
 
 import QtQuick
 import Quickshell
@@ -29,8 +29,25 @@ Item {
         && Networking.wifiEnabled
         && Networking.wifiHardwareEnabled
 
-    //  Strongest first, with whatever is connected pinned to the top so
-    //  it does not wander down the list as the signal moves.
+    //  Nothing populates the list on its own: the scanner is off until
+    //  something asks for it, which is why this page showed only the
+    //  network already in use. On while the page is open, off with it -
+    //  a scan running behind a closed panel is just radio.
+    Component.onCompleted: page.setScanner(true)
+    Component.onDestruction: page.setScanner(false)
+
+    onWifiChanged: if (page.wifi) page.setScanner(true)
+
+    function setScanner(on: bool): void {
+        try {
+            if (page.wifi)
+                page.wifi.scannerEnabled = on;
+        } catch (e) {
+            //  Older builds populate the list themselves and have no such
+            //  property. Nothing to do, and nothing worth saying.
+        }
+    }
+
     readonly property var networks: {
         const all = Array.from(page.wifi?.networks?.values ?? []);
         return all.slice().sort((a, b) => {
@@ -40,29 +57,16 @@ Item {
         });
     }
 
-    //  Nothing populates the network list on its own: the scanner is off
-    //  until something asks for it, which is why this page showed only
-    //  the network already in use. On while the page is on screen, off
-    //  with it - a scan running behind a closed window is just radio.
-    Component.onCompleted: page.setScanner(true)
-    Component.onDestruction: page.setScanner(false)
-
-    function setScanner(on: bool): void {
-        try {
-            if (page.wifi)
-                page.wifi.scannerEnabled = on;
-        } catch (e) {
-            //  Older builds populate the list themselves and have no
-            //  such property. Nothing to do, and nothing worth saying.
-        }
-    }
-
-    //  The device can appear after the page does.
-    onWifiChanged: if (page.wifi) page.setScanner(true)
-
-    //  The network currently waiting for a password, or null.
+    //  The network the password field is for, and whether this is a
+    //  fresh join or a replacement for one that is already saved.
     property var asking: null
-    property string askError: ""
+    property bool replacing: false
+    property bool reveal: false
+    property string note: ""
+
+    //  Which row has its actions open. Hovering shows them too, but on a
+    //  panel this narrow a click to pin them is easier to aim at.
+    property var opened: null
 
     function call(obj, name): bool {
         if (!obj || typeof obj[name] !== "function")
@@ -78,26 +82,36 @@ Item {
         return Math.max(0, Math.min(1, s > 1 ? s / 100 : s));
     }
 
-    function securityOf(n): string {
+    function isOpen(n): bool {
         const s = n?.security;
-        if (s === undefined || s === null)
-            return "";
-        return s === WifiSecurityType.None ? "open" : "secured";
+        return s !== undefined && s !== null && s === WifiSecurityType.None;
     }
 
     function activate(n): void {
-        page.askError = "";
+        page.note = "";
         if (n?.connected) {
             page.call(n, "disconnect");
             return;
         }
-        //  Saved, or open: connect() is enough and the backend has the
-        //  secret already. Unsaved and secured needs the field.
-        if ((n?.known ?? false) || page.securityOf(n) === "open") {
+        if ((n?.known ?? false) || page.isOpen(n)) {
             page.call(n, "connect");
             return;
         }
+        page.askFor(n, false);
+    }
+
+    function askFor(n, replacing: bool): void {
+        page.note = "";
+        page.reveal = false;
+        page.replacing = replacing;
         page.asking = n;
+    }
+
+    function forget(n): void {
+        page.note = "";
+        if (!page.call(n, "forget"))
+            page.note = "this build cannot forget a network - use nmtui";
+        page.opened = null;
     }
 
     function submitPsk(text: string): void {
@@ -105,39 +119,49 @@ Item {
         if (!n)
             return;
         if (typeof n.connectWithPsk !== "function") {
-            page.askError = "this build has no connectWithPsk - use nmtui";
+            page.note = "this build has no connectWithPsk - use nmtui";
             return;
         }
+        //  Replacing a saved password means dropping the old one first:
+        //  NetworkManager keeps using what it has and never asks.
+        if (page.replacing)
+            page.call(n, "forget");
         n.connectWithPsk(text);
         page.asking = null;
+        page.replacing = false;
     }
 
     function toggleWifi(): void {
         try {
             Networking.wifiEnabled = !Networking.wifiEnabled;
+            page.note = "";
         } catch (e) {
-            page.askError = "wifi cannot be switched from here on this build";
+            page.note = "wifi cannot be switched from here on this build";
         }
     }
 
-    //  ---- one network ------------------------------------------------------
     component NetworkRow: Rectangle {
         id: row
 
         required property var net
 
-        readonly property bool busy: row.net?.stateChanging ?? false
         readonly property bool here: row.net?.connected ?? false
+        readonly property bool known: row.net?.known ?? false
+        readonly property bool busy: row.net?.stateChanging ?? false
+        readonly property bool expanded: page.opened === row.net
 
         width: parent ? parent.width : 0
-        height: 30
-        color: hover.containsMouse ? Theme.surface : "transparent"
+        implicitHeight: row.expanded ? 58 : 32
+        height: implicitHeight
+        color: hover.hovered || row.expanded ? Theme.surface : "transparent"
+
+        HoverHandler { id: hover }
 
         MonoText {
             id: mark
 
             x: 2
-            anchors.verticalCenter: parent.verticalCenter
+            y: 8
             text: row.here ? ">" : " "
             color: Theme.fg
             font.family: Config.fontMono
@@ -149,32 +173,12 @@ Item {
 
             anchors.left: mark.right
             anchors.leftMargin: 10
-            anchors.verticalCenter: parent.verticalCenter
-            width: row.width - 300
+            anchors.right: meter.left
+            anchors.rightMargin: 10
+            y: 8
             elide: Text.ElideRight
             text: String(row.net?.name ?? "hidden network")
             color: row.here ? Theme.fg : Theme.fgDim
-        }
-
-        MonoText {
-            id: tags
-
-            anchors.right: meter.left
-            anchors.rightMargin: 12
-            anchors.verticalCenter: parent.verticalCenter
-            text: {
-                if (row.busy)
-                    return "working";
-                const bits = [];
-                if (row.net?.known ?? false)
-                    bits.push("saved");
-                const sec = page.securityOf(row.net);
-                if (sec === "open")
-                    bits.push("open");
-                return bits.join("  ·  ");
-            }
-            color: Theme.fgFaint
-            font.pixelSize: Config.fontSmall
         }
 
         SegmentMeter {
@@ -182,36 +186,89 @@ Item {
 
             anchors.right: parent.right
             anchors.rightMargin: 2
-            anchors.verticalCenter: parent.verticalCenter
-            width: 150
+            y: 8
+            width: Math.max(70, row.width * 0.28)
             value: page.strengthOf(row.net)
             label: ""
             fill: row.here ? Theme.fg : Theme.fgDim
         }
 
+        MonoText {
+            anchors.left: label.left
+            anchors.top: label.bottom
+            text: {
+                if (row.busy)
+                    return "working";
+                const bits = [];
+                if (row.here)
+                    bits.push("connected");
+                if (row.known)
+                    bits.push("saved");
+                if (page.isOpen(row.net))
+                    bits.push("open");
+                return bits.join("  ·  ");
+            }
+            color: Theme.fgFaint
+            font.pixelSize: Config.fontSmall
+            visible: !row.expanded && text !== ""
+        }
+
+        Row {
+            anchors.left: label.left
+            anchors.top: label.bottom
+            anchors.topMargin: 4
+            spacing: 6
+            visible: row.expanded
+
+            Action {
+                label: row.here ? "disconnect" : "connect"
+                onActivated: page.activate(row.net)
+            }
+
+            Action {
+                label: row.known ? "change password" : "password"
+                dim: page.isOpen(row.net)
+                onActivated: page.askFor(row.net, row.known)
+            }
+
+            Action {
+                label: "forget"
+                dim: !row.known
+                onActivated: page.forget(row.net)
+            }
+        }
+
         MouseArea {
-            id: hover
-
             anchors.fill: parent
-            hoverEnabled: true
+            //  Only the strip the buttons are not in, so a click meant
+            //  for "forget" does not also fold the row shut.
+            anchors.topMargin: 0
+            anchors.bottomMargin: row.expanded ? 26 : 0
+            acceptedButtons: Qt.LeftButton | Qt.RightButton
 
-            onClicked: page.activate(row.net)
+            onClicked: mouse => {
+                if (mouse.button === Qt.RightButton) {
+                    page.activate(row.net);
+                    return;
+                }
+                page.opened = row.expanded ? null : row.net;
+            }
         }
     }
 
     Flickable {
         anchors.fill: parent
-        contentHeight: body.implicitHeight + 56
+        contentHeight: body.implicitHeight + 48
         boundsBehavior: Flickable.StopAtBounds
         clip: true
 
         Column {
             id: body
 
-            x: 28
-            y: 28
-            width: parent.width - 56
-            spacing: 22
+            x: 16
+            y: 18
+            width: parent.width - 32
+            spacing: 16
 
             MonoText {
                 width: parent.width
@@ -222,7 +279,6 @@ Item {
                 visible: !page.nmAvailable
             }
 
-            //  ---- wired ---------------------------------------------------
             Column {
                 width: parent.width
                 spacing: 2
@@ -240,7 +296,6 @@ Item {
                 }
             }
 
-            //  ---- wifi ----------------------------------------------------
             Item {
                 width: parent.width
                 height: wifiHeading.implicitHeight
@@ -253,41 +308,18 @@ Item {
                     font.letterSpacing: 1
                 }
 
-                Rectangle {
+                Action {
                     anchors.right: parent.right
                     anchors.verticalCenter: parent.verticalCenter
-                    implicitWidth: wifiToggle.implicitWidth + 18
-                    implicitHeight: 24
-                    color: page.wifiOn ? Theme.fg : (toggleHover.containsMouse ? Theme.surface : "transparent")
-                    border.width: 1
-                    border.color: page.wifiOn ? Theme.fg : Theme.border
-
-                    MonoText {
-                        id: wifiToggle
-
-                        anchors.centerIn: parent
-                        text: page.wifiOn ? "on" : "off"
-                        color: page.wifiOn ? Theme.bg : Theme.fgDim
-                        font.pixelSize: Config.fontSmall
-                        font.letterSpacing: 1
-                    }
-
-                    MouseArea {
-                        id: toggleHover
-
-                        anchors.fill: parent
-                        hoverEnabled: true
-
-                        onClicked: page.toggleWifi()
-                    }
+                    label: page.wifiOn ? "on" : "off"
+                    lit: page.wifiOn
+                    onActivated: page.toggleWifi()
                 }
             }
 
             MonoText {
                 width: parent.width
-                text: !Networking.wifiHardwareEnabled
-                    ? "the hardware switch is off"
-                    : "wifi is off"
+                text: !Networking.wifiHardwareEnabled ? "the hardware switch is off" : "wifi is off"
                 color: Theme.fgFaint
                 font.pixelSize: Config.fontSmall
                 visible: page.nmAvailable && !page.wifiOn
@@ -296,44 +328,55 @@ Item {
             //  ---- password ------------------------------------------------
             Rectangle {
                 width: parent.width
-                implicitHeight: 64
+                implicitHeight: pskBody.implicitHeight + 24
                 visible: page.asking !== null
                 color: Theme.surface
                 border.width: 1
                 border.color: Theme.border
 
                 Column {
-                    x: 14
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: parent.width - 28
+                    id: pskBody
+
+                    x: 12
+                    y: 12
+                    width: parent.width - 24
                     spacing: 6
 
                     MonoText {
-                        text: "password for " + String(page.asking?.name ?? "")
+                        width: parent.width
+                        elide: Text.ElideRight
+                        text: (page.replacing ? "new password for " : "password for ")
+                            + String(page.asking?.name ?? "")
                         color: Theme.fgDim
                         font.pixelSize: Config.fontSmall
                     }
 
                     Item {
                         width: parent.width
-                        height: 20
+                        height: 22
 
                         TextInput {
                             id: psk
 
                             anchors.left: parent.left
-                            anchors.right: cancel.left
-                            anchors.rightMargin: 12
+                            anchors.right: revealButton.left
+                            anchors.rightMargin: 8
                             anchors.verticalCenter: parent.verticalCenter
                             color: Theme.fg
-                            font.family: Config.fontFamily
+                            font.family: Config.fontMono
                             font.pixelSize: Config.fontSize
-                            echoMode: TextInput.Password
+                            font.letterSpacing: 0
                             selectByMouse: true
                             clip: true
 
-                            //  Focus follows the prompt appearing, so the
-                            //  password goes where you are already typing.
+                            //  Asterisks rather than the platform bullet,
+                            //  and no delay: the "show the last letter you
+                            //  typed" behaviour puts the password on screen
+                            //  a character at a time.
+                            echoMode: page.reveal ? TextInput.Normal : TextInput.Password
+                            passwordCharacter: "*"
+                            passwordMaskDelay: 0
+
                             Connections {
                                 target: page
 
@@ -348,15 +391,34 @@ Item {
                             Keys.onEscapePressed: page.asking = null
                         }
 
-                        MonoText {
-                            id: cancel
+                        Action {
+                            id: revealButton
+
+                            anchors.right: joinButton.left
+                            anchors.rightMargin: 6
+                            anchors.verticalCenter: parent.verticalCenter
+                            label: page.reveal ? "hide" : "show"
+                            lit: page.reveal
+                            onActivated: {
+                                page.reveal = !page.reveal;
+                                psk.forceActiveFocus();
+                            }
+                        }
+
+                        Action {
+                            id: joinButton
 
                             anchors.right: parent.right
                             anchors.verticalCenter: parent.verticalCenter
-                            text: "enter to join  ·  esc to cancel"
-                            color: Theme.fgFaint
-                            font.pixelSize: Config.fontSmall
+                            label: "join"
+                            onActivated: page.submitPsk(psk.text)
                         }
+                    }
+
+                    MonoText {
+                        text: "enter to join  ·  esc to cancel"
+                        color: Theme.fgFaint
+                        font.pixelSize: Config.fontSmall
                     }
                 }
             }
@@ -364,13 +426,12 @@ Item {
             MonoText {
                 width: parent.width
                 wrapMode: Text.Wrap
-                text: page.askError
+                text: page.note
                 color: Theme.urgent
                 font.pixelSize: Config.fontSmall
-                visible: page.askError !== ""
+                visible: page.note !== ""
             }
 
-            //  ---- the list --------------------------------------------------
             Column {
                 width: parent.width
                 spacing: 0
@@ -388,7 +449,7 @@ Item {
             }
 
             MonoText {
-                text: "nothing in range"
+                text: "nothing in range yet"
                 color: Theme.fgFaint
                 font.pixelSize: Config.fontSmall
                 visible: page.wifiOn && page.networks.length === 0
@@ -397,7 +458,7 @@ Item {
             MonoText {
                 width: parent.width
                 wrapMode: Text.Wrap
-                text: "click joins or leaves  ·  saved networks need no password"
+                text: "click a network for its buttons  ·  right click joins or leaves"
                 color: Theme.fgFaint
                 font.pixelSize: Config.fontSmall
             }

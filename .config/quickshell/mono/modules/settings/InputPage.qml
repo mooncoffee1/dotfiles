@@ -126,7 +126,7 @@ Item {
         property string suffix: ""
 
         width: parent ? parent.width : 0
-        implicitHeight: 38
+        implicitHeight: 46
         height: implicitHeight
 
         MonoText {
@@ -139,9 +139,11 @@ Item {
         }
 
         MonoText {
+            anchors.left: numCap.left
+            anchors.right: parent.right
             anchors.top: numCap.bottom
-            width: numberRow.width - 220
-            elide: Text.ElideRight
+            anchors.topMargin: 2
+            wrapMode: Text.Wrap
             text: numberRow.note
             color: Theme.fgFaint
             font.pixelSize: Config.fontSmall
@@ -149,7 +151,7 @@ Item {
 
         Row {
             anchors.right: parent.right
-            anchors.verticalCenter: parent.verticalCenter
+            anchors.top: parent.top
             spacing: 6
 
             Action {
@@ -189,7 +191,7 @@ Item {
         property string option: ""
 
         width: parent ? parent.width : 0
-        implicitHeight: 38
+        implicitHeight: 46
         height: implicitHeight
 
         MonoText {
@@ -202,9 +204,11 @@ Item {
         }
 
         MonoText {
+            anchors.left: flagCap.left
+            anchors.right: parent.right
             anchors.top: flagCap.bottom
-            width: flagRow.width - 160
-            elide: Text.ElideRight
+            anchors.topMargin: 2
+            wrapMode: Text.Wrap
             text: flagRow.note
             color: Theme.fgFaint
             font.pixelSize: Config.fontSmall
@@ -212,7 +216,7 @@ Item {
 
         Action {
             anchors.right: parent.right
-            anchors.verticalCenter: parent.verticalCenter
+            anchors.top: parent.top
             label: page.flag(flagRow.option) ? "on" : "off"
             lit: page.flag(flagRow.option)
 
@@ -222,16 +226,16 @@ Item {
 
     Flickable {
         anchors.fill: parent
-        contentHeight: body.implicitHeight + 56
+        contentHeight: body.implicitHeight + 48
         boundsBehavior: Flickable.StopAtBounds
         clip: true
 
         Column {
             id: body
 
-            x: 28
-            y: 28
-            width: parent.width - 56
+            x: 16
+            y: 18
+            width: parent.width - 32
             spacing: 16
 
             MonoText {

@@ -28,7 +28,7 @@ Item {
         property string suffix: ""
 
         width: parent ? parent.width : 0
-        implicitHeight: 38
+        implicitHeight: 46
         height: implicitHeight
 
         function apply(v: int): void {
@@ -47,7 +47,10 @@ Item {
 
         MonoText {
             anchors.left: cap.left
+            anchors.right: parent.right
             anchors.top: cap.bottom
+            anchors.topMargin: 2
+            wrapMode: Text.Wrap
             text: stepper.note
             color: Theme.fgFaint
             font.pixelSize: Config.fontSmall
@@ -57,7 +60,7 @@ Item {
         Row {
             anchors.right: parent.right
             anchors.rightMargin: 2
-            anchors.verticalCenter: parent.verticalCenter
+            anchors.top: parent.top
             spacing: 6
 
             Action {
@@ -109,7 +112,7 @@ Item {
         property bool value: false
 
         width: parent ? parent.width : 0
-        implicitHeight: 38
+        implicitHeight: 46
         height: implicitHeight
 
         MonoText {
@@ -124,9 +127,10 @@ Item {
 
         MonoText {
             anchors.left: toggleCap.left
+            anchors.right: parent.right
             anchors.top: toggleCap.bottom
-            width: toggle.width - 200
-            elide: Text.ElideRight
+            anchors.topMargin: 2
+            wrapMode: Text.Wrap
             text: toggle.note
             color: Theme.fgFaint
             font.pixelSize: Config.fontSmall
@@ -136,7 +140,7 @@ Item {
         Row {
             anchors.right: parent.right
             anchors.rightMargin: 2
-            anchors.verticalCenter: parent.verticalCenter
+            anchors.top: parent.top
             spacing: 6
 
             Action {
@@ -155,16 +159,16 @@ Item {
 
     Flickable {
         anchors.fill: parent
-        contentHeight: body.implicitHeight + 56
+        contentHeight: body.implicitHeight + 48
         boundsBehavior: Flickable.StopAtBounds
         clip: true
 
         Column {
             id: body
 
-            x: 28
-            y: 28
-            width: parent.width - 56
+            x: 16
+            y: 18
+            width: parent.width - 32
             spacing: 18
 
             Item {
