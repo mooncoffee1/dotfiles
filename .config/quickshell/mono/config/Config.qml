@@ -163,11 +163,11 @@ Singleton {
     //  the default and the allow list is the exception. The cost is that
     //  it is literal: while DND is on, an app you forgot to allow is
     //  silent, music included.
-    readonly property string dndSoundMode: "apps"
+    readonly property string dndSoundMode: "global"
 
     //  Only consulted when dndSoundMode is "global". Same substring match
     //  as dndMuteApps, against application.name and the process binary.
-    readonly property var dndAllowApps: []
+    readonly property var dndAllowApps: ["spotify", "firefox"]
 
     //  ---- brightness ------------------------------------------------------
     //  Watch udev so brightness changed outside the shell (brightnessctl in
