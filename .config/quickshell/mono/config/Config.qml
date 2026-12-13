@@ -82,6 +82,11 @@ Singleton {
 
     //  Every hover popup is this wide. Meters size themselves from it, so
     //  the two cannot drift apart.
+    //  Brightness keys move by this many percentage points, linearly -
+    //  5, 10, 15 and so on. Not a percentage of the current value, which
+    //  is what makes a step feel large at the top and tiny at the bottom.
+    readonly property int brightnessStep: 5
+
     readonly property int popupWidth: 300
 
     //  ---- tray menu -------------------------------------------------------

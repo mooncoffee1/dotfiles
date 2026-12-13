@@ -14,9 +14,6 @@ M.apps = require("settings")
 local bin = '"$HOME"/.local/bin/'
 
 M.cmd = {
-    power_mode   = "qs -c mono ipc call power cycle",
-    hz_toggle    = bin .. "mono-hz toggle",
-    night_light  = "qs -c mono ipc call nightlight toggle",
     launcher     = "qs -c mono ipc call launcher toggle",
     lock         = "qs -c mono ipc call lock lock",
     session_menu = "qs -c mono ipc call session menu",
@@ -27,8 +24,14 @@ M.cmd = {
     dots         = "qs -c mono ipc call dots toggle",
     dnd          = "qs -c mono ipc call notifications dnd",
     animations   = "qs -c mono ipc call animations toggle",
-    bri_up     = bin .. "mono-bri up",
-    bri_down   = bin .. "mono-bri down",
+    night_light  = "qs -c mono ipc call nightlight toggle",
+    --  Through the shell, which steps by Config.brightnessStep in flat
+    --  percentage points. mono-bri stays as the fallback for when the
+    --  shell is not running - without it the brightness keys would die
+    --  with the shell, and those are the keys you need when the screen
+    --  is unreadable.
+    bri_up     = 'qs -c mono ipc call brightness up || ' .. bin .. 'mono-bri up',
+    bri_down   = 'qs -c mono ipc call brightness down || ' .. bin .. 'mono-bri down',
     kbd_up     = bin .. "mono-bri kbd-up",
     kbd_down   = bin .. "mono-bri kbd-down",
 
@@ -39,8 +42,6 @@ M.cmd = {
 
     shot_region = bin .. "mono-shot region",
     shot_screen = bin .. "mono-shot screen",
-
-    edit_config = "code ~/.config/hypr/"
 }
 
 return M

@@ -84,15 +84,16 @@ ShellRoot {
         id: session
     }
 
+    RegionSelect {
+        id: screenshot
+    }
+
     SessionMenu {
         id: sessionMenu
 
         onLockRequested: session.activate()
     }
 
-    RegionSelect {
-        id: screenshot
-    }
 
     ClipboardPicker {
         id: clipboard
@@ -414,11 +415,11 @@ ShellRoot {
         }
 
         function up(): void {
-            Brightness.add(5);
+            Brightness.add(Config.brightnessStep);
         }
 
         function down(): void {
-            Brightness.add(-5);
+            Brightness.add(-Config.brightnessStep);
         }
 
         function set(value: int): void {
