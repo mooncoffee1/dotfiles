@@ -35,9 +35,28 @@ Item {
 
     MouseArea {
         anchors.fill: parent
-        acceptedButtons: Qt.LeftButton
+        acceptedButtons: Qt.LeftButton | Qt.RightButton
 
-        onClicked: root.toggled()
+        //  Clicking the bar puts the level where you clicked, and dragging
+        //  along it keeps setting - which is what everyone expects of a
+        //  bar, handle or no handle.
+        //
+        //  Clicking the reading in front of it mutes instead. Mapping that
+        //  part of the width onto a value would mean the "42%" itself was
+        //  a click target that silences the stream, which is the opposite
+        //  of what it looks like it does.
+        onClicked: mouse => {
+            if (mouse.button === Qt.RightButton || mouse.x < meter.barX) {
+                root.toggled();
+                return;
+            }
+            root.adjusted(meter.valueAt(mouse.x));
+        }
+
+        onPositionChanged: mouse => {
+            if (pressed && mouse.x >= meter.barX)
+                root.adjusted(meter.valueAt(mouse.x));
+        }
 
         onWheel: wheel => {
             const next = root.value + (wheel.angleDelta.y > 0 ? root.step : -root.step);

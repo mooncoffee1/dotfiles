@@ -18,6 +18,7 @@ PanelWindow {
     required property var modelData
     //  Notification centre, opened by the indicator on the right.
     property var centre: null
+    property var settings: null
     screen: root.modelData
 
     WlrLayershell.namespace: "mono-bar"
@@ -60,6 +61,12 @@ PanelWindow {
         //  between them than the status cluster does.
         spacing: Config.barLeftSpacing
 
+        LogoItem {
+            id: logo
+
+            settings: root.settings
+        }
+
         Workspaces {
             id: workspaceGroup
             screenName: root.modelData?.name ?? ""
@@ -76,7 +83,8 @@ PanelWindow {
             //  the left section first, so the title gives way to them rather
             //  than the other way round. Either can appear while the title
             //  is already long, so both are subtracted here.
-            titleLimit: Math.max(0, centreSection.x - leftSection.x - workspaceGroup.width - 28
+            titleLimit: Math.max(0, centreSection.x - leftSection.x - workspaceGroup.width
+                - (logo.visible ? logo.width : 0) - 28
                                     - (media.visible ? media.width + 12 : 0)
                                     - (anim.visible ? anim.width + 12 : 0))
             visible: Config.barShowTitle && windowTitle.label !== "" && titleLimit > 20

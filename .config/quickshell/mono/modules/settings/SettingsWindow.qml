@@ -44,13 +44,13 @@ Scope {
         { "id": "audio",         "label": "audio",         "file": "AudioPage.qml" },
         { "id": "network",       "label": "network",       "file": "NetworkPage.qml" },
         { "id": "bluetooth",     "label": "bluetooth",     "file": "BluetoothPage.qml" },
-        { "id": "display",       "label": "display",       "file": "" },
-        { "id": "power",         "label": "power",         "file": "" },
-        { "id": "input",         "label": "input",         "file": "" },
-        { "id": "notifications", "label": "notifications", "file": "" },
-        { "id": "applications",  "label": "applications",  "file": "" },
-        { "id": "recording",     "label": "recording",     "file": "" },
-        { "id": "system",        "label": "system",        "file": "" }
+        { "id": "display",       "label": "display",       "file": "DisplayPage.qml" },
+        { "id": "power",         "label": "power",         "file": "PowerPage.qml" },
+        { "id": "input",         "label": "input",         "file": "InputPage.qml" },
+        { "id": "notifications", "label": "notifications", "file": "NotificationsPage.qml" },
+        { "id": "applications",  "label": "applications",  "file": "ApplicationsPage.qml" },
+        { "id": "recording",     "label": "recording",     "file": "RecordingPage.qml" },
+        { "id": "system",        "label": "system",        "file": "SystemPage.qml" }
     ]
 
     function has(id: string): bool {

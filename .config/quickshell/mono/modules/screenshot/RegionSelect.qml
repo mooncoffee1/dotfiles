@@ -9,6 +9,7 @@ import Quickshell
 import Quickshell.Wayland
 import qs.config
 import qs.components
+import qs.services
 
 Scope {
     id: root
@@ -21,9 +22,25 @@ Scope {
     //  frame is actually on screen, so the selector is never the thing
     //  underneath. Without `still` installed mono-freeze arms straight
     //  away and this behaves exactly as it did before.
+    //  What the selection is for. A recording must NOT freeze the
+    //  screen - the whole point is that it keeps moving.
+    property string purpose: "shot"
+
     function start(): void {
+        root.begin("shot");
+    }
+
+    function startRecording(): void {
+        root.begin("record");
+    }
+
+    function begin(kind: string): void {
+        root.purpose = kind;
         root.pending = "";
-        Quickshell.execDetached(["mono-freeze", "on"]);
+        if (kind === "shot")
+            Quickshell.execDetached(["mono-freeze", "on"]);
+        else
+            root.active = true;
     }
 
     //  Called back by mono-freeze, over the shell's own IPC.
@@ -32,9 +49,12 @@ Scope {
     }
 
     function cancel(): void {
+        const wasShot = root.purpose === "shot";
         root.active = false;
         root.pending = "";
-        Quickshell.execDetached(["mono-freeze", "off"]);
+        root.purpose = "shot";
+        if (wasShot)
+            Quickshell.execDetached(["mono-freeze", "off"]);
     }
 
     function confirm(geometry: string): void {
@@ -69,10 +89,16 @@ Scope {
         onTriggered: {
             if (root.pending === "")
                 return;
-            //  mono-freeze takes the shot and then lets the screen go,
-            //  so grim gets the held frame and not whatever moved while
-            //  the overlay was coming down. It calls mono-shot to do it.
-            Quickshell.execDetached(["mono-freeze", "shot", root.pending]);
+            if (root.purpose === "record") {
+                Recorder.start(root.pending);
+            } else {
+                //  mono-freeze takes the shot and then lets the screen
+                //  go, so grim gets the held frame and not whatever
+                //  moved while the overlay was coming down. It calls
+                //  mono-shot to do the capture.
+                Quickshell.execDetached(["mono-freeze", "shot", root.pending]);
+            }
+            root.purpose = "shot";
             root.pending = "";
         }
     }

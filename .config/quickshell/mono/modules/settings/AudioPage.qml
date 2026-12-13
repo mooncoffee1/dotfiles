@@ -90,63 +90,78 @@ Item {
             n.audio.muted = !n.audio.muted;
     }
 
-    //  ---- one selectable device -------------------------------------------
-    component DeviceRow: Rectangle {
-        id: device
+    //  Which picker is open, so the choice knows where to go.
+    property string picking: ""
 
-        required property var node
-        required property bool isDefault
-        //  Set by the caller: sinks and sources are made default through
-        //  two different properties on the Pipewire singleton.
-        property bool output: true
+    function openPicker(which: string): void {
+        const list = which === "output" ? page.sinks : page.sources;
+        const chosen = which === "output" ? Pipewire.defaultAudioSink : Pipewire.defaultAudioSource;
+        const out = [];
+        for (let i = 0; i < list.length; i++) {
+            out.push({
+                "label": page.deviceName(list[i]),
+                "detail": list[i] === chosen ? "in use" : "",
+                "current": list[i] === chosen,
+                "value": list[i]
+            });
+        }
+        page.picking = which;
+        chooser.title = which === "output" ? "output device" : "input device";
+        chooser.items = out;
+        chooser.open();
+    }
+
+    //  ---- the row that opens a picker -------------------------------------
+    component PickerRow: Rectangle {
+        id: picker_row
+
+        property string caption: ""
+        property string current: ""
+
+        signal activated
 
         width: parent ? parent.width : 0
-        height: 26
-        color: hover.containsMouse ? Theme.surface : "transparent"
+        height: 30
+        color: rowHover.containsMouse ? Theme.surface : "transparent"
 
         MonoText {
-            id: marker
-
             x: 2
             anchors.verticalCenter: parent.verticalCenter
-            text: device.isDefault ? ">" : " "
-            color: Theme.fg
-            font.family: Config.fontMono
-            font.letterSpacing: 0
+            text: picker_row.caption
+            color: Theme.fgFaint
+            font.pixelSize: Config.fontSmall
         }
 
         MonoText {
-            anchors.left: marker.right
-            anchors.leftMargin: 10
-            anchors.verticalCenter: parent.verticalCenter
-            width: device.width - 150
-            elide: Text.ElideRight
-            text: page.deviceName(device.node)
-            color: device.isDefault ? Theme.fg : Theme.fgDim
-        }
+            id: changeHint
 
-        MonoText {
             anchors.right: parent.right
             anchors.rightMargin: 2
             anchors.verticalCenter: parent.verticalCenter
-            text: device.isDefault ? "default" : ""
-            color: Theme.fgFaint
+            text: "change"
+            color: rowHover.containsMouse ? Theme.fgDim : Theme.fgFaint
             font.pixelSize: Config.fontSmall
             font.letterSpacing: 1
         }
 
+        MonoText {
+            anchors.right: changeHint.left
+            anchors.rightMargin: 14
+            anchors.verticalCenter: parent.verticalCenter
+            width: picker_row.width / 2
+            horizontalAlignment: Text.AlignRight
+            elide: Text.ElideRight
+            text: picker_row.current
+            color: Theme.fg
+        }
+
         MouseArea {
-            id: hover
+            id: rowHover
 
             anchors.fill: parent
             hoverEnabled: true
 
-            onClicked: {
-                if (device.output)
-                    Pipewire.preferredDefaultAudioSink = device.node;
-                else
-                    Pipewire.preferredDefaultAudioSource = device.node;
-            }
+            onClicked: picker_row.activated()
         }
     }
 
@@ -236,21 +251,11 @@ Item {
                 onToggled: Audio.toggleMute()
             }
 
-            Column {
-                width: parent.width
-                spacing: 0
+            PickerRow {
+                caption: "device"
+                current: page.deviceName(Pipewire.defaultAudioSink)
 
-                Repeater {
-                    model: page.sinks
-
-                    DeviceRow {
-                        required property var modelData
-
-                        node: modelData
-                        output: true
-                        isDefault: modelData === Pipewire.defaultAudioSink
-                    }
-                }
+                onActivated: page.openPicker("output")
             }
 
             Rectangle { width: parent.width; height: 1; color: Theme.border }
@@ -272,21 +277,11 @@ Item {
                 onToggled: Audio.toggleMicMute()
             }
 
-            Column {
-                width: parent.width
-                spacing: 0
+            PickerRow {
+                caption: "device"
+                current: page.deviceName(Pipewire.defaultAudioSource)
 
-                Repeater {
-                    model: page.sources
-
-                    DeviceRow {
-                        required property var modelData
-
-                        node: modelData
-                        output: false
-                        isDefault: modelData === Pipewire.defaultAudioSource
-                    }
-                }
+                onActivated: page.openPicker("input")
             }
 
             Rectangle { width: parent.width; height: 1; color: Theme.border }
@@ -364,6 +359,19 @@ Item {
                     }
                 }
             }
+        }
+    }
+
+    ChoiceOverlay {
+        id: chooser
+
+        anchors.fill: parent
+
+        onChosen: value => {
+            if (page.picking === "output")
+                Pipewire.preferredDefaultAudioSink = value;
+            else
+                Pipewire.preferredDefaultAudioSource = value;
         }
     }
 }

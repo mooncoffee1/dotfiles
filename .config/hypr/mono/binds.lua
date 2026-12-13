@@ -113,3 +113,18 @@ hl.bind("XF86MonBrightnessDown",            hl.dsp.exec_cmd(cmd.bri_down), { loc
 --  Keyboard backlight (ASUS Fn keys)
 hl.bind("XF86KbdBrightnessUp",              hl.dsp.exec_cmd(cmd.kbd_up),   { locked = true, repeating = true })
 hl.bind("XF86KbdBrightnessDown",            hl.dsp.exec_cmd(cmd.kbd_down), { locked = true, repeating = true })
+
+
+------------------------------------------------------------------ settings --
+
+--  The settings window is an ordinary window rather than an
+--  overlay, so this toggles it instead of opening another one.
+
+hl.bind(mod .. " + comma", hl.dsp.exec_cmd("qs -c mono ipc call settings toggle"),
+    { description = "Settings" })
+
+hl.bind(ctrl .. " + comma", hl.dsp.exec_cmd("qs -c mono ipc call settings page system"),
+    { description = "Settings: system" })
+
+hl.bind(shift .. " + R", hl.dsp.exec_cmd("qs -c mono ipc call recording toggle"),
+    { description = "Record screen on/off" })

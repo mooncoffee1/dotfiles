@@ -67,6 +67,7 @@ ShellRoot {
 
     Bars {
         centre: notifCentre
+        settings: settings
     }
 
     Notifications {}
@@ -120,6 +121,18 @@ ShellRoot {
     }
 
     BatteryAlerts {}
+
+    //  The recorder has no picker of its own, and should not grow one:
+    //  reusing the screenshot selector means one set of keys, one look,
+    //  and one place where that behaviour lives.
+    Connections {
+        target: Recorder
+
+        function onRegionRequested() {
+            if (shell.overlayFree("screenshot"))
+                screenshot.startRecording();
+        }
+    }
 
     //  ---- one overlay at a time -----------------------------------------
     //  Every one of these takes exclusive keyboard focus. Two open at once
@@ -393,6 +406,11 @@ ShellRoot {
             settings.toggle();
         }
 
+        //  Opens on whatever page you were last on.
+        function show(): void {
+            settings.open();
+        }
+
         //  `qs -c mono ipc call settings page audio` jumps straight in.
         function page(name: string): string {
             if (!settings.has(name))
@@ -400,6 +418,26 @@ ShellRoot {
             settings.page = name;
             settings.open();
             return name;
+        }
+    }
+
+    IpcHandler {
+        target: "recording"
+
+        function toggle(): void {
+            Recorder.toggle();
+        }
+
+        function region(): void {
+            Recorder.startRegion();
+        }
+
+        function stop(): void {
+            Recorder.stop();
+        }
+
+        function state(): string {
+            return Recorder.recording ? Recorder.elapsed : "idle";
         }
     }
 

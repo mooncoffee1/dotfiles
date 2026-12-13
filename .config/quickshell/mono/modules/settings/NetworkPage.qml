@@ -40,6 +40,26 @@ Item {
         });
     }
 
+    //  Nothing populates the network list on its own: the scanner is off
+    //  until something asks for it, which is why this page showed only
+    //  the network already in use. On while the page is on screen, off
+    //  with it - a scan running behind a closed window is just radio.
+    Component.onCompleted: page.setScanner(true)
+    Component.onDestruction: page.setScanner(false)
+
+    function setScanner(on: bool): void {
+        try {
+            if (page.wifi)
+                page.wifi.scannerEnabled = on;
+        } catch (e) {
+            //  Older builds populate the list themselves and have no
+            //  such property. Nothing to do, and nothing worth saying.
+        }
+    }
+
+    //  The device can appear after the page does.
+    onWifiChanged: if (page.wifi) page.setScanner(true)
+
     //  The network currently waiting for a password, or null.
     property var asking: null
     property string askError: ""

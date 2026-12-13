@@ -14,7 +14,20 @@ Singleton {
     id: root
 
     //  Set by the popup. Nothing is read while this is false.
-    property bool active: false
+    //  Counted, like SysInfo - and dead for the same reason before that:
+    //  nothing anywhere ever set this, so the timer below never ran, so
+    //  powerW and healthPercent stayed at zero and the battery popup has
+    //  been reporting "unknown" health since it was written.
+    property int watchers: 0
+    readonly property bool active: root.watchers > 0
+
+    function watch(): void {
+        root.watchers = root.watchers + 1;
+    }
+
+    function unwatch(): void {
+        root.watchers = Math.max(0, root.watchers - 1);
+    }
 
     property string batName: ""
     property int cycleCount: -1
@@ -28,6 +41,11 @@ Singleton {
     function refresh(): void {
         battery.running = true;
     }
+
+    //  Read immediately when someone starts watching, rather than showing
+    //  a zero until the first five-second tick.
+    onActiveChanged: if (root.active)
+        root.refresh();
 
     Timer {
         running: root.active

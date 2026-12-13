@@ -85,7 +85,7 @@ Singleton {
     //  Brightness keys move by this many percentage points, linearly -
     //  5, 10, 15 and so on. Not a percentage of the current value, which
     //  is what makes a step feel large at the top and tiny at the bottom.
-    readonly property int brightnessStep: 5
+    readonly property int brightnessStep: Prefs.int("brightnessStep", 5)
 
     readonly property int popupWidth: 300
 
@@ -109,7 +109,7 @@ Singleton {
     //  Meters colour their filled portion by what they are measuring -
     //  signal strength green to red, media accent while playing. Set
     //  false to make every meter plain fg.
-    readonly property bool meterColorCoded: true
+    readonly property bool meterColorCoded: Prefs.bool("meterColorCoded", true)
 
     //  ---- notifications ----------------------------------------------
     readonly property int notifWidth: 360
@@ -117,8 +117,8 @@ Singleton {
     readonly property int notifMargin: 12
     //  How long a notification stays on screen, in ms. Critical ones
     //  ignore this and stay until dismissed.
-    readonly property int notifTimeout: 6000
-    readonly property int notifMaxVisible: 5
+    readonly property int notifTimeout: Prefs.int("notifTimeout", 6000)
+    readonly property int notifMaxVisible: Prefs.int("notifMaxVisible", 5)
     //  How long a card takes to slide in, and how long the stack takes to
     //  settle when one is added or removed, in ms.
     readonly property int notifAnim: 180
@@ -145,11 +145,11 @@ Singleton {
     //  ---- notification centre -----------------------------------------
     readonly property int notifCenterWidth: 400
     //  How many notifications to keep in history.
-    readonly property int notifHistoryMax: 60
+    readonly property int notifHistoryMax: Prefs.int("notifHistoryMax", 60)
     //  Thin bar under each popup showing how long it has left.
-    readonly property bool notifShowProgress: true
+    readonly property bool notifShowProgress: Prefs.bool("notifShowProgress", true)
     //  Hovering a popup pauses its countdown.
-    readonly property bool notifPauseOnHover: true
+    readonly property bool notifPauseOnHover: Prefs.bool("notifPauseOnHover", true)
     //  While Do Not Disturb is on, also mute any audio stream that marks
     //  itself as an event/notification sound (libcanberra and friends).
     //
@@ -175,7 +175,7 @@ Singleton {
     //  notification, played here. It worked, but the apps that play
     //  their own kept doing so, so you heard two. Removed rather
     //  than left half-working.
-    readonly property bool dndMutesEventSounds: true
+    readonly property bool dndMutesEventSounds: Prefs.bool("dndMutesEventSounds", true)
 
     //  ---- bar popups ---------------------------------------------------
     readonly property bool barPopups: true

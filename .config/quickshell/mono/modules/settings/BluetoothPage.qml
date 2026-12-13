@@ -104,41 +104,6 @@ Item {
             + " there is no pairing agent in this shell yet";
     }
 
-    //  ---- a small bordered button, the shape the centre already uses -------
-    component Action: Rectangle {
-        id: button
-
-        property string label: ""
-        property bool lit: false
-
-        signal activated
-
-        implicitWidth: caption.implicitWidth + 18
-        implicitHeight: 22
-        color: button.lit ? Theme.fg : (press.containsMouse ? Theme.surface : "transparent")
-        border.width: 1
-        border.color: button.lit ? Theme.fg : Theme.border
-
-        MonoText {
-            id: caption
-
-            anchors.centerIn: parent
-            text: button.label
-            color: button.lit ? Theme.bg : Theme.fgDim
-            font.pixelSize: Config.fontSmall
-            font.letterSpacing: 1
-        }
-
-        MouseArea {
-            id: press
-
-            anchors.fill: parent
-            hoverEnabled: true
-
-            onClicked: button.activated()
-        }
-    }
-
     //  ---- one device -------------------------------------------------------
     component DeviceRow: Rectangle {
         id: row
