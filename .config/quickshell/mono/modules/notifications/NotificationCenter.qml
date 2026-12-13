@@ -372,14 +372,12 @@ Scope {
 
                 CentreTile {
                     width: (fixedTop.width - 8) / 2
-                    caption: "volume"
-                    state_: Audio.muted ? "muted" : Audio.percent + "%"
-                    on: !Audio.muted && Audio.ready
-                    warn: Audio.muted
-                    hint: "click mute · right device"
+                    caption: "night light"
+                    state_: NightLight.temperature + "K"
+                    on: NightLight.active
+                    hint: "click on/off"
 
-                    onClicked: Audio.toggleMute()
-                    onRightClicked: centre.pickDevice(true)
+                    onClicked: NightLight.toggle()
                 }
 
                 CentreTile {

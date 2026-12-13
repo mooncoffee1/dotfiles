@@ -183,6 +183,7 @@ Scope {
                     y: root.showBar ? 12 : (parent.height - height) / 2
                     text: root.label
                     color: Theme.fgDim
+                    font.family: Config.fontMono
                     font.pixelSize: Config.fontSmall
                     font.letterSpacing: 1
                 }
@@ -193,6 +194,7 @@ Scope {
                     y: 12
                     text: root.showBar ? Math.round(root.value * 100) + "%" : ""
                     color: Theme.fg
+                    font.family: Config.fontMono
                     font.pixelSize: Config.fontSmall
                 }
 

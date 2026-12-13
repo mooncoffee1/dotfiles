@@ -21,6 +21,11 @@ Rectangle {
     signal clicked
     signal rightClicked
 
+    //  Off reads as a rule rather than a word or a blank: at a glance the
+    //  eye sorts four tiles into on and off without reading any of them.
+    //  A warning keeps its own word, because "muted" is worth reading.
+    readonly property string reading: tile.on || tile.warn ? tile.state_ : "----"
+
     implicitHeight: 46
     height: implicitHeight
     color: press.containsMouse ? Theme.surface : "transparent"
@@ -53,7 +58,7 @@ Rectangle {
         MonoText {
             width: parent.width
             elide: Text.ElideRight
-            text: press.containsMouse && tile.hint !== "" ? tile.hint : tile.state_
+            text: press.containsMouse && tile.hint !== "" ? tile.hint : tile.reading
             color: tile.warn && Config.meterColorCoded ? Theme.bad : Theme.fgFaint
             font.pixelSize: Config.fontSmall
         }
