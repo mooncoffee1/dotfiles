@@ -84,6 +84,15 @@ Singleton {
     //  the two cannot drift apart.
     readonly property int popupWidth: 300
 
+    //  ---- tray menu -------------------------------------------------------
+    //  The app's own menu, drawn by the shell rather than handed to Qt.
+    readonly property int trayMenuRowHeight: 28
+    readonly property int trayMenuSepHeight: 9
+    readonly property int trayMenuPadding: 10
+    readonly property int trayMenuMinWidth: 180
+    readonly property int trayMenuGap: 2
+    readonly property int trayMenuMargin: 6
+
     //  Meters colour their filled portion by what they are measuring -
     //  signal strength green to red, media accent while playing. Set
     //  false to make every meter plain fg.

@@ -25,6 +25,12 @@ Row {
 
     property bool expanded: !Config.trayCollapsed
 
+    //  Scope, not an Item, so the Row does not try to lay it out.
+    TrayMenu {
+        id: trayMenu
+        onIsOpenChanged: if (!trayMenu.isOpen) root.menuOpened = false
+    }
+
     //  A tray menu is a window of its own, so opening one takes the pointer
     //  out of the bar - which would fold the tray up from under the menu
     //  that is still open. Cleared when the pointer comes back, so
@@ -150,12 +156,16 @@ Row {
 
                     onScrolled: delta => item.modelData.scroll(delta > 0 ? -1 : 1, false)
 
+                    //  Was modelData.display(), which hands the menu to
+                    //  Qt and gets a stock widget menu back: rounded,
+                    //  padded, and nothing like the rest of the shell.
+                    //  TrayMenu draws the same DBusMenu tree itself.
                     function showMenu(x: real, y: real): void {
                         if (!item.modelData.hasMenu)
                             return;
-                        const p = item.mapToItem(null, x, y);
+                        const p = item.mapToItem(null, 0, 0);
                         root.menuOpened = true;
-                        item.modelData.display(root.barWindow, Math.round(p.x), Math.round(p.y));
+                        trayMenu.open(item.modelData, p.x, root.barWindow?.screen ?? null);
                     }
 
                     IconImage {
