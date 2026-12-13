@@ -123,6 +123,8 @@ BarItem {
                     return root.wifiOn ? "wifi on, not connected" : "wifi off";
                 }
                 color: Theme.fg
+                width: parent.width
+                elide: Text.ElideRight
             }
 
             //  Only drawn when something is actually connected: a meter
@@ -149,6 +151,8 @@ BarItem {
                     required property var modelData
 
                     text: "  " + String(modelData?.name ?? "device")
+                    width: parent.width
+                    elide: Text.ElideRight
                     color: Theme.fgFaint
                     font.pixelSize: Config.fontSmall
                 }

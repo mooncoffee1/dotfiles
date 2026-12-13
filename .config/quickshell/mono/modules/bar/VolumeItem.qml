@@ -50,6 +50,8 @@ BarItem {
 
             MonoText {
                 text: String(Audio.sink?.description ?? "")
+                width: parent.width
+                elide: Text.ElideRight
                 color: Theme.fgDim
                 font.pixelSize: Config.fontSmall
                 visible: text !== ""

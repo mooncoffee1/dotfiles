@@ -156,11 +156,15 @@ BarItem {
 
             MonoText {
                 text: root.cleanTitle !== "" ? root.cleanTitle : root.identity
+                width: parent.width
+                elide: Text.ElideRight
                 color: Theme.fg
             }
 
             MonoText {
                 text: root.trackArtist
+                width: parent.width
+                elide: Text.ElideRight
                 color: Theme.fgDim
                 font.pixelSize: Config.fontSmall
                 visible: root.trackArtist !== ""
@@ -168,6 +172,8 @@ BarItem {
 
             MonoText {
                 text: root.trackAlbum
+                width: parent.width
+                elide: Text.ElideRight
                 color: Theme.fgFaint
                 font.pixelSize: Config.fontSmall
                 visible: root.trackAlbum !== ""
@@ -197,6 +203,8 @@ BarItem {
                 text: (root.playing ? "playing" : "paused")
                     + (root.hasProgress ? "  ·  " + root.clock(root.player.length) : "")
                     + (root.identity !== "" ? "  ·  " + root.identity : "")
+                width: parent.width
+                elide: Text.ElideRight
                 color: Theme.fgFaint
                 font.pixelSize: Config.fontSmall
             }
