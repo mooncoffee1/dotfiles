@@ -23,7 +23,6 @@
 
 import QtQuick
 import Quickshell
-import Quickshell.Hyprland
 import Quickshell.Services.SystemTray
 import qs.config
 import qs.components
@@ -96,11 +95,11 @@ PopupWindow {
         root.anchorItem = anchor;
         root.trayItem = item;
         root.stack = [item.menu];
-        grab.active = true;
+        leave.stop();
     }
 
     function close(): void {
-        grab.active = false;
+        leave.stop();
         root.trayItem = null;
         root.anchorItem = null;
         root.stack = [];
@@ -131,12 +130,33 @@ PopupWindow {
         root.close();
     }
 
-    //  Closes when you click anywhere else. The notification centre uses
-    //  the same grab.
-    HyprlandFocusGrab {
-        id: grab
-        windows: [root]
-        onCleared: root.close()
+    //  No HyprlandFocusGrab here.
+    //
+    //  The grab is for layer surfaces. Aimed at an xdg-popup it takes
+    //  input before the popup is mapped, and then nothing can receive it
+    //  - the bar stops responding and the menu never appears.
+    //
+    //  So this closes the way the hover popups do: when the pointer has
+    //  been off both the icon and the card for a moment. Generous enough
+    //  that crossing the gap between them does not dismiss it.
+    property bool cardHovered: false
+
+    readonly property bool anchorHovered: root.anchorItem?.hovered ?? false
+
+    onCardHoveredChanged: root.settle()
+    onAnchorHoveredChanged: root.settle()
+
+    function settle(): void {
+        if (root.cardHovered || root.anchorHovered)
+            leave.stop();
+        else if (root.trayItem !== null)
+            leave.restart();
+    }
+
+    Timer {
+        id: leave
+        interval: Config.trayMenuCloseDelay
+        onTriggered: if (!root.cardHovered && !root.anchorHovered) root.close();
     }
 
     anchor.item: root.anchorItem
@@ -146,8 +166,19 @@ PopupWindow {
     visible: root.trayItem !== null && root.anchorItem !== null
     color: "transparent"
 
-    implicitWidth: Math.max(Config.trayMenuMinWidth,
-                            body.implicitWidth + Config.popupPadding * 2 + 2)
+    //  A fixed width, not one measured from the rows.
+    //
+    //  Deriving it from body.implicitWidth is a layout loop: the popup
+    //  sizes to its content, the Flickable fills the popup, the Column
+    //  fills the Flickable and every row fills the Column - so the
+    //  widest row depends on the width it is being asked to produce.
+    //  Qt calls that "Column called polish() inside updatePolish()".
+    //
+    //  Every other popup here is a fixed width anyway, so this also stops
+    //  tray menus being the one thing that changes size.
+    implicitWidth: Config.trayMenuWidth
+    //  Height is safe to measure: a row's height is a constant, so it
+    //  cannot depend on the height being computed from it.
     implicitHeight: Math.min(body.implicitHeight + Config.popupPadding * 2 + 2,
                              Config.trayMenuMaxHeight)
 
@@ -156,6 +187,11 @@ PopupWindow {
         color: Theme.bg
         border.width: 1
         border.color: Theme.border
+
+        HoverHandler {
+            id: cardHover
+            onHoveredChanged: root.cardHovered = cardHover.hovered
+        }
 
         Flickable {
             anchors.fill: parent

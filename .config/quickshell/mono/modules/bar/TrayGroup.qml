@@ -163,6 +163,13 @@ Row {
                     function showMenu(x: real, y: real): void {
                         if (!item.modelData.hasMenu)
                             return;
+                        //  Same icon again closes it, the way a toggle
+                        //  should - otherwise the only way out is to move
+                        //  the pointer off and wait.
+                        if (trayMenu.trayItem === item.modelData) {
+                            trayMenu.close();
+                            return;
+                        }
                         root.menuOpened = true;
                         trayMenu.open(item.modelData, item);
                     }

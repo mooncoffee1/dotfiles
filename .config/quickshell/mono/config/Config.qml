@@ -89,10 +89,14 @@ Singleton {
     readonly property int trayMenuRowHeight: 28
     readonly property int trayMenuSepHeight: 9
     readonly property int trayMenuPadding: 10
-    readonly property int trayMenuMinWidth: 180
+    readonly property int trayMenuWidth: 240
     //  Flush with the bar, the way a hover popup sits. BarPopup anchors
     //  straight to its item's edge, so anything above 0 reads as detached.
     readonly property int trayMenuGap: 0
+    //  How long the tray menu survives the pointer being off both it and
+    //  its icon. Long enough to cross the gap between the two.
+    readonly property int trayMenuCloseDelay: 450
+
     //  A popup cannot be taller than this; past it the rows scroll.
     readonly property int trayMenuMaxHeight: 420
 
