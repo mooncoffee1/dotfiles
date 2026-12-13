@@ -93,7 +93,8 @@ Singleton {
     //  Flush with the bar, the way a hover popup sits. BarPopup anchors
     //  straight to its item's edge, so anything above 0 reads as detached.
     readonly property int trayMenuGap: 0
-    readonly property int trayMenuMargin: 6
+    //  A popup cannot be taller than this; past it the rows scroll.
+    readonly property int trayMenuMaxHeight: 420
 
     //  Meters colour their filled portion by what they are measuring -
     //  signal strength green to red, media accent while playing. Set

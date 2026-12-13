@@ -4,31 +4,38 @@
 //
 //  The entries arrive over DBusMenu as plain data - labels, enabled
 //  flags, separators, submenus. SystemTrayItem.display() hands that to a
-//  platform menu, which Qt draws in its own widget style: rounded, padded
-//  and nothing to do with the rest of the shell. QsMenuOpener gives the
-//  same tree as a model, so it can be drawn like every other popup here.
+//  platform menu, which Qt draws in its own widget style: rounded,
+//  padded and nothing to do with the rest of the shell. QsMenuOpener
+//  gives the same tree as a model, so it can be drawn here.
 //
-//  Submenus open in place with a Back row rather than flying out, which
-//  keeps the whole thing inside one window and one focus grab.
+//  A PopupWindow, exactly like BarPopup, and that is the point. It was a
+//  full-screen layer surface first, and no amount of animation rule made
+//  it feel like part of the bar - because it was not. A popup hangs off
+//  the bar's own surface, so the compositor places it against the icon,
+//  flips it when it would run off-screen, and never animates it as a
+//  window of its own.
+//
+//  The cost is keyboard focus. An xdg-popup takes keys from its parent
+//  surface, and the bar does not have them. Clicking an icon is already
+//  a mouse gesture, so this is the right side of that trade.
+//
+//  Submenus open in place with a Back row rather than flying out.
 
 import QtQuick
 import Quickshell
-import Quickshell.Wayland
 import Quickshell.Hyprland
 import Quickshell.Services.SystemTray
 import qs.config
 import qs.components
 
-Scope {
+PopupWindow {
     id: root
+
+    property Item anchorItem: null
 
     property var trayItem: null
 
-    //  Where the icon sits, in screen coordinates. The bar spans the
-    //  screen, so a position mapped into the bar window is already this.
-    property real anchorX: 0
 
-    property var screenRef: null
     readonly property bool isOpen: root.trayItem !== null
 
     //  The path from the top of the menu down to what is on screen. Each
@@ -46,8 +53,6 @@ Scope {
         if (root.depth === 3) return o2;
         return o3;
     }
-
-    property int selected: 0
 
     QsMenuOpener { id: o0; menu: root.stack.length > 0 ? root.stack[0] : null }
     QsMenuOpener { id: o1; menu: root.stack.length > 1 ? root.stack[1] : null }
@@ -85,53 +90,26 @@ Scope {
         return String(e?.text ?? "").replace(/_(?=[A-Za-z])/g, "");
     }
 
-    function selectable(i: int): bool {
-        const e = root.entries[i];
-        return !!e && !e.isSeparator && e.enabled !== false;
-    }
-
-    function step(dir: int): void {
-        const n = root.entries.length;
-        if (n === 0) return;
-        let i = root.selected;
-        for (let k = 0; k < n; k++) {
-            i = (i + dir + n) % n;
-            if (root.selectable(i)) {
-                root.selected = i;
-                return;
-            }
-        }
-    }
-
-    function first(): void {
-        root.selected = 0;
-        if (!root.selectable(0))
-            root.step(1);
-    }
-
-    function open(item, x: real, scr): void {
+    function open(item, anchor: Item): void {
         if (!item?.hasMenu || !item.menu)
             return;
+        root.anchorItem = anchor;
         root.trayItem = item;
-        root.anchorX = x;
-        root.screenRef = scr;
         root.stack = [item.menu];
-        root.first();
         grab.active = true;
     }
 
     function close(): void {
         grab.active = false;
         root.trayItem = null;
+        root.anchorItem = null;
         root.stack = [];
-        root.selected = 0;
     }
 
     function descend(e): void {
         if (!e?.hasChildren) return;
         if (root.stack.length >= 4) return;
         root.stack = root.stack.concat([e]);
-        root.first();
     }
 
     function back(): void {
@@ -140,7 +118,6 @@ Scope {
             return;
         }
         root.stack = root.stack.slice(0, root.stack.length - 1);
-        root.first();
     }
 
     function activate(e): void {
@@ -154,207 +131,149 @@ Scope {
         root.close();
     }
 
+    //  Closes when you click anywhere else. The notification centre uses
+    //  the same grab.
     HyprlandFocusGrab {
         id: grab
-        windows: [win]
+        windows: [root]
         onCleared: root.close()
     }
 
-    PanelWindow {
-        id: win
+    anchor.item: root.anchorItem
+    anchor.edges: Config.barTop ? Edges.Bottom : Edges.Top
+    anchor.gravity: Config.barTop ? Edges.Bottom : Edges.Top
 
-        visible: root.isOpen
-        screen: root.screenRef
+    visible: root.trayItem !== null && root.anchorItem !== null
+    color: "transparent"
 
-        WlrLayershell.namespace: "mono-tray-menu"
-        WlrLayershell.layer: WlrLayer.Overlay
-        WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
+    implicitWidth: Math.max(Config.trayMenuMinWidth,
+                            body.implicitWidth + Config.popupPadding * 2 + 2)
+    implicitHeight: Math.min(body.implicitHeight + Config.popupPadding * 2 + 2,
+                             Config.trayMenuMaxHeight)
 
-        anchors { top: true; bottom: true; left: true; right: true }
-        color: "transparent"
+    Rectangle {
+        anchors.fill: parent
+        color: Theme.bg
+        border.width: 1
+        border.color: Theme.border
 
-        //  Without this the window starts below the bar's reserved strip,
-        //  and the card is then pushed a further barHeight down by its own
-        //  y - landing roughly two bars from the top. Ignore makes the
-        //  coordinates true screen coordinates, as in every other
-        //  full-screen overlay here.
-        exclusionMode: ExclusionMode.Ignore
-
-        //  Anywhere outside the card closes it.
-        MouseArea {
+        Flickable {
             anchors.fill: parent
-            onClicked: root.close()
-        }
+            anchors.margins: Config.popupPadding
+            contentHeight: body.implicitHeight
+            clip: true
+            interactive: contentHeight > height
+            boundsBehavior: Flickable.StopAtBounds
 
-        //  A PanelWindow is not an Item, so it has neither focus nor Keys.
-        //  An Item filling it carries both - the same arrangement
-        //  SessionMenu uses. No MouseArea here, so clicks fall through to
-        //  the one below it and to the card above.
-        Item {
-            id: keys
+            Column {
+                id: body
 
-            anchors.fill: parent
-            focus: true
+                width: parent.width
+                spacing: 0
 
-            Keys.onEscapePressed: root.back()
-            Keys.onUpPressed: root.step(-1)
-            Keys.onDownPressed: root.step(1)
-            Keys.onLeftPressed: root.back()
-            Keys.onRightPressed: root.descend(root.entries[root.selected])
-            Keys.onReturnPressed: root.activate(root.entries[root.selected])
-            Keys.onEnterPressed: root.activate(root.entries[root.selected])
-
-            //  Same letters as the launcher.
-            Keys.onPressed: event => {
-                if (event.modifiers & Qt.ControlModifier) {
-                    if (event.key === Qt.Key_J) { root.step(1); event.accepted = true; }
-                    else if (event.key === Qt.Key_K) { root.step(-1); event.accepted = true; }
-                }
-            }
-        }
-
-        Rectangle {
-            id: card
-
-            //  Clamped so a menu opened under the rightmost icon does not
-            //  run off the screen.
-            x: Math.round(Math.max(Config.trayMenuMargin,
-                   Math.min(root.anchorX,
-                            win.width - card.width - Config.trayMenuMargin)))
-            y: Config.barTop
-                ? Config.barHeight + Config.trayMenuGap
-                : win.height - Config.barHeight - Config.trayMenuGap - card.height
-
-            width: Math.max(Config.trayMenuMinWidth, body.implicitWidth + Config.popupPadding * 2)
-            height: Math.min(body.implicitHeight + Config.popupPadding * 2,
-                             win.height * 0.8)
-
-            color: Theme.bg
-            border.width: 1
-            border.color: Theme.border
-
-            //  The card itself must not close the menu.
-            MouseArea { anchors.fill: parent }
-
-            Flickable {
-                anchors.fill: parent
-                anchors.margins: Config.popupPadding
-                contentHeight: body.implicitHeight
-                clip: true
-                interactive: contentHeight > height
-                boundsBehavior: Flickable.StopAtBounds
-
-                Column {
-                    id: body
-
+                //  Only inside a submenu. A visible row says the way out
+                //  exists without having to guess at a key.
+                Rectangle {
+                    visible: root.depth > 1
                     width: parent.width
-                    spacing: 0
+                    height: Config.trayMenuRowHeight
+                    color: "transparent"
 
-                    //  Only shown inside a submenu. Escape and Left do the
-                    //  same thing, but a visible row says the way out
-                    //  exists without having to know that.
-                    Rectangle {
-                        visible: root.depth > 1
-                        width: parent.width
-                        height: Config.trayMenuRowHeight
-                        color: "transparent"
-
-                        MouseArea {
-                            anchors.fill: parent
-                            onClicked: root.back()
-                        }
-
-                        MonoText {
-                            x: Config.trayMenuPadding
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: "←  back"
-                            color: Theme.fgFaint
-                            font.pixelSize: Config.fontSmall
-                        }
-                    }
-
-                    Rectangle {
-                        visible: root.depth > 1
-                        width: parent.width
-                        height: 1
-                        color: Theme.border
-                    }
-
-                    Repeater {
-                        model: root.entries
-
-                        Item {
-                            id: row
-
-                            required property var modelData
-                            required property int index
-
-                            readonly property bool sep: row.modelData?.isSeparator ?? false
-                            readonly property bool usable: !row.sep
-                                && row.modelData?.enabled !== false
-
-                            width: parent.width
-                            height: row.sep ? Config.trayMenuSepHeight
-                                            : Config.trayMenuRowHeight
-
-                            Rectangle {
-                                visible: row.sep
-                                anchors.verticalCenter: parent.verticalCenter
-                                width: parent.width
-                                height: 1
-                                color: Theme.border
-                            }
-
-                            Rectangle {
-                                visible: !row.sep
-                                anchors.fill: parent
-                                color: row.index === root.selected && row.usable
-                                    ? Theme.fg
-                                    : "transparent"
-                            }
-
-                            MouseArea {
-                                anchors.fill: parent
-                                enabled: row.usable
-
-                                //  Keyboard owns the selection; see Launcher.
-                                onClicked: root.activate(row.modelData)
-                            }
-
-                            MonoText {
-                                visible: !row.sep
-                                x: Config.trayMenuPadding
-                                width: parent.width - Config.trayMenuPadding * 2
-                                    - (row.modelData?.hasChildren ? 16 : 0)
-                                anchors.verticalCenter: parent.verticalCenter
-                                elide: Text.ElideRight
-                                text: root.label(row.modelData)
-                                color: !row.usable ? Theme.fgFaint
-                                    : row.index === root.selected ? Theme.bg
-                                    : Theme.fg
-                            }
-
-                            MonoText {
-                                visible: !row.sep && (row.modelData?.hasChildren ?? false)
-                                anchors.right: parent.right
-                                anchors.rightMargin: Config.trayMenuPadding
-                                anchors.verticalCenter: parent.verticalCenter
-                                text: "›"
-                                color: row.index === root.selected ? Theme.bg : Theme.fgFaint
-                            }
-                        }
+                    MouseArea {
+                        anchors.fill: parent
+                        onClicked: root.back()
                     }
 
                     MonoText {
-                        visible: root.entries.length === 0
-                        width: parent.width
-                        height: Config.trayMenuRowHeight
                         x: Config.trayMenuPadding
-                        verticalAlignment: Text.AlignVCenter
-                        text: "no entries"
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: "\u2190  back"
                         color: Theme.fgFaint
                         font.pixelSize: Config.fontSmall
                     }
+                }
+
+                Rectangle {
+                    visible: root.depth > 1
+                    width: parent.width
+                    height: 1
+                    color: Theme.border
+                }
+
+                Repeater {
+                    model: root.entries
+
+                    Item {
+                        id: row
+
+                        required property var modelData
+                        required property int index
+
+                        readonly property bool sep: row.modelData?.isSeparator ?? false
+                        readonly property bool usable: !row.sep
+                            && row.modelData?.enabled !== false
+
+                        width: parent.width
+                        height: row.sep ? Config.trayMenuSepHeight
+                                        : Config.trayMenuRowHeight
+
+                        Rectangle {
+                            visible: row.sep
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: parent.width
+                            height: 1
+                            color: Theme.border
+                        }
+
+                        Rectangle {
+                            visible: !row.sep
+                            anchors.fill: parent
+                            color: hover.hovered && row.usable
+                                ? Theme.fg
+                                : "transparent"
+                        }
+
+                        HoverHandler { id: hover }
+
+                        MouseArea {
+                            anchors.fill: parent
+                            enabled: row.usable
+                            onClicked: root.activate(row.modelData)
+                        }
+
+                        MonoText {
+                            visible: !row.sep
+                            x: Config.trayMenuPadding
+                            width: parent.width - Config.trayMenuPadding * 2
+                                - (row.modelData?.hasChildren ? 16 : 0)
+                            anchors.verticalCenter: parent.verticalCenter
+                            elide: Text.ElideRight
+                            text: root.label(row.modelData)
+                            color: !row.usable ? Theme.fgFaint
+                                : hover.hovered ? Theme.bg
+                                : Theme.fg
+                        }
+
+                        MonoText {
+                            visible: !row.sep && (row.modelData?.hasChildren ?? false)
+                            anchors.right: parent.right
+                            anchors.rightMargin: Config.trayMenuPadding
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: "\u203a"
+                            color: hover.hovered ? Theme.bg : Theme.fgFaint
+                        }
+                    }
+                }
+
+                MonoText {
+                    visible: root.entries.length === 0
+                    width: parent.width
+                    height: Config.trayMenuRowHeight
+                    x: Config.trayMenuPadding
+                    verticalAlignment: Text.AlignVCenter
+                    text: "no entries"
+                    color: Theme.fgFaint
+                    font.pixelSize: Config.fontSmall
                 }
             }
         }

@@ -163,9 +163,8 @@ Row {
                     function showMenu(x: real, y: real): void {
                         if (!item.modelData.hasMenu)
                             return;
-                        const p = item.mapToItem(null, 0, 0);
                         root.menuOpened = true;
-                        trayMenu.open(item.modelData, p.x, root.barWindow?.screen ?? null);
+                        trayMenu.open(item.modelData, item);
                     }
 
                     IconImage {
