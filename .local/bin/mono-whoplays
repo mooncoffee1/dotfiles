@@ -1,0 +1,65 @@
+#!/usr/bin/env python3
+#
+#  Watches PipeWire output streams and reports what each one calls
+#  itself, so Config.dndMuteApps can be filled in with strings that
+#  actually match instead of guesses.
+#
+#    mono-whoplays [seconds]      default 30
+
+import json, subprocess, sys, time
+
+secs = int(sys.argv[1]) if len(sys.argv) > 1 else 30
+seen = {}
+
+print(f"  watching output streams for {secs}s.")
+print("  trigger a notification in each app: telegram, discord, whatsapp.")
+print("  play something too, so you can see whether it looks any different.\n")
+
+end = time.time() + secs
+while time.time() < end:
+    try:
+        dump = json.loads(subprocess.run(["pw-dump"], capture_output=True,
+                                         text=True, timeout=10).stdout)
+    except Exception as e:
+        print("  pw-dump failed:", e)
+        sys.exit(1)
+
+    for o in dump:
+        if o.get("type") != "PipeWire:Interface:Node":
+            continue
+        p = (o.get("info") or {}).get("props") or {}
+        if p.get("media.class") != "Stream/Output/Audio":
+            continue
+        name = p.get("application.name", "")
+        binary = p.get("application.process.binary", "")
+        role = p.get("media.role", "")
+        cat = p.get("media.category", "")
+        medianame = p.get("media.name", "")
+        key = (name, binary, role, cat, medianame)
+        if key not in seen:
+            seen[key] = time.strftime("%H:%M:%S")
+            tag = "ROLE=" + role if role else ("category=" + cat if cat else "no role tag")
+            print(f"  {seen[key]}  {tag}")
+            print(f"            application.name   {name!r}")
+            print(f"            process.binary     {binary!r}")
+            print(f"            media.name         {medianame!r}\n")
+    time.sleep(0.25)
+
+print("  ---")
+if not seen:
+    print("  nothing played. streams are short-lived; try again and")
+    print("  trigger the sounds while it is running.")
+    sys.exit(0)
+
+tagged   = [k for k in seen if k[2].lower() in ("event", "notification") or k[3].lower() == "event"]
+untagged = [k for k in seen if k not in tagged]
+
+print(f"  {len(tagged)} stream(s) tag themselves as alerts - DND already mutes these.")
+if untagged:
+    print(f"  {len(untagged)} do not. To have DND mute those, put a substring of")
+    print("  application.name or process.binary in Config.dndMuteApps:\n")
+    cand = sorted({(k[0] or k[1]).lower().split()[0] for k in untagged if (k[0] or k[1])})
+    print("    readonly property var dndMuteApps: " +
+          json.dumps([c for c in cand if c]).replace('"', '"'))
+    print("\n  remember this mutes those apps completely while DND is on,")
+    print("  calls included.")
