@@ -145,7 +145,15 @@ BarItem {
             Rectangle { width: parent.width; height: 1; color: Theme.border }
 
             InfoRow {
-                key: "Consumption"
+                //  sysfs power_now is a magnitude, not a signed flow: it
+                //  reads the same 16 W whether that is going into the
+                //  battery or out of it. The direction is only in the
+                //  state, so the label has to carry it - "Consumption"
+                //  while charging was describing the opposite of what was
+                //  happening.
+                key: Battery.charging ? "Charging at"
+                    : Battery.onBattery ? "Consumption"
+                    : "Battery flow"
                 value: Math.abs(PowerExtra.powerW > 0 ? PowerExtra.powerW
                     : Battery.changeRate).toFixed(1) + " W"
             }
