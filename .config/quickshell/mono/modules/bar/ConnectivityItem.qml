@@ -34,25 +34,39 @@ BarItem {
     //  meter permanently hidden rather than wrong. Both spellings are
     //  tried so a Quickshell version that renames it cannot break this
     //  the same quiet way twice.
-    readonly property int strength: {
+    //  0 to 1, or -1 when there is nothing to read.
+    //
+    //  Quickshell reports a fraction: 0.84 where nmcli says 85. Clamping
+    //  that into an int property truncated it to 0, which is why the meter
+    //  read empty on a strong signal. Both scales are accepted so a
+    //  version that switches to 0-100 cannot bring the bug back.
+    readonly property real strength: {
         const n = root.networks.find(x => x.connected);
         const s = n?.signalStrength ?? n?.strength;
-        return typeof s === "number" ? Math.max(0, Math.min(100, s)) : -1;
+        if (typeof s !== "number")
+            return -1;
+        const ratio = s > 1 ? s / 100 : s;
+        return Math.max(0, Math.min(1, ratio));
     }
+
+    readonly property int strengthPercent: Math.round(root.strength * 100)
 
     readonly property color strengthColor: {
         if (!Config.meterColorCoded)
             return Theme.fg;
-        if (root.strength >= 67)
+        if (root.strengthPercent >= 67)
             return Theme.good;
-        if (root.strength >= 34)
+        if (root.strengthPercent >= 34)
             return Theme.fg;
         return Theme.bad;
     }
 
+    //  name, not ssid. There is no ssid property on a WifiNetwork - that
+    //  read returned undefined, so the popup has been quietly falling back
+    //  to the word "connected" instead of showing the network.
     readonly property string ssid: {
         const n = root.networks.find(x => x.connected);
-        return n ? String(n.ssid ?? "") : "";
+        return n ? String(n.name ?? n.ssid ?? "") : "";
     }
 
     readonly property var btDevices: Array.from(Bluetooth.devices?.values ?? [])
@@ -116,8 +130,8 @@ BarItem {
             //  same, and one of them is a lie.
             SegmentMeter {
                 visible: root.strength >= 0
-                value: root.strength / 100
-                label: root.strength + "%"
+                value: root.strength
+                label: root.strengthPercent + "%"
                 widest: "100%"
                 fill: root.strengthColor
             }

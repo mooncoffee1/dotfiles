@@ -101,7 +101,8 @@ Singleton {
     //
     //  `ls /usr/share/sounds/freedesktop/stereo/` for the rest of the set.
     //  Set notifSound to "" for a silent desktop.
-    readonly property string notifSound: "/usr/share/sounds/freedesktop/stereo/message.oga"
+    readonly property string notifSound: Quickshell.env("HOME")
+        + "/.config/mono/sounds/notify.wav"
     readonly property string notifSoundCritical: "/usr/share/sounds/freedesktop/stereo/dialog-warning.oga"
 
     //  A burst of notifications is one event to the ear. Within this many
