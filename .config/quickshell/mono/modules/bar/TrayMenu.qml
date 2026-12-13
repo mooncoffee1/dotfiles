@@ -179,19 +179,32 @@ Scope {
             onClicked: root.close()
         }
 
-        Keys.onPressed: event => {
-            if (event.key === Qt.Key_Escape) { root.back(); event.accepted = true; }
-            else if (event.key === Qt.Key_Down) { root.step(1); event.accepted = true; }
-            else if (event.key === Qt.Key_Up) { root.step(-1); event.accepted = true; }
-            else if (event.key === Qt.Key_Right) {
-                root.descend(root.entries[root.selected]); event.accepted = true;
-            } else if (event.key === Qt.Key_Left) { root.back(); event.accepted = true; }
-            else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
-                root.activate(root.entries[root.selected]); event.accepted = true;
+        //  A PanelWindow is not an Item, so it has neither focus nor Keys.
+        //  An Item filling it carries both - the same arrangement
+        //  SessionMenu uses. No MouseArea here, so clicks fall through to
+        //  the one below it and to the card above.
+        Item {
+            id: keys
+
+            anchors.fill: parent
+            focus: true
+
+            Keys.onEscapePressed: root.back()
+            Keys.onUpPressed: root.step(-1)
+            Keys.onDownPressed: root.step(1)
+            Keys.onLeftPressed: root.back()
+            Keys.onRightPressed: root.descend(root.entries[root.selected])
+            Keys.onReturnPressed: root.activate(root.entries[root.selected])
+            Keys.onEnterPressed: root.activate(root.entries[root.selected])
+
+            //  Same letters as the launcher.
+            Keys.onPressed: event => {
+                if (event.modifiers & Qt.ControlModifier) {
+                    if (event.key === Qt.Key_J) { root.step(1); event.accepted = true; }
+                    else if (event.key === Qt.Key_K) { root.step(-1); event.accepted = true; }
+                }
             }
         }
-
-        focus: true
 
         Rectangle {
             id: card
