@@ -6,6 +6,7 @@
 
 import QtQuick
 import Quickshell
+import Quickshell.Io
 import Quickshell.Wayland
 import qs.config
 import qs.components
@@ -19,12 +20,48 @@ Scope {
 
     function start(): void {
         root.pending = "";
+        if (Config.screenshotFreeze)
+            freeze.running = true;
         root.active = true;
     }
 
     function cancel(): void {
         root.active = false;
         root.pending = "";
+        freeze.running = false;
+    }
+
+    //  The freeze is hyprpicker's, not grim's and not hyprshot's.
+    //
+    //  `hyprpicker -r -z` puts a still copy of the screen on a layer
+    //  above everything and holds it there, so the desktop stops moving
+    //  while you pick a region - and grim, capturing the compositor,
+    //  captures that still frame rather than whatever has changed since.
+    //
+    //  Which is why it has to outlive the capture. Killing it the moment
+    //  the overlay closes would hand grim the live screen back and the
+    //  shot would not match what you selected. It is stopped in shot's
+    //  onExited instead.
+    //
+    //  Not installed is not an error here: the process fails, nothing
+    //  freezes, and the screenshot still works exactly as before.
+    Process {
+        id: freeze
+        command: ["hyprpicker", "-r", "-z"]
+    }
+
+    Process {
+        id: shot
+
+        //  Bound live, so pending must not be cleared until this has
+        //  exited - clearing it on launch, as the old detached call did,
+        //  would rewrite the command out from under a running process.
+        command: ["mono-shot", "geometry", root.pending]
+
+        onExited: {
+            freeze.running = false;
+            root.pending = "";
+        }
     }
 
     function confirm(geometry: string): void {
@@ -42,6 +79,8 @@ Scope {
         shotTimer.restart();
     }
 
+    //  No freeze for a full-screen shot: there is nothing to select, so
+    //  nothing to hold still while you do it.
     function shootFullScreen(): void {
         Quickshell.execDetached(["mono-shot", "screen"]);
     }
@@ -52,10 +91,13 @@ Scope {
         interval: 160
 
         onTriggered: {
-            if (root.pending === "")
+            if (root.pending === "") {
+                freeze.running = false;
                 return;
-            Quickshell.execDetached(["mono-shot", "geometry", root.pending]);
-            root.pending = "";
+            }
+            //  A Process, not execDetached: the freeze has to be released
+            //  when the capture is done, and a detached one never says.
+            shot.running = true;
         }
     }
 

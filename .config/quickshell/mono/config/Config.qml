@@ -84,6 +84,11 @@ Singleton {
     //  the two cannot drift apart.
     readonly property int popupWidth: 300
 
+    //  Hold the screen still while picking a region. Needs hyprpicker
+    //  (`pacman -S hyprpicker`); without it nothing freezes and the
+    //  screenshot works as before.
+    readonly property bool screenshotFreeze: true
+
     //  ---- tray menu -------------------------------------------------------
     //  The app's own menu, drawn by the shell rather than handed to Qt.
     readonly property int trayMenuRowHeight: 22
