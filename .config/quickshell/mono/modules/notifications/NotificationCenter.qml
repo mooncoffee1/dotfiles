@@ -1,23 +1,26 @@
 //  mono :: control centre
 //
-//  The right-edge panel. It began as a notification list and is now the
-//  place the shell puts everything you reach for without leaving what
-//  you are doing: who you are, what is playing, four switches, what has
-//  arrived, and a calendar you can fold away.
+//  The right-edge panel: who you are, what is playing, four switches,
+//  what has arrived, and a calendar.
 //
 //  Toggled from the bar, or with: qs -c mono ipc call notifications toggle
 //
+//  The shape is fixed on purpose. The header, the player and the
+//  switches sit at the top and the calendar is pinned to the bottom,
+//  because things you reach for should be in the same place every time
+//  you open the panel. Only the notification feed between them scrolls,
+//  and it takes whatever room the calendar is not using.
+//
 //  Deliberately one panel, not a settings application. The things in
-//  here are the ones worth a click while you are mid-task; anything you
-//  would set once and forget belongs in Config.qml, where it can carry
-//  a comment saying why.
+//  here are worth a click while you are mid-task; anything you would set
+//  once and forget belongs in Config.qml, where it can carry a comment
+//  saying why.
 
 import QtQuick
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
 import Quickshell.Hyprland
-import Quickshell.Services.Notifications
 import Quickshell.Services.Mpris
 import Quickshell.Services.Pipewire
 import Quickshell.Networking
@@ -35,6 +38,8 @@ Scope {
     //  Folded or not, remembered between sessions.
     property bool calendarOpen: Prefs.bool("centreCalendar", false)
     property int monthOffset: 0
+
+    readonly property int pad: 16
 
     function toggle(): void {
         if (root.isOpen) root.close();
@@ -67,7 +72,7 @@ Scope {
     }
 
     //  Popups stand down while this is up: it covers the corner they
-    //  appear in, and the list below shows the same notification anyway.
+    //  appear in, and the feed below shows the same notification anyway.
     Binding {
         target: Notifs
         property: "centreOpen"
@@ -125,7 +130,7 @@ Scope {
             height: 54
 
             Column {
-                x: 16
+                x: root.pad
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: 1
 
@@ -137,7 +142,7 @@ Scope {
                 }
 
                 MonoText {
-                    width: win.width - 32
+                    width: win.width - root.pad * 2
                     clip: true
                     text: "=".repeat(200)
                     color: Theme.fgFaint
@@ -186,42 +191,54 @@ Scope {
             color: Theme.border
         }
 
-        //  ---- everything else scrolls ------------------------------------
-        Flickable {
-            id: flick
+        //  ---- the part that never moves ----------------------------------
+        Column {
+            id: fixedTop
 
             anchors.top: headerLine.bottom
+            anchors.topMargin: 14
             anchors.left: edge.right
+            anchors.leftMargin: root.pad
             anchors.right: parent.right
-            anchors.bottom: parent.bottom
-            contentHeight: body.implicitHeight + 24
-            boundsBehavior: Flickable.StopAtBounds
-            clip: true
+            anchors.rightMargin: root.pad + 4
+            spacing: 12
 
-            Column {
-                id: body
+            //  ---- what is playing ------------------------------------
+            Rectangle {
+                width: parent.width
+                implicitHeight: body.height + 22
+                height: implicitHeight
+                visible: centre.player !== null
+                color: "transparent"
+                border.width: 1
+                border.color: Theme.border
 
-                x: 16
-                y: 14
-                width: win.width - 36
-                spacing: 12
+                //  An Item rather than a Row: a positioner refuses to let
+                //  its children anchor, and these two want centring
+                //  against each other rather than both pinned to the top.
+                Item {
+                    id: body
 
-                //  ---- what is playing ------------------------------------
-                Rectangle {
-                    width: parent.width
-                    implicitHeight: media.implicitHeight + 22
-                    height: implicitHeight
-                    visible: centre.player !== null
-                    color: "transparent"
-                    border.width: 1
-                    border.color: Theme.border
+                    x: 11
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: parent.width - 22
+                    height: Math.max(vis.height, info.height)
+
+                    CentreVisualizer {
+                        id: vis
+
+                        anchors.left: parent.left
+                        anchors.verticalCenter: parent.verticalCenter
+                        running: root.isOpen && centre.playing
+                    }
 
                     Column {
-                        id: media
+                        id: info
 
-                        x: 12
-                        y: 11
-                        width: parent.width - 24
+                        anchors.left: vis.right
+                        anchors.leftMargin: 12
+                        anchors.right: parent.right
+                        anchors.verticalCenter: parent.verticalCenter
                         spacing: 4
 
                         Item {
@@ -231,15 +248,17 @@ Scope {
                             MonoText {
                                 id: who
 
-                                width: parent.width * 0.6
+                                width: parent.width - playState.width - 8
                                 elide: Text.ElideRight
-                                text: String(centre.player?.identity ?? "").toLowerCase()
+                                text: centre.identity.toLowerCase()
                                 color: Theme.fgDim
                                 font.pixelSize: Config.fontSmall
                                 font.letterSpacing: 1
                             }
 
                             MonoText {
+                                id: playState
+
                                 anchors.right: parent.right
                                 anchors.verticalCenter: parent.verticalCenter
                                 text: centre.playing ? "playing" : "paused"
@@ -251,26 +270,56 @@ Scope {
                         MonoText {
                             width: parent.width
                             elide: Text.ElideRight
-                            text: String(centre.player?.trackTitle ?? "")
+                            text: centre.cleanTitle
                             color: Theme.fg
                         }
 
                         MonoText {
                             width: parent.width
                             elide: Text.ElideRight
-                            text: String(centre.player?.trackArtist ?? "")
+                            text: centre.trackArtist
                             color: Theme.fgFaint
                             font.pixelSize: Config.fontSmall
                             visible: text !== ""
                         }
 
-                        SegmentMeter {
+                        //  Elapsed on the left, the bar between, total on
+                        //  the right - both ends fixed so the bar is the
+                        //  only thing that moves as the track plays.
+                        Item {
                             width: parent.width
+                            height: elapsed.implicitHeight
                             visible: centre.hasProgress
-                            value: centre.hasProgress
-                                ? centre.player.position / centre.player.length : 0
-                            label: centre.hasProgress ? centre.clock(centre.player.position) : ""
-                            widest: "8:88:88"
+
+                            MonoText {
+                                id: elapsed
+
+                                anchors.left: parent.left
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: centre.clock(centre.player?.position ?? 0)
+                                color: Theme.fgDim
+                                font.pixelSize: Config.fontSmall
+                            }
+
+                            MonoText {
+                                id: total
+
+                                anchors.right: parent.right
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: centre.clock(centre.player?.length ?? 0)
+                                color: Theme.fgDim
+                                font.pixelSize: Config.fontSmall
+                            }
+
+                            SegmentMeter {
+                                anchors.left: elapsed.right
+                                anchors.leftMargin: 8
+                                anchors.right: total.left
+                                anchors.rightMargin: 8
+                                anchors.verticalCenter: parent.verticalCenter
+                                value: centre.hasProgress
+                                    ? centre.player.position / centre.player.length : 0
+                            }
                         }
 
                         Row {
@@ -285,78 +334,114 @@ Scope {
                             }
 
                             Action { label: ">|"; onActivated: centre.player?.next() }
-                            Action { label: "raise"; onActivated: centre.player?.raise() }
+                            Action { label: "open"; onActivated: centre.player?.raise() }
                         }
                     }
                 }
+            }
 
-                //  ---- four switches --------------------------------------
-                Grid {
-                    width: parent.width
-                    columns: 2
-                    spacing: 8
+            //  ---- four switches --------------------------------------
+            Grid {
+                width: parent.width
+                columns: 2
+                spacing: 8
 
-                    CentreTile {
-                        width: (body.width - 8) / 2
-                        caption: "network"
-                        state_: centre.wifiOn ? centre.ssid !== "" ? centre.ssid : "on" : "off"
-                        on: centre.wifiOn
-                        hint: "click on/off  ·  right nmtui"
+                CentreTile {
+                    width: (fixedTop.width - 8) / 2
+                    caption: "network"
+                    state_: centre.wifiOn ? centre.ssid !== "" ? centre.ssid : "on" : "off"
+                    on: centre.wifiOn
+                    hint: "click on/off · right nmtui"
 
-                        onClicked: centre.toggleWifi()
-                        onRightClicked: Quickshell.execDetached([Config.terminal, "-e", "nmtui"])
-                    }
-
-                    CentreTile {
-                        width: (body.width - 8) / 2
-                        caption: "bluetooth"
-                        state_: centre.btOn ? centre.btDevices + " linked" : "off"
-                        on: centre.btOn
-                        hint: "click on/off"
-
-                        onClicked: centre.toggleBt()
-                    }
-
-                    CentreTile {
-                        width: (body.width - 8) / 2
-                        caption: "volume"
-                        state_: Audio.muted ? "muted" : Audio.percent + "%"
-                        on: !Audio.muted && Audio.ready
-                        warn: Audio.muted
-                        hint: "click mute  ·  right device"
-
-                        onClicked: Audio.toggleMute()
-                        onRightClicked: centre.pickDevice(true)
-                    }
-
-                    CentreTile {
-                        width: (body.width - 8) / 2
-                        caption: "microphone"
-                        state_: Audio.micMuted ? "muted" : Audio.micPercent + "%"
-                        on: !Audio.micMuted && Audio.micReady
-                        warn: Audio.micMuted
-                        hint: "click mute  ·  right device"
-
-                        onClicked: Audio.toggleMicMute()
-                        onRightClicked: centre.pickDevice(false)
-                    }
+                    onClicked: centre.toggleWifi()
+                    onRightClicked: Quickshell.execDetached([Config.terminal, "-e", "nmtui"])
                 }
 
-                VolumeControl {
-                    width: parent.width
-                    value: Audio.volume
-                    label: Audio.muted ? "mute" : Audio.percent + "%"
-                    fill: Audio.muted && Config.meterColorCoded ? Theme.bad : Theme.fg
+                CentreTile {
+                    width: (fixedTop.width - 8) / 2
+                    caption: "bluetooth"
+                    state_: centre.btOn ? centre.btDevices + " linked" : "off"
+                    on: centre.btOn
+                    hint: "click on/off"
 
-                    onAdjusted: v => Audio.setVolume(v)
-                    onToggled: Audio.toggleMute()
+                    onClicked: centre.toggleBt()
                 }
 
-                //  ---- what arrived ---------------------------------------
-                SectionHead {
-                    text: "notifications"
-                    trailing: Notifs.hasHistory ? String(Notifs.history.length) : ""
+                CentreTile {
+                    width: (fixedTop.width - 8) / 2
+                    caption: "volume"
+                    state_: Audio.muted ? "muted" : Audio.percent + "%"
+                    on: !Audio.muted && Audio.ready
+                    warn: Audio.muted
+                    hint: "click mute · right device"
+
+                    onClicked: Audio.toggleMute()
+                    onRightClicked: centre.pickDevice(true)
                 }
+
+                CentreTile {
+                    width: (fixedTop.width - 8) / 2
+                    caption: "microphone"
+                    state_: Audio.micMuted ? "muted" : Audio.micPercent + "%"
+                    on: !Audio.micMuted && Audio.micReady
+                    warn: Audio.micMuted
+                    hint: "click mute · right device"
+
+                    onClicked: Audio.toggleMicMute()
+                    onRightClicked: centre.pickDevice(false)
+                }
+            }
+
+            VolumeControl {
+                width: parent.width
+                value: Audio.volume
+                label: Audio.muted ? "mute" : Audio.percent + "%"
+                fill: Audio.muted && Config.meterColorCoded ? Theme.bad : Theme.fg
+
+                onAdjusted: v => Audio.setVolume(v)
+                onToggled: Audio.toggleMute()
+            }
+        }
+
+        //  ---- what arrived ------------------------------------------------
+        SectionHead {
+            id: feedHead
+
+            anchors.top: fixedTop.bottom
+            anchors.topMargin: 14
+            anchors.left: edge.right
+            anchors.leftMargin: root.pad
+            anchors.right: parent.right
+            anchors.rightMargin: root.pad + 4
+
+            text: "notifications"
+            trailing: Notifs.hasHistory ? String(Notifs.history.length) : ""
+        }
+
+        //  The feed takes whatever is left between the switches and the
+        //  calendar, so folding the calendar away gives its room to the
+        //  notifications rather than leaving a gap.
+        Flickable {
+            id: feed
+
+            anchors.top: feedHead.bottom
+            anchors.topMargin: 8
+            anchors.bottom: calendar.top
+            anchors.bottomMargin: 12
+            anchors.left: edge.right
+            anchors.leftMargin: root.pad
+            anchors.right: parent.right
+            anchors.rightMargin: root.pad + 4
+
+            contentHeight: feedBody.implicitHeight
+            boundsBehavior: Flickable.StopAtBounds
+            clip: true
+
+            Column {
+                id: feedBody
+
+                width: feed.width
+                spacing: 0
 
                 MonoText {
                     text: "nothing yet"
@@ -367,7 +452,7 @@ Scope {
 
                 Rectangle {
                     width: parent.width
-                    height: 28
+                    height: Notifs.dnd ? 28 : 0
                     visible: Notifs.dnd
                     color: Theme.surface
 
@@ -379,79 +464,13 @@ Scope {
                     }
                 }
 
-                Column {
-                    width: parent.width
-                    spacing: 0
-
-                    Repeater {
-                        model: ScriptModel {
-                            values: Notifs.history
-                            objectProp: "key"
-                        }
-
-                        CentreNotification {}
-                    }
-                }
-
-                //  ---- the calendar, folded or not -------------------------
-                SectionHead {
-                    id: calHead
-
-                    text: "calendar"
-                    trailing: root.calendarOpen ? "hide" : "show"
-                    trailingColor: calFold.containsMouse ? Theme.fg : Theme.fgFaint
-
-                    MouseArea {
-                        id: calFold
-
-                        anchors.fill: parent
-                        hoverEnabled: true
-
-                        //  Remembered, so it comes back the way you left it.
-                        onClicked: {
-                            root.calendarOpen = !root.calendarOpen;
-                            Prefs.set("centreCalendar", root.calendarOpen);
-                        }
-                    }
-                }
-
-                Column {
-                    width: parent.width
-                    spacing: 6
-                    visible: root.calendarOpen
-
-                    Item {
-                        width: parent.width
-                        height: 22
-
-                        MonoText {
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: Qt.formatDateTime(centre.shownMonth, "MMMM yyyy").toLowerCase()
-                            color: Theme.fgDim
-                        }
-
-                        Row {
-                            anchors.right: parent.right
-                            anchors.verticalCenter: parent.verticalCenter
-                            spacing: 6
-
-                            Action { label: "<"; onActivated: root.monthOffset -= 1 }
-
-                            Action {
-                                label: "today"
-                                dim: root.monthOffset === 0
-                                onActivated: root.monthOffset = 0
-                            }
-
-                            Action { label: ">"; onActivated: root.monthOffset += 1 }
-                        }
+                Repeater {
+                    model: ScriptModel {
+                        values: Notifs.history
+                        objectProp: "key"
                     }
 
-                    MonthGrid {
-                        width: parent.width
-                        month: centre.shownMonth
-                        today: centre.now
-                    }
+                    CentreNotification {}
                 }
             }
         }
@@ -459,11 +478,77 @@ Scope {
         ScrollRail {
             anchors.right: parent.right
             anchors.rightMargin: 4
-            anchors.top: headerLine.bottom
-            anchors.topMargin: 8
+            anchors.top: feed.top
+            anchors.bottom: feed.bottom
+            target: feed
+        }
+
+        //  ---- the calendar, pinned to the bottom ---------------------------
+        Column {
+            id: calendar
+
             anchors.bottom: parent.bottom
-            anchors.bottomMargin: 8
-            target: flick
+            anchors.bottomMargin: 14
+            anchors.left: edge.right
+            anchors.leftMargin: root.pad
+            anchors.right: parent.right
+            anchors.rightMargin: root.pad + 4
+            spacing: 6
+
+            SectionHead {
+                width: parent.width
+                text: "calendar"
+                trailing: root.calendarOpen ? "hide" : "show"
+                trailingColor: fold.containsMouse ? Theme.fg : Theme.fgFaint
+
+                MouseArea {
+                    id: fold
+
+                    anchors.fill: parent
+                    hoverEnabled: true
+
+                    //  Remembered, so it comes back the way you left it.
+                    onClicked: {
+                        root.calendarOpen = !root.calendarOpen;
+                        Prefs.set("centreCalendar", root.calendarOpen);
+                    }
+                }
+            }
+
+            Item {
+                width: parent.width
+                height: 22
+                visible: root.calendarOpen
+
+                MonoText {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: Qt.formatDateTime(centre.shownMonth, "MMMM yyyy").toLowerCase()
+                    color: Theme.fgDim
+                }
+
+                Row {
+                    anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: 6
+
+                    Action { label: "<"; onActivated: root.monthOffset -= 1 }
+
+                    Action {
+                        label: "today"
+                        dim: root.monthOffset === 0
+                        onActivated: root.monthOffset = 0
+                    }
+
+                    Action { label: ">"; onActivated: root.monthOffset += 1 }
+                }
+            }
+
+            MonthGrid {
+                width: parent.width
+                visible: root.calendarOpen
+                month: centre.shownMonth
+                today: centre.now
+            }
         }
 
         ChoiceOverlay {
@@ -489,7 +574,7 @@ Scope {
 
         //  The clock only runs while the panel is open, and only to the
         //  minute: the calendar needs today's date, nothing needs seconds.
-        readonly property var now: clock.date
+        readonly property var now: wallClock.date
         readonly property var shownMonth: {
             const d = new Date(centre.now);
             d.setDate(1);
@@ -508,21 +593,40 @@ Scope {
         }
         readonly property bool playing: centre.player?.playbackState === MprisPlaybackState.Playing
 
-        //  Some players report a length of LLONG_MAX, which would read as
-        //  a bar stuck at zero for three hundred millennia.
-        readonly property bool hasProgress: {
-            const p = centre.player;
-            const len = p?.length ?? 0;
-            return (p?.lengthSupported ?? false) && len > 0 && len < 86400000000;
+        readonly property string identity: String(centre.player?.identity ?? "").trim()
+        readonly property string trackArtist: String(centre.player?.trackArtist ?? "").trim()
+
+        //  Browser players hand over the tab title verbatim, which carries
+        //  two bits of noise worth nothing: the unread-count prefix and a
+        //  site suffix the window title already shows you.
+        readonly property string cleanTitle: {
+            let title = String(centre.player?.trackTitle ?? "").trim();
+            title = title.replace(/^\(\d+\)\s*/, "");
+            title = title.replace(/\s+[-–—]\s+(YouTube|SoundCloud|Spotify)$/i, "");
+            return title.trim();
         }
 
-        function clock(us: real): string {
-            const total = Math.max(0, Math.floor(us / 1000000));
-            const m = Math.floor(total / 60);
-            const s = total % 60;
-            const h = Math.floor(m / 60);
-            const pad = n => (n < 10 ? "0" + n : String(n));
-            return h > 0 ? h + ":" + pad(m % 60) + ":" + pad(s) : m + ":" + pad(s);
+        //  Two separate ways length lies. With lengthSupported false,
+        //  `length` returns `position` instead, so a meter would read full
+        //  for ever; and some players publish mpris:length as LLONG_MAX,
+        //  which arrives as about 9.2e12. Anything over a day is not a
+        //  track. Both values are seconds, not microseconds.
+        readonly property bool hasProgress: {
+            const p = centre.player;
+            if (!p || !p.lengthSupported || !p.positionSupported)
+                return false;
+            const len = Number(p.length) || 0;
+            return len > 0 && len < 86400;
+        }
+
+        function clock(sec: real): string {
+            if (!(sec >= 0))
+                return "0:00";
+            const s = Math.floor(sec % 60);
+            const m = Math.floor(sec / 60) % 60;
+            const h = Math.floor(sec / 3600);
+            const mm = h > 0 ? String(m).padStart(2, "0") : String(m);
+            return (h > 0 ? h + ":" : "") + mm + ":" + String(s).padStart(2, "0");
         }
 
         readonly property bool nmAvailable: Networking.backend === NetworkBackendType.NetworkManager
@@ -594,7 +698,7 @@ Scope {
     }
 
     SystemClock {
-        id: clock
+        id: wallClock
 
         enabled: root.isOpen
         precision: SystemClock.Minutes
@@ -606,8 +710,9 @@ Scope {
         objects: root.isOpen ? centre.allNodes : []
     }
 
-    //  MPRIS never pushes position, so it is polled - only while the
-    //  panel is open, only while something is actually playing.
+    //  MPRIS never pushes position - reading it gives the current value,
+    //  but nothing says it moved. So poll, and only while someone is
+    //  looking: the panel open, the track playing.
     Timer {
         interval: 1000
         repeat: true
