@@ -129,15 +129,6 @@ hl.layer_rule({
 })
 
 hl.layer_rule({
-    name  = "screenshot-above-freeze",
-    match = { namespace = "^mono-screenshot$" },
-
-    --  hyprpicker's frozen copy is also an overlay layer, and it maps
-    --  after this one - so without an explicit order it covers the
-    --  selector it is supposed to sit behind.
-    order = 10,
-})
-hl.layer_rule({
     name  = "notification-centre",
     match = { namespace = "^mono-notification-centre$" },
 
