@@ -34,7 +34,11 @@ Singleton {
     //  Until then everything here lasts until the next reload.
     property bool wired: false
 
-    function eval(lua: string): void {
+    //  Not eval(). That is a reserved identifier in JavaScript, and QML
+    //  refuses it as a method name outright - "Illegal method name" - which
+    //  takes the whole singleton down, and every singleton that imports it
+    //  with it, and then the bar, and then the shell.
+    function run(lua: string): void {
         Quickshell.execDetached(["hyprctl", "eval", lua]);
     }
 
@@ -61,7 +65,7 @@ Singleton {
             parts.push("disabled = " + (opts.disabled ? "true" : "false"));
 
         const body = "{ " + parts.join(", ") + " }";
-        root.eval("hl.monitor(" + body + ")");
+        root.run("hl.monitor(" + body + ")");
 
         const next = Object.assign({}, root.rules);
         next[output] = body;
@@ -103,7 +107,7 @@ Singleton {
             body = "{ " + name + " = " + body + " }";
         }
         const lua = "hl.config(" + body + ")";
-        root.eval(lua);
+        root.run(lua);
 
         const next = Object.assign({}, root.rules);
         next["config:" + path] = lua;
