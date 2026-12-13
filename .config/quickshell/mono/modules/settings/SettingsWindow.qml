@@ -42,8 +42,8 @@ Scope {
     readonly property var pages: [
         { "id": "overview",      "label": "overview",      "file": "OverviewPage.qml" },
         { "id": "audio",         "label": "audio",         "file": "AudioPage.qml" },
-        { "id": "network",       "label": "network",       "file": "" },
-        { "id": "bluetooth",     "label": "bluetooth",     "file": "" },
+        { "id": "network",       "label": "network",       "file": "NetworkPage.qml" },
+        { "id": "bluetooth",     "label": "bluetooth",     "file": "BluetoothPage.qml" },
         { "id": "display",       "label": "display",       "file": "" },
         { "id": "power",         "label": "power",         "file": "" },
         { "id": "input",         "label": "input",         "file": "" },
