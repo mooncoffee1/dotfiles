@@ -14,6 +14,9 @@ M.apps = require("settings")
 local bin = '"$HOME"/.local/bin/'
 
 M.cmd = {
+    power_mode   = "qs -c mono ipc call power cycle",
+    hz_toggle    = bin .. "mono-hz toggle",
+    night_light  = "qs -c mono ipc call nightlight toggle",
     launcher     = "qs -c mono ipc call launcher toggle",
     lock         = "qs -c mono ipc call lock lock",
     session_menu = "qs -c mono ipc call session menu",
