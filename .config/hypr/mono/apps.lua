@@ -39,6 +39,8 @@ M.cmd = {
 
     shot_region = bin .. "mono-shot region",
     shot_screen = bin .. "mono-shot screen",
+
+    edit_config = "code ~/.config/hypr/"
 }
 
 return M
