@@ -22,6 +22,11 @@ Item {
     id: page
 
     property var current: ({})
+
+    //  Nothing on this page means anything until the probe answers, and
+    //  a warning drawn in red against values that are simply not read
+    //  yet looks exactly like a page full of errors.
+    property bool probed: false
     property var themes: []
     property var icons: []
     property var cursors: []
@@ -33,7 +38,10 @@ Item {
     Component.onCompleted: probe.running = true
 
     function value(key: string, fallback: string): string {
-        const v = String(page.current[key] ?? "").trim();
+        const raw = page.current[key];
+        if (raw === undefined || raw === null)
+            return fallback;
+        const v = String(raw).trim();
         return v !== "" && v !== "''" ? v : fallback;
     }
 
@@ -87,6 +95,7 @@ Item {
             id: probeOut
 
             onStreamFinished: {
+                page.probed = true;
                 const cur = ({});
                 const themes = [];
                 const icons = [];
@@ -187,7 +196,9 @@ Item {
             "qtstyle": [page.qtStyles, page.value("qtstyle", ""), "qt style"],
             "qtcolors": [page.qtSchemes, page.value("qtcolors", ""), "qt colour scheme"],
             "font": [page.families, String(page.value("font", "").replace(/ \d+$/, "")), "interface font"],
-            "mono": [page.families, String(page.value("mono", "").replace(/ \d+$/, "")), "monospace font"]
+            "mono": [page.families, String(page.value("mono", "").replace(/ \d+$/, "")), "monospace font"],
+            "shellfont": [page.families, Config.fontFamily, "shell interface font"],
+            "shellmono": [page.families, Config.fontMono, "shell monospace font"]
         });
         const entry = lists[kind];
         if (!entry)
@@ -365,13 +376,102 @@ Item {
                     onActivated: page.openPicker("mono")
                 }
 
-                InfoRow { key: "shell"; value: Config.fontFamily + "  \u00b7  " + Config.fontMono }
+            }
+
+            SectionHead {
+                text: "shell"
+                trailing: Prefs.has("fontFamily") || Prefs.has("fontMono")
+                    || Prefs.has("fontSize") ? "changed" : ""
+            }
+
+            Column {
+                width: parent.width
+                spacing: 0
+
+                ChoiceRow {
+                    caption: "interface"
+                    current: Config.fontFamily
+                    count: page.families.length
+                    onActivated: page.openPicker("shellfont")
+                }
+
+                ChoiceRow {
+                    caption: "monospace"
+                    current: Config.fontMono
+                    count: page.families.length
+                    onActivated: page.openPicker("shellmono")
+                }
+            }
+
+            Item {
+                width: parent.width
+                height: 28
+
+                MonoText {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: "size"
+                    color: Theme.fgFaint
+                    font.pixelSize: Config.fontSmall
+                }
+
+                Row {
+                    anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: 6
+
+                    Action {
+                        label: "-"
+                        //  The small size follows the main one, a point
+                        //  behind, so one control does both.
+                        onActivated: {
+                            const n = Math.max(8, Config.fontSize - 1);
+                            Prefs.set("fontSize", n);
+                            Prefs.set("fontSmall", Math.max(7, n - 1));
+                        }
+                    }
+
+                    Rectangle {
+                        width: 54
+                        height: 22
+                        color: "transparent"
+                        border.width: 1
+                        border.color: Theme.border
+
+                        MonoText {
+                            anchors.centerIn: parent
+                            text: Config.fontSize + "px"
+                            color: Theme.fg
+                            font.pixelSize: Config.fontSmall
+                        }
+                    }
+
+                    Action {
+                        label: "+"
+                        onActivated: {
+                            const n = Math.min(22, Config.fontSize + 1);
+                            Prefs.set("fontSize", n);
+                            Prefs.set("fontSmall", Math.max(7, n - 1));
+                        }
+                    }
+
+                    Action {
+                        label: "reset"
+                        dim: !(Prefs.has("fontFamily") || Prefs.has("fontMono")
+                            || Prefs.has("fontSize") || Prefs.has("fontSmall"))
+                        onActivated: {
+                            Prefs.clear("fontFamily");
+                            Prefs.clear("fontMono");
+                            Prefs.clear("fontSize");
+                            Prefs.clear("fontSmall");
+                        }
+                    }
+                }
             }
 
             MonoText {
                 width: parent.width
                 wrapMode: Text.Wrap
-                text: "the shell's own fonts live in Config.qml - they are part of the theme, not a setting"
+                text: "the shell redraws as you change these"
                 color: Theme.fgFaint
                 font.pixelSize: Config.fontSmall
             }
@@ -402,6 +502,9 @@ Item {
             MonoText {
                 width: parent.width
                 wrapMode: Text.Wrap
+                //  Only once there is an answer. Before that this was a
+                //  red warning about a value nobody had read yet.
+                visible: page.probed
                 text: page.value("qt", "unset") === "unset"
                     ? "QT_QPA_PLATFORMTHEME is not set, so qt applications ignore these - set it to qt6ct in your hyprland env"
                     : "only the one line is rewritten, so whatever else qt6ct keeps in there stays"
@@ -449,6 +552,10 @@ Item {
                 page.apply("font-name", "gtk-font-name", v + size(page.value("font", "11")));
             else if (page.picking === "mono")
                 page.apply("monospace-font-name", "gtk-font-name", v + size(page.value("mono", "11")));
+            else if (page.picking === "shellfont")
+                Prefs.set("fontFamily", v);
+            else if (page.picking === "shellmono")
+                Prefs.set("fontMono", v);
         }
     }
 }

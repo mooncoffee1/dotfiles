@@ -65,6 +65,13 @@ Singleton {
     Process {
         id: battery
 
+        //  Read once at startup rather than only when asked. Nothing on
+        //  screen depends on it being deferred, and every other way of
+        //  triggering it has now failed to produce a reading at least
+        //  once. This is the pattern SysInfo's sensor finder uses, and
+        //  that one demonstrably works - the cpu temperature reads.
+        running: true
+
         //  Two kinds of battery exist in sysfs and this only knew about
         //  one. Laptops that report ENERGY expose energy_full in
         //  microwatt-hours; laptops that report CHARGE expose charge_full

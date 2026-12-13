@@ -287,7 +287,10 @@ PopupWindow {
                         MonoText {
                             visible: !row.sep
                             x: Config.trayMenuPadding
-                            width: parent.width - Config.trayMenuPadding
+                            //  Twice: once for the inset on the left and
+                            //  once for the gap on the right. Subtracting
+                            //  it only once left the text flush.
+                            width: parent.width - Config.trayMenuPadding * 2
                                 - (row.modelData?.hasChildren ? 14 : 0)
                             anchors.verticalCenter: parent.verticalCenter
                             elide: Text.ElideRight

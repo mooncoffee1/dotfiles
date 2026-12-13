@@ -39,37 +39,84 @@ Item {
         if (id === "")
             return "not set";
         const entry = page.entryFor(id);
-        return entry ? String(entry.name) : id.replace(/\.desktop$/, "");
+        return entry ? String(entry.name) : String(id).replace(".desktop", "");
     }
 
+    //  Every .desktop in the three directories the spec names, read
+    //  directly rather than through DesktopEntries.
+    //
+    //  DesktopEntries is a launcher list: it answers "what can I start
+    //  from a menu". A MIME handler is a different question - swayimg is
+    //  a perfectly good image handler and is not meant to sit in an
+    //  applications menu, so it was never in that list at all. Dropping
+    //  the NoDisplay filter could not help, because the entry was
+    //  missing upstream of the filter.
+    property var apps: []
+
     function entryFor(id: string): var {
-        const want = String(id).replace(/\.desktop$/, "").toLowerCase();
-        const all = DesktopEntries.applications?.values ?? [];
-        for (let i = 0; i < all.length; i++) {
-            if (String(all[i].id).replace(/\.desktop$/, "").toLowerCase() === want)
-                return all[i];
+        const want = String(id).replace(".desktop", "");
+        for (let i = 0; i < page.apps.length; i++) {
+            if (String(page.apps[i].id).replace(".desktop", "") === want)
+                return page.apps[i];
         }
         return null;
     }
 
+    Process {
+        id: listApps
+
+        running: true
+
+        command: ["sh", "-c",
+            'for d in /usr/share/applications /usr/local/share/applications '
+          + '"$HOME/.local/share/applications"; do [ -d "$d" ] || continue; '
+          + 'for f in "$d"/*.desktop; do [ -f "$f" ] || continue; '
+          + 'n=$(grep -m1 "^Name=" "$f" 2>/dev/null | cut -d= -f2-); '
+          + '[ -n "$n" ] || n="${f##*/}"; '
+          + 'h=$(grep -c "^NoDisplay=true" "$f" 2>/dev/null); '
+          + 'printf "%s\t%s\t%s\n" "${f##*/}" "$n" "$h"; done; done']
+
+        stdout: StdioCollector {
+            id: listOut
+
+            onStreamFinished: {
+                const seen = ({});
+                const lines = String(listOut.text).split("\n");
+                for (let i = 0; i < lines.length; i++) {
+                    const f = lines[i].split("\t");
+                    if (f.length < 2 || f[0] === "")
+                        continue;
+                    //  A user's own copy in ~/.local shadows the system
+                    //  one and is read last, so last wins.
+                    seen[f[0]] = {
+                        "id": f[0],
+                        "name": f[1],
+                        "hidden": String(f[2] ?? "0").trim() !== "0"
+                    };
+                }
+                const out = [];
+                for (const key of Object.keys(seen))
+                    out.push(seen[key]);
+                out.sort((a, b) => String(a.name).localeCompare(String(b.name)));
+                page.apps = out;
+            }
+        }
+    }
+
     function openPicker(role): void {
         const current = String(page.defaults[role.types[0]] ?? "");
-        const all = DesktopEntries.applications?.values ?? [];
         const out = [];
-        for (let i = 0; i < all.length; i++) {
-            const e = all[i];
-            if (!e)
-                continue;
+        for (let i = 0; i < page.apps.length; i++) {
+            const e = page.apps[i];
             out.push({
                 "label": String(e.name),
-                //  Worth saying: it will not be in your launcher.
-                "detail": e.noDisplay ? "not in menus" : "",
-                "current": String(e.id).replace(/\.desktop$/, "")
-                    === current.replace(/\.desktop$/, ""),
+                //  Worth saying: it will not be in your launcher either.
+                "detail": e.hidden ? "not in menus" : "",
+                "current": String(e.id).replace(".desktop", "")
+                    === current.replace(".desktop", ""),
                 "value": String(e.id)
             });
         }
-        out.sort((a, b) => String(a.label).localeCompare(String(b.label)));
 
         page.picking = JSON.stringify(role.types);
         chooser.title = "what opens " + role.label;
@@ -86,7 +133,7 @@ Item {
         }
         if (types.length === 0)
             return;
-        const id = String(desktopId).replace(/\.desktop$/, "") + ".desktop";
+        const id = String(desktopId).replace(".desktop", "") + ".desktop";
         //  One call, every type: xdg-mime takes a list.
         const args = ["xdg-mime", "default", id].concat(types);
         Quickshell.execDetached(args);

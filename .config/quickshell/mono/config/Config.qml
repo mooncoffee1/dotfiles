@@ -16,16 +16,16 @@ Singleton {
     //  ---- type -------------------------------------------------------
     //  Any installed font family. Inter is the default;
     //  nothing in this shell depends on icon glyphs.
-    readonly property string fontFamily: "Inter"
-    readonly property int fontSize: 12
-    readonly property int fontSmall: 11
+    readonly property string fontFamily: Prefs.text("fontFamily", "Inter")
+    readonly property int fontSize: Prefs.int("fontSize", 12)
+    readonly property int fontSmall: Prefs.int("fontSmall", 11)
     readonly property int fontWeight: Font.Medium
     readonly property real fontSpacing: 0.4
     //  For anything drawn out of characters rather than set as text: in
     //  Inter the '=' and '-' advances differ, so a text meter would shift
     //  its closing bracket as it filled. "monospace" always resolves
     //  through fontconfig; name a family here if you want a specific one.
-    readonly property string fontMono: "monospace"
+    readonly property string fontMono: Prefs.text("fontMono", "monospace")
 
     //  ---- bar --------------------------------------------------------
     // Native KDE Connect tray indicator starts with the session.
@@ -94,7 +94,8 @@ Singleton {
     readonly property int trayMenuRowHeight: 22
     readonly property int trayMenuSepHeight: 9
     //  Rows sit flush with the heading, as popup content does.
-    readonly property int trayMenuPadding: 0
+    //  Was 0, which pressed the label against both edges of the row.
+    readonly property int trayMenuPadding: 10
     readonly property int trayMenuWidth: 240
     //  Flush with the bar, the way a hover popup sits. BarPopup anchors
     //  straight to its item's edge, so anything above 0 reads as detached.
