@@ -67,20 +67,24 @@ Singleton {
     //  Disturb is on, because they give no way to tell their alert sound
     //  apart from anything else they play. Empty by default: adding
     //  Telegram here silences its ding and its video calls alike.
-    function matchesMutedApp(props): bool {
-        const apps = Config.dndMuteApps ?? [];
-        if (apps.length === 0)
+    function matchesApp(props, apps): bool {
+        const list = apps ?? [];
+        if (list.length === 0)
             return false;
         const name = String(props["application.name"] ?? "").toLowerCase();
         const binary = String(props["application.process.binary"] ?? "").toLowerCase();
-        for (let i = 0; i < apps.length; i++) {
-            const want = String(apps[i]).toLowerCase();
+        for (let i = 0; i < list.length; i++) {
+            const want = String(list[i]).toLowerCase();
             if (want === "")
                 continue;
             if (name.indexOf(want) >= 0 || binary.indexOf(want) >= 0)
                 return true;
         }
         return false;
+    }
+
+    function matchesMutedApp(props): bool {
+        return root.matchesApp(props, Config.dndMuteApps);
     }
 
     readonly property var eventNodes: {
@@ -91,6 +95,18 @@ Singleton {
             if (!n || !n.isStream)
                 continue;
             const props = n.properties ?? {};
+
+            //  Inverted mode. Nothing has to be recognised: every stream
+            //  is silenced unless it is on the allow list, so an app that
+            //  tags nothing and that nobody listed is still caught. This
+            //  is the only mode that is actually global - the two below
+            //  can only mute what they can identify.
+            if (Config.dndSoundMode === "global") {
+                if (!root.matchesApp(props, Config.dndAllowApps))
+                    out.push(n);
+                continue;
+            }
+
             //  Compared lowercase on purpose. The PulseAudio convention,
             //  which libcanberra and paplay both follow, is a lowercase
             //  "event"; some senders use "Event" or "Notification". The
@@ -104,6 +120,7 @@ Singleton {
             }
             if (root.matchesMutedApp(props))
                 out.push(n);
+            continue;
         }
         return out;
     }

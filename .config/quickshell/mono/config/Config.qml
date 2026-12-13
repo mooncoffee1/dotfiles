@@ -149,6 +149,26 @@ Singleton {
     //  sounds are muted. Example: ["telegram", "discord"]
     readonly property var dndMuteApps: []
 
+    //  Which streams Do Not Disturb silences.
+    //
+    //    "role"    only streams that tag themselves as alerts. Correct,
+    //              and useless against anything that tags nothing.
+    //    "apps"    the above plus whatever is named in dndMuteApps.
+    //              The default, and identical to "role" while that list
+    //              is empty.
+    //    "global"  everything except what is named in dndAllowApps.
+    //
+    //  "global" is the only one that catches an app you have not thought
+    //  of, because it does not have to recognise anything - silence is
+    //  the default and the allow list is the exception. The cost is that
+    //  it is literal: while DND is on, an app you forgot to allow is
+    //  silent, music included.
+    readonly property string dndSoundMode: "apps"
+
+    //  Only consulted when dndSoundMode is "global". Same substring match
+    //  as dndMuteApps, against application.name and the process binary.
+    readonly property var dndAllowApps: []
+
     //  ---- brightness ------------------------------------------------------
     //  Watch udev so brightness changed outside the shell (brightnessctl in
     //  a terminal, a vendor hotkey) is reflected in the bar. Event driven,
