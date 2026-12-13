@@ -120,7 +120,7 @@ hl.bind("XF86KbdBrightnessDown",            hl.dsp.exec_cmd(cmd.kbd_down), { loc
 --  The settings window is an ordinary window rather than an
 --  overlay, so this toggles it instead of opening another one.
 
-hl.bind(mod .. " + comma", hl.dsp.exec_cmd("qs -c mono ipc call settings toggle"),
+hl.bind(mod .. " + M", hl.dsp.exec_cmd("qs -c mono ipc call settings toggle"),
     { description = "Settings" })
 
 hl.bind(ctrl .. " + comma", hl.dsp.exec_cmd("qs -c mono ipc call settings page system"),
