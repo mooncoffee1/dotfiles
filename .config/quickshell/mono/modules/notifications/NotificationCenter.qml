@@ -47,6 +47,16 @@ Scope {
         onCleared: root.close()
     }
 
+    //  Bound rather than set in open() and close(), so the flag cannot be
+    //  left raised by a path that closes the centre some other way - the
+    //  overlay escape hatch, a reload, anything added later. A stuck flag
+    //  here means no notification popups at all, with nothing to see.
+    Binding {
+        target: Notifs
+        property: "centreOpen"
+        value: root.isOpen
+    }
+
     PanelWindow {
         id: win
 
@@ -246,7 +256,14 @@ Scope {
             anchors.bottom: parent.bottom
             anchors.leftMargin: 1
             clip: true
-            model: Notifs.history
+            //  Handing a ListView a plain array rebuilds every row and
+            //  snaps the view back to the top, so a notification arriving
+            //  while you read an older one yanked the list out from under
+            //  you. ScriptModel diffs it and keeps the scroll position.
+            model: ScriptModel {
+                values: Notifs.history
+                objectProp: "key"
+            }
             boundsBehavior: Flickable.StopAtBounds
 
             delegate: Item {
@@ -274,7 +291,7 @@ Scope {
                         MonoText {
                             id: appLabel
 
-                            text: (entry.modelData?.appName ?? "").toUpperCase()
+                            text: (entry.modelData?.appName ?? "").toLowerCase()
                             color: entry.critical ? Theme.urgent : Theme.fgFaint
                             font.pixelSize: Config.fontSmall
                             font.letterSpacing: 1

@@ -39,14 +39,14 @@ BarItem {
             spacing: 5
 
             MonoText {
-                text: "ANIMATIONS"
+                text: "animations"
                 color: Theme.fgDim
                 font.pixelSize: Config.fontSmall
                 font.letterSpacing: 1
             }
 
             MonoText {
-                text: "Off"
+                text: "off"
                 color: Theme.fg
             }
 

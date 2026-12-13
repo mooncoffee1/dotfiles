@@ -43,7 +43,9 @@ Variants {
         //  column. Older ones get pushed away from the corner.
         readonly property var shown: (Notifs.list?.values ?? []).slice(-Config.notifMaxVisible)
 
-        visible: win.shown.length > 0 && win.isFocusedScreen && !Notifs.dnd
+        //  Not while the centre is open. It covers this corner, and the
+        //  same notification is already at the top of its list.
+        visible: win.shown.length > 0 && win.isFocusedScreen && !Notifs.dnd && !Notifs.centreOpen
 
         WlrLayershell.namespace: "mono-notifications"
         WlrLayershell.layer: WlrLayer.Top
@@ -134,7 +136,7 @@ Variants {
 
             Repeater {
                 model: ScriptModel {
-                    values: win.isFocusedScreen && !Notifs.dnd ? win.shown : []
+                    values: win.isFocusedScreen && !Notifs.dnd && !Notifs.centreOpen ? win.shown : []
                     objectProp: "id"
                 }
 

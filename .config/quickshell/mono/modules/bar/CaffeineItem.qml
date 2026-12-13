@@ -30,14 +30,14 @@ BarItem {
             spacing: 5
 
             MonoText {
-                text: "IDLE"
+                text: "idle"
                 color: Theme.fgDim
                 font.pixelSize: Config.fontSmall
                 font.letterSpacing: 1
             }
 
             MonoText {
-                text: Caffeine.active ? "Stay awake" : "Idle allowed"
+                text: Caffeine.active ? "stay awake" : "idle allowed"
                 color: Theme.fg
             }
 

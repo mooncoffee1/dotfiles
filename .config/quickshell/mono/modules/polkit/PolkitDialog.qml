@@ -250,9 +250,9 @@ Scope {
                     x: 20; y: 20
                     width: parent.width - 40
                     spacing: 12
-                    MonoText { text: "AUTHENTICATION"; color: Theme.fgDim; font.pixelSize: Config.fontSmall }
+                    MonoText { text: "authentication"; color: Theme.fgDim; font.pixelSize: Config.fontSmall }
                     Rectangle { width: parent.width; height: 1; color: Theme.border }
-                    MonoText { text: "Authentication required"; font.pixelSize: Config.fontSize + 5; width: parent.width; wrapMode: Text.Wrap }
+                    MonoText { text: "authentication required"; font.pixelSize: Config.fontSize + 5; width: parent.width; wrapMode: Text.Wrap }
                     MonoText {
                         width: parent.width
                         text: root.flow ? root.flow.message : ""
@@ -339,13 +339,13 @@ Scope {
                             width: (parent.width - 8) / 2; height: 36
                             color: cancelMouse.containsMouse ? Theme.surface : Theme.bg
                             border.width: 1; border.color: Theme.border
-                            MonoText { anchors.centerIn: parent; text: "Cancel"; color: Theme.fgDim }
+                            MonoText { anchors.centerIn: parent; text: "cancel"; color: Theme.fgDim }
                             MouseArea { id: cancelMouse; anchors.fill: parent; hoverEnabled: true; onClicked: root.cancel() }
                         }
                         Rectangle {
                             width: (parent.width - 8) / 2; height: 36
                             color: root.responseRequired && !root.submitting ? Theme.fg : Theme.surface
-                            MonoText { anchors.centerIn: parent; text: root.submitting ? "Waiting…" : "Authenticate"; color: root.responseRequired && !root.submitting ? Theme.bg : Theme.fgDim }
+                            MonoText { anchors.centerIn: parent; text: root.submitting ? "waiting…" : "authenticate"; color: root.responseRequired && !root.submitting ? Theme.bg : Theme.fgDim }
                             MouseArea { anchors.fill: parent; enabled: root.responseRequired && !root.submitting; onClicked: root.submit() }
                         }
                     }

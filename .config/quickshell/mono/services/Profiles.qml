@@ -21,10 +21,10 @@ Singleton {
     //  does not order sibling re-evaluation - reading one from the other's
     //  change handler is how the OSD ended up a step behind.
     function labelFor(value: int): string {
-        if (!available) return "POWER PROFILES UNAVAILABLE";
-        if (value === PowerProfile.PowerSaver) return "POWER SAVER";
-        if (value === PowerProfile.Performance) return "PERFORMANCE";
-        return "BALANCED";
+        if (!available) return "power profiles unavailable";
+        if (value === PowerProfile.PowerSaver) return "power saver";
+        if (value === PowerProfile.Performance) return "performance";
+        return "balanced";
     }
 
     //  Three letters, in the same register as VOL and BRI beside it. The

@@ -25,10 +25,21 @@ Singleton {
     //  Do Not Disturb. shell.qml also mutes event sounds while this is on.
     property bool dnd: false
 
+    //  True while the notification centre is on screen. Popups stand down
+    //  while it is open: the centre lists everything the moment it lands,
+    //  so a card floating over it is the same text twice, sitting on top
+    //  of the list you opened to read.
+    property bool centreOpen: false
+
     //  Newest first. Plain objects, so they survive the notification being
     //  closed: { appName, summary, body, urgency, time }
     property var history: []
     property int unread: 0
+
+    //  A key of its own for every history entry. The centre models the
+    //  list by that key rather than by array position, so an arrival does
+    //  not rebuild the rows you are reading.
+    property int historySeq: 0
 
     readonly property bool hasHistory: root.history.length > 0
 
@@ -125,7 +136,9 @@ Singleton {
     }
 
     function record(n): void {
+        root.historySeq = root.historySeq + 1;
         const entry = {
+            "key": root.historySeq,
             "appName": String(n.appName ?? ""),
             "summary": String(n.summary ?? ""),
             "body": String(n.body ?? ""),
@@ -135,7 +148,8 @@ Singleton {
         const next = root.history.slice();
         next.unshift(entry);
         root.history = next.slice(0, Config.notifHistoryMax);
-        root.unread = root.unread + 1;
+        //  Nothing is unread while you are looking at the list.
+        root.unread = root.centreOpen ? 0 : root.unread + 1;
     }
 
     NotificationServer {

@@ -41,7 +41,7 @@ BarItem {
             spacing: 5
 
             MonoText {
-                text: "POWER PROFILE"
+                text: "power profile"
                 color: Theme.fgDim
                 font.pixelSize: Config.fontSmall
                 font.letterSpacing: 1

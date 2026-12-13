@@ -33,7 +33,7 @@ BarItem {
             spacing: 5
 
             MonoText {
-                text: "VOLUME"
+                text: "volume"
                 color: Theme.fgDim
                 font.pixelSize: Config.fontSmall
                 font.letterSpacing: 1

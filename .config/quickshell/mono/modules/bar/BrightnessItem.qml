@@ -36,7 +36,7 @@ BarItem {
             spacing: 5
 
             MonoText {
-                text: "DISPLAY"
+                text: "display"
                 color: Theme.fgDim
                 font.pixelSize: Config.fontSmall
                 font.letterSpacing: 1

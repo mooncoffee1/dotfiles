@@ -60,7 +60,7 @@ Scope {
             onRead: line => {
                 const value = Number(String(line).trim());
                 if (String(line).trim() !== "" && Number.isFinite(value) && value >= 0 && value <= 100)
-                    root.popup("KEYBOARD BACKLIGHT", value / 100, true);
+                    root.popup("keyboard backlight", value / 100, true);
             }
         }
         stderr: SplitParser { onRead: line => console.warn(line) }
@@ -78,7 +78,7 @@ Scope {
         property int brightness: Brightness.percent
         property int profile: Profiles.current
         property bool caffeine: Caffeine.active
-        onCaffeineChanged: root.popup(caffeine ? "CAFFEINE ON" : "CAFFEINE OFF", 0, false)
+        onCaffeineChanged: root.popup(caffeine ? "caffeine on" : "caffeine off", 0, false)
 
         //  Name the profile from the value that just arrived, not from
         //  Profiles.label - that binding may not have re-evaluated yet.
@@ -114,18 +114,18 @@ Scope {
         onVolumeChanged: {
             if (watch.switching)
                 return;
-            root.popup(Audio.muted ? "MUTED" : "VOLUME", Audio.volume, true);
+            root.popup(Audio.muted ? "muted" : "volume", Audio.volume, true);
         }
 
         onMutedChanged: {
             if (watch.switching)
                 return;
-            root.popup(Audio.muted ? "MUTED" : "VOLUME", Audio.volume, true);
+            root.popup(Audio.muted ? "muted" : "volume", Audio.volume, true);
         }
-        onMicMutedChanged: root.popup(Audio.micMuted ? "MIC MUTED" : "MIC ON", Audio.micVolume, false)
+        onMicMutedChanged: root.popup(Audio.micMuted ? "mic muted" : "mic on", Audio.micVolume, false)
         onBrightnessChanged: {
             if (Brightness.available)
-                root.popup("BRIGHTNESS", Brightness.percent / 100, true);
+                root.popup("brightness", Brightness.percent / 100, true);
         }
     }
 

@@ -434,14 +434,14 @@ ShellRoot {
     IpcHandler {
         target: "keyboardBacklight"
         function display(percent: int): void {
-            osd.popup("KEYBOARD BACKLIGHT", Math.max(0, Math.min(100, percent)) / 100, true);
+            osd.popup("keyboard backlight", Math.max(0, Math.min(100, percent)) / 100, true);
         }
     }
 
     IpcHandler {
         target: "refreshRate"
         function display(hz: int): void {
-            osd.popup(hz + " HZ", 0, false);
+            osd.popup(hz + " hz", 0, false);
         }
     }
 

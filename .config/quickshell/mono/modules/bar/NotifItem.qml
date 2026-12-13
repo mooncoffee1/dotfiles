@@ -67,7 +67,7 @@ BarItem {
             spacing: 5
 
             MonoText {
-                text: "NOTIFICATIONS"
+                text: "notifications"
                 color: Theme.fgDim
                 font.pixelSize: Config.fontSmall
                 font.letterSpacing: 1
@@ -77,7 +77,7 @@ BarItem {
                 text: {
                     if (Notifs.unread === 0)
                         return "nothing waiting";
-                    return Notifs.unread + (Notifs.unread === 1 ? " waiting" : " waiting");
+                    return Notifs.unread + " waiting";
                 }
                 color: Theme.fg
             }

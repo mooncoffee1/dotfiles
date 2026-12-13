@@ -95,7 +95,7 @@ Rectangle {
 
         MonoText {
             width: parent.width
-            text: (root.modelData?.appName ?? "").toUpperCase()
+            text: (root.modelData?.appName ?? "").toLowerCase()
             color: Theme.fgFaint
             font.pixelSize: Config.fontSmall
             font.letterSpacing: 1

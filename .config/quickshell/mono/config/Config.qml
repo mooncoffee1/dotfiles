@@ -222,7 +222,7 @@ Singleton {
     readonly property var batteryAlertLevels: [
         {
             "at": 30,
-            "label": "Battery",
+            "label": "battery",
             "urgency": "normal",
             "sound": false,
             "brightness": 0,
@@ -230,7 +230,7 @@ Singleton {
         },
         {
             "at": 20,
-            "label": "Battery low",
+            "label": "battery low",
             "urgency": "critical",
             "sound": false,
             "brightness": 35,
@@ -238,7 +238,7 @@ Singleton {
         },
         {
             "at": 10,
-            "label": "Battery critical",
+            "label": "battery critical",
             "urgency": "critical",
             "sound": true,
             "brightness": 10,

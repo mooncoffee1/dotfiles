@@ -86,7 +86,7 @@ Scope {
         //  how bad that is, and the threshold it tripped goes in the body -
         //  a title reading "Battery at 30%" while the body said 26% was just
         //  telling you two different numbers.
-        const title = String(level.label ?? "Battery") + " " + pct + "%";
+        const title = String(level.label ?? "battery") + " " + pct + "%";
 
         const parts = ["below " + Number(level.at) + "%"];
         if (left !== "")

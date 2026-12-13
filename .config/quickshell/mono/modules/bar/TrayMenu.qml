@@ -116,7 +116,7 @@ PopupWindow {
             return;
         root.anchorItem = anchor;
         root.trayItem = item;
-        root.heading = String(item.title ?? item.id ?? "menu").toUpperCase();
+        root.heading = String(item.title ?? item.id ?? "menu").toLowerCase();
         root.ready = false;
         root.stack = [item.menu];
         leave.stop();

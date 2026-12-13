@@ -108,7 +108,7 @@ BarItem {
             spacing: 5
 
             MonoText {
-                text: "NETWORK"
+                text: "network"
                 color: Theme.fgDim
                 font.pixelSize: Config.fontSmall
                 font.letterSpacing: 1
@@ -143,7 +143,7 @@ BarItem {
             Rectangle { width: parent.width; height: 1; color: Theme.border }
 
             MonoText {
-                text: root.btOn ? "BLUETOOTH" : "BLUETOOTH  ·  off"
+                text: root.btOn ? "bluetooth" : "bluetooth  ·  off"
                 color: Theme.fgDim
                 font.pixelSize: Config.fontSmall
                 font.letterSpacing: 1

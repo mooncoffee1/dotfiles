@@ -116,7 +116,7 @@ BarItem {
             spacing: 5
 
             MonoText {
-                text: "POWER MANAGEMENT"
+                text: "power management"
                 color: Theme.fgDim
                 font.pixelSize: Config.fontSmall
                 font.letterSpacing: 1
@@ -131,8 +131,7 @@ BarItem {
 
             MonoText {
                 text: {
-                    const state = Battery.stateText.charAt(0).toUpperCase()
-                        + Battery.stateText.slice(1);
+                    const state = Battery.stateText;
                     if (Battery.remaining === "")
                         return state;
                     return state + " / " + Battery.remaining
@@ -151,15 +150,15 @@ BarItem {
                 //  state, so the label has to carry it - "Consumption"
                 //  while charging was describing the opposite of what was
                 //  happening.
-                key: Battery.charging ? "Charging at"
-                    : Battery.onBattery ? "Consumption"
-                    : "Battery flow"
+                key: Battery.charging ? "charging at"
+                    : Battery.onBattery ? "consumption"
+                    : "battery flow"
                 value: Math.abs(PowerExtra.powerW > 0 ? PowerExtra.powerW
                     : Battery.changeRate).toFixed(1) + " W"
             }
 
             InfoRow {
-                key: "Battery health"
+                key: "battery health"
                 value: PowerExtra.healthPercent > 0
                     ? PowerExtra.healthPercent.toFixed(1) + "%" : "unknown"
             }
