@@ -25,10 +25,18 @@ BarItem {
     readonly property bool connected: networks.some(n => n.connected)
 
     //  Signal strength of the network actually in use, 0-100, or -1 when
-    //  nothing is connected. NetworkManager reports this per access point.
+    //  there is nothing to read.
+    //
+    //  signalStrength, not strength. The base Network type has no strength
+    //  at all - it lives on WifiNetwork, which is what a Wifi device's
+    //  networks model actually contains. Reading the wrong one returns
+    //  undefined, which fails every comparison silently and leaves the
+    //  meter permanently hidden rather than wrong. Both spellings are
+    //  tried so a Quickshell version that renames it cannot break this
+    //  the same quiet way twice.
     readonly property int strength: {
         const n = root.networks.find(x => x.connected);
-        const s = n?.strength;
+        const s = n?.signalStrength ?? n?.strength;
         return typeof s === "number" ? Math.max(0, Math.min(100, s)) : -1;
     }
 
