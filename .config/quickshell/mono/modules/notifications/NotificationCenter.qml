@@ -296,7 +296,7 @@ Scope {
                     columns: 2
                     spacing: 8
 
-                    Toggle {
+                    CentreTile {
                         width: (body.width - 8) / 2
                         caption: "network"
                         state_: centre.wifiOn ? centre.ssid !== "" ? centre.ssid : "on" : "off"
@@ -307,7 +307,7 @@ Scope {
                         onRightClicked: Quickshell.execDetached([Config.terminal, "-e", "nmtui"])
                     }
 
-                    Toggle {
+                    CentreTile {
                         width: (body.width - 8) / 2
                         caption: "bluetooth"
                         state_: centre.btOn ? centre.btDevices + " linked" : "off"
@@ -317,7 +317,7 @@ Scope {
                         onClicked: centre.toggleBt()
                     }
 
-                    Toggle {
+                    CentreTile {
                         width: (body.width - 8) / 2
                         caption: "volume"
                         state_: Audio.muted ? "muted" : Audio.percent + "%"
@@ -329,7 +329,7 @@ Scope {
                         onRightClicked: centre.pickDevice(true)
                     }
 
-                    Toggle {
+                    CentreTile {
                         width: (body.width - 8) / 2
                         caption: "microphone"
                         state_: Audio.micMuted ? "muted" : Audio.micPercent + "%"
@@ -389,7 +389,7 @@ Scope {
                             objectProp: "key"
                         }
 
-                        NotificationRow {}
+                        CentreNotification {}
                     }
                 }
 
@@ -476,165 +476,6 @@ Scope {
                     Pipewire.preferredDefaultAudioSink = value;
                 else
                     Pipewire.preferredDefaultAudioSource = value;
-            }
-        }
-    }
-
-    //  ---- one switch tile ------------------------------------------------
-    component Toggle: Rectangle {
-        id: tile
-
-        property string caption: ""
-        property string state_: ""
-        property string hint: ""
-        property bool on: false
-        property bool warn: false
-
-        signal clicked
-        signal rightClicked
-
-        implicitHeight: 46
-        height: implicitHeight
-        color: press.containsMouse ? Theme.surface : "transparent"
-        border.width: 1
-        border.color: tile.warn && Config.meterColorCoded ? Theme.bad
-            : tile.on ? Theme.fg : Theme.border
-
-        Column {
-            x: 10
-            anchors.verticalCenter: parent.verticalCenter
-            width: parent.width - 20
-            spacing: 1
-
-            MonoText {
-                width: parent.width
-                elide: Text.ElideRight
-                text: tile.caption
-                color: tile.on ? Theme.fg : Theme.fgDim
-                font.pixelSize: Config.fontSmall
-                font.letterSpacing: 1
-            }
-
-            MonoText {
-                width: parent.width
-                elide: Text.ElideRight
-                text: press.containsMouse && tile.hint !== "" ? tile.hint : tile.state_
-                color: tile.warn && Config.meterColorCoded ? Theme.bad : Theme.fgFaint
-                font.pixelSize: Config.fontSmall
-            }
-        }
-
-        MouseArea {
-            id: press
-
-            anchors.fill: parent
-            hoverEnabled: true
-            acceptedButtons: Qt.LeftButton | Qt.RightButton
-
-            onClicked: mouse => {
-                if (mouse.button === Qt.RightButton)
-                    tile.rightClicked();
-                else
-                    tile.clicked();
-            }
-        }
-    }
-
-    //  ---- one history row -------------------------------------------------
-    component NotificationRow: Item {
-        id: entry
-
-        required property var modelData
-
-        readonly property bool critical: (entry.modelData?.urgency ?? NotificationUrgency.Normal)
-            === NotificationUrgency.Critical
-        readonly property bool actionable: Notifs.actionable[String(entry.modelData?.id ?? "")] === true
-
-        width: parent ? parent.width : 0
-        height: entryBody.implicitHeight + 18
-
-        Rectangle {
-            anchors.fill: parent
-            color: entryMouse.containsMouse ? Theme.surface : "transparent"
-        }
-
-        Column {
-            id: entryBody
-
-            y: 8
-            width: parent.width
-            spacing: 2
-
-            Item {
-                width: parent.width
-                height: appLabel.implicitHeight
-
-                MonoText {
-                    id: appLabel
-
-                    width: parent.width - 60
-                    elide: Text.ElideRight
-                    text: (entry.modelData?.appName ?? "").toLowerCase()
-                    color: entry.critical ? Theme.urgent
-                        : entry.actionable ? Theme.fgDim : Theme.fgFaint
-                    font.pixelSize: Config.fontSmall
-                    font.letterSpacing: 1
-                }
-
-                MonoText {
-                    anchors.right: parent.right
-                    text: Qt.formatDateTime(new Date(entry.modelData?.time ?? 0), "HH:mm")
-                    color: Theme.fgFaint
-                    font.pixelSize: Config.fontSmall
-                }
-            }
-
-            MonoText {
-                width: parent.width
-                text: entry.modelData?.summary ?? ""
-                color: Theme.fg
-                wrapMode: Text.Wrap
-                maximumLineCount: 2
-                elide: Text.ElideRight
-                visible: text !== ""
-            }
-
-            MonoText {
-                width: parent.width
-                text: entry.modelData?.body ?? ""
-                color: Theme.fgDim
-                font.pixelSize: Config.fontSmall
-                wrapMode: Text.Wrap
-                maximumLineCount: 3
-                elide: Text.ElideRight
-                textFormat: Text.StyledText
-                visible: text !== ""
-            }
-        }
-
-        Rectangle {
-            anchors.bottom: parent.bottom
-            width: parent.width
-            height: 1
-            color: Theme.border
-        }
-
-        MouseArea {
-            id: entryMouse
-
-            anchors.fill: parent
-            hoverEnabled: true
-            acceptedButtons: Qt.LeftButton | Qt.RightButton
-            cursorShape: entry.actionable ? Qt.PointingHandCursor : Qt.ArrowCursor
-
-            onClicked: mouse => {
-                const key = entry.modelData?.key;
-                if (mouse.button === Qt.RightButton) {
-                    Notifs.forget(key);
-                    return;
-                }
-                if (Notifs.activateId(entry.modelData?.id))
-                    Notifs.forget(key);
             }
         }
     }
