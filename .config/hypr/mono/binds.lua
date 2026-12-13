@@ -73,7 +73,7 @@ hl.bind("XF86Launch1",                      hl.dsp.exec_cmd(cmd.power_mode), { d
 hl.bind("XF86PowerOff",                     hl.dsp.exec_cmd(cmd.session_menu), { description = "Session menu (power button)" })
 hl.bind(mod .. " + Escape",                 hl.dsp.exec_cmd(cmd.session_menu), { description = "Session menu" })
 hl.bind(mod ..  " + L",                     hl.dsp.exec_cmd(cmd.lock),         { description = "Lock now" })
-hl.bind(shift .. " + M",                    hl.dsp.exit(),                    { description = "Exit Hyprland" })
+--hl.bind(shift .. " + M",                    hl.dsp.exit(),                    { description = "Exit Hyprland" })
 hl.bind(shift .. " + Return",               hl.dsp.exec_cmd(cmd.edit_config),           { description = "Reload config" })
 
 ----------------------------------------------------------------- shell UI --
