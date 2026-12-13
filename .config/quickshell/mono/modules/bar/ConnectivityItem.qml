@@ -108,7 +108,7 @@ BarItem {
             spacing: 5
 
             MonoText {
-                text: "CONNECTIVITY"
+                text: "NETWORK"
                 color: Theme.fgDim
                 font.pixelSize: Config.fontSmall
                 font.letterSpacing: 1
@@ -138,25 +138,68 @@ BarItem {
                 fill: root.strengthColor
             }
 
+            //  Same rule as the rest of the popups: one line, full width,
+            //  so the eye has a place to stop between the two halves.
+            Rectangle { width: parent.width; height: 1; color: Theme.border }
+
             MonoText {
-                text: "bluetooth " + (root.btOn ? "on" : "off")
+                text: root.btOn ? "BLUETOOTH" : "BLUETOOTH  ·  off"
                 color: Theme.fgDim
+                font.pixelSize: Config.fontSmall
+                font.letterSpacing: 1
+            }
+
+            MonoText {
+                visible: root.btOn && root.btDevices.length === 0
+                text: "nothing connected"
+                color: Theme.fgFaint
                 font.pixelSize: Config.fontSmall
             }
 
             Repeater {
                 model: root.btDevices
 
-                MonoText {
+                Column {
+                    id: dev
+
                     required property var modelData
 
-                    text: "  " + String(modelData?.name ?? "device")
-                    width: parent.width
-                    elide: Text.ElideRight
-                    color: Theme.fgFaint
-                    font.pixelSize: Config.fontSmall
+                    //  Headphones and controllers report a battery level;
+                    //  a keyboard or a speaker often does not. Scale is
+                    //  read rather than assumed - the wifi meter spent an
+                    //  evening showing 0% because 0.84 was clamped into an
+                    //  int. -1 means there is nothing to show.
+                    readonly property real batt: {
+                        const b = dev.modelData?.battery;
+                        if (typeof b !== "number" || b < 0)
+                            return -1;
+                        const r = b > 1 ? b / 100 : b;
+                        return Math.max(0, Math.min(1, r));
+                    }
+
+                    width: parent ? parent.width : 0
+                    spacing: 4
+
+                    MonoText {
+                        text: String(dev.modelData?.name ?? "device")
+                        width: parent.width
+                        elide: Text.ElideRight
+                        color: Theme.fg
+                    }
+
+                    SegmentMeter {
+                        visible: dev.batt >= 0
+                        value: dev.batt
+                        label: Math.round(dev.batt * 100) + "%"
+                        widest: "100%"
+                        fill: !Config.meterColorCoded ? Theme.fg
+                            : dev.batt <= 0.2 ? Theme.bad
+                            : Theme.fg
+                    }
                 }
             }
+
+            Rectangle { width: parent.width; height: 1; color: Theme.border }
 
             MonoText {
                 text: root.hasBlueman
