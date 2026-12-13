@@ -1,15 +1,17 @@
 //  mono :: control centre, the artwork square
 //
 //  A monochrome text shell has nowhere to put album art, so the square
-//  beside the track gets a beamed pair of notes drawn in text. It is
-//  symmetric and sits with equal padding on both sides, which a single
-//  note never manages.
+//  beside the track gets something of its own: columns that move while
+//  the music plays.
 //
-//  While something is playing the pair floats up and down a row. The
-//  timer runs only while `running` is true, and the centre ties that to
-//  being open AND playing, so a closed panel costs nothing: no timer, no
-//  wakeups, no frames drawn for a window nobody can see. Paused, it
-//  settles in the middle and dims.
+//  It is not listening to the audio. Nothing in this shell taps the
+//  stream and a real spectrum would mean decoding one, so each column is
+//  two sine waves at frequencies that do not divide evenly - near enough
+//  to motion, and it never settles into a loop you can see.
+//
+//  The timer runs only while `running` is true. The centre ties that to
+//  being open AND something playing, so a closed panel costs nothing:
+//  no timer, no wakeups, no frames drawn for a window nobody can see.
 
 import QtQuick
 import qs.config
@@ -20,17 +22,8 @@ Rectangle {
 
     property bool running: false
 
-    //  Five rows of art floating inside seven, so there is a row of
-    //  travel above and below the resting position.
-    readonly property var note: [
-        "  ______  ",
-        " |      | ",
-        " |      | ",
-        " |      | ",
-        "(o)    (o)"
-    ]
-    readonly property int rows: 7
-    readonly property string blank: "          "
+    readonly property int columns: 5
+    readonly property int rows: 5
 
     property real phase: 0
     property var lines: []
@@ -41,17 +34,28 @@ Rectangle {
     border.width: 1
     border.color: Theme.border
 
+    //  One frame: a height per column, then the rows drawn top-down. A
+    //  column of height h fills the bottom h rows, so a row is lit when
+    //  the height reaches that far up.
     function step(): void {
-        const drift = root.running ? Math.round(1 + Math.sin(root.phase)) : 1;
+        const heights = [];
+        for (let i = 0; i < root.columns; i++) {
+            const a = Math.sin(root.phase * 0.9 + i * 1.1);
+            const b = Math.sin(root.phase * 1.7 + i * 2.3);
+            const v = (a * 0.6 + b * 0.4 + 1) / 2;
+            heights.push(Math.max(1, Math.min(root.rows, Math.round(v * root.rows))));
+        }
+
         const out = [];
         for (let r = 0; r < root.rows; r++) {
-            const i = r - drift;
-            out.push(i >= 0 && i < root.note.length ? root.note[i] : root.blank);
+            const cells = [];
+            for (let i = 0; i < root.columns; i++)
+                cells.push(heights[i] >= root.rows - r ? "##" : "  ");
+            out.push(cells.join(" "));
         }
         root.lines = out;
     }
 
-    onRunningChanged: root.step()
     Component.onCompleted: root.step()
 
     Column {
@@ -66,7 +70,7 @@ Rectangle {
             MonoText {
                 required property int index
 
-                text: root.lines[index] ?? root.blank
+                text: root.lines[index] ?? ""
                 color: root.running ? Theme.fg : Theme.fgDim
                 font.family: Config.fontMono
                 font.pixelSize: Config.fontSmall
@@ -77,11 +81,11 @@ Rectangle {
 
     Timer {
         running: root.running
-        interval: 160
+        interval: 90
         repeat: true
 
         onTriggered: {
-            root.phase += 0.25;
+            root.phase += 0.12;
             root.step();
         }
     }

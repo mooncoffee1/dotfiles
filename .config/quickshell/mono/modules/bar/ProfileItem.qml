@@ -43,15 +43,20 @@ BarItem {
         Column {
             id: popupBody
 
-            //  Set by the longest line that carries its own width. The
-            //  head and the rule stretch to fill it, so measuring those
-            //  would be circular - they are left out of the sum.
-            width: Math.max(value.implicitWidth, hint.implicitWidth, 200)
+            //  Set by the longest line in the popup. Only the rule
+            //  stretches to fill it, and measuring that would be
+            //  circular, so it is the one thing left out of the sum.
+            width: Math.max(head.implicitWidth, value.implicitWidth,
+                hint.implicitWidth, 200)
             spacing: 6
 
-            SectionHead {
-                width: popupBody.width
+            MonoText {
+                id: head
+
                 text: "power profile"
+                color: Theme.fgDim
+                font.pixelSize: Config.fontSmall
+                font.letterSpacing: 1
             }
 
             MonoText {
