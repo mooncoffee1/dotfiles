@@ -138,6 +138,35 @@ Singleton {
         root.unread = root.unread + 1;
     }
 
+    property double lastChime: 0
+
+    //  One sound for everything, and the only place a notification sound
+    //  is played. Called from inside the DND check in onNotification, so
+    //  Do Not Disturb silences the popup and the sound together - not by
+    //  muting anything afterwards, but by never making the sound.
+    function chime(n): void {
+        if (Config.notifSound === "")
+            return;
+
+        //  The spec's own opt-out. An app that says it has already handled
+        //  its sound is taken at its word rather than doubled up on.
+        if (n?.hints?.["suppress-sound"] === true)
+            return;
+
+        const now = Date.now();
+        if (now - root.lastChime < Config.notifSoundMinGap)
+            return;
+        root.lastChime = now;
+
+        const critical = (n?.urgency ?? NotificationUrgency.Normal)
+            === NotificationUrgency.Critical;
+        const path = critical && Config.notifSoundCritical !== ""
+            ? Config.notifSoundCritical
+            : Config.notifSound;
+
+        Quickshell.execDetached(["paplay", path]);
+    }
+
     NotificationServer {
         id: server
 
@@ -159,6 +188,7 @@ Singleton {
             //  Tracking is what keeps a notification alive long enough to
             //  be shown. While DND is on we record it and let it go.
             if (!root.dnd) {
+                root.chime(notification);
                 root.begin(notification);
                 notification.tracked = true;
             }
