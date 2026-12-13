@@ -88,10 +88,11 @@ BarItem {
         }
     }
 
-    //  nmtui and blueman are both replaced by panels now.
-    onClicked: Panel.show("network")
-    onRightClicked: Panel.show("bluetooth")
-    onMiddleClicked: Panel.show("network")
+    onClicked: Quickshell.execDetached([Config.terminal, "-e", "nmtui"])
+    onRightClicked: {
+        if (root.hasBlueman)
+            Quickshell.execDetached(["blueman-manager"]);
+    }
 
     MonoText {
         text: root.connected ? "NET" : root.wifiOn || root.btOn ? "NET~" : "NET-"

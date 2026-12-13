@@ -1,7 +1,7 @@
-//  mono :: settings / a list to pick from
+//  mono :: a list to pick from
 //
-//  Covers the panel rather than opening a window: it is one choice and
-//  then gone.
+//  Covers whatever it is placed over rather than opening a window of
+//  its own: it is one choice and then gone.
 //
 //  Type to narrow, up and down to move, enter to take it, escape to
 //  leave. The field holds focus the whole time, which is also what stops
@@ -9,7 +9,6 @@
 
 import QtQuick
 import qs.config
-import qs.components
 
 Item {
     id: overlay

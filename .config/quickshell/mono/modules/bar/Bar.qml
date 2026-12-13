@@ -18,7 +18,6 @@ PanelWindow {
     required property var modelData
     //  Notification centre, opened by the indicator on the right.
     property var centre: null
-    property var settings: null
     screen: root.modelData
 
     WlrLayershell.namespace: "mono-bar"
@@ -114,9 +113,7 @@ PanelWindow {
         id: rightSection
 
         anchors.right: parent.right
-        //  No margin: the sliver at the end of this row has to reach the
-        //  screen edge, or throwing the pointer into the corner misses it.
-        anchors.rightMargin: 0
+        anchors.rightMargin: Config.barPadding - 4
         anchors.top: parent.top
         height: Config.barHeight
         spacing: 2
@@ -133,10 +130,6 @@ PanelWindow {
 
         ConnectItem { visible: Config.kdeConnectShortcut }
 
-        NotifItem {
-            centre: root.centre
-        }
-
         CaffeineItem {}
 
         MicItem {}
@@ -151,8 +144,10 @@ PanelWindow {
 
         BatteryItem {}
 
-        SettingsPeek {
-            settings: root.settings
+        //  Last in the row on purpose: it is the one you reach for, and
+        //  the far corner of the screen is the easiest target there is.
+        NotifItem {
+            centre: root.centre
         }
     }
 }

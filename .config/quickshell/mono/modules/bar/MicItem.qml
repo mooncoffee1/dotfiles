@@ -13,8 +13,6 @@ BarItem {
     visible: Audio.micReady && (Audio.micMuted || Audio.micPercent < 20)
 
     onClicked: Audio.toggleMicMute()
-    onRightClicked: Panel.show("audio")
-    onMiddleClicked: Panel.show("audio")
     onScrolled: delta => Audio.setMicVolume(Audio.micVolume + (delta > 0 ? 0.05 : -0.05))
 
     MonoText {

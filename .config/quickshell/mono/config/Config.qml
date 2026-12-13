@@ -97,9 +97,6 @@ Singleton {
     //  Was 0, which pressed the label against both edges of the row.
     readonly property int trayMenuPadding: 10
     readonly property int trayMenuWidth: 240
-    //  Flush with the bar, the way a hover popup sits. BarPopup anchors
-    //  straight to its item's edge, so anything above 0 reads as detached.
-    readonly property int trayMenuGap: 0
     //  How long the tray menu survives the pointer being off both it and
     //  its icon. Long enough to cross the gap between the two.
     readonly property int trayMenuCloseDelay: 450
@@ -145,14 +142,6 @@ Singleton {
     //  ---- settings window ----------------------------------------------
     //  A real toplevel, so these are a starting size rather than a fixed
     //  one - Hyprland resizes it like any other window.
-    //  A panel down the right edge, the same width as the notification
-    //  centre - they occupy the same place and swap, so a different
-    //  width would make the screen jump as one replaced the other.
-    readonly property int settingsWidth: 400
-
-    //  The sliver past the battery that opens it.
-    readonly property int barPeekWidth: 10
-
     //  ---- notification centre -----------------------------------------
     readonly property int notifCenterWidth: 400
     //  How many notifications to keep in history.
@@ -197,10 +186,6 @@ Singleton {
     //  Below this, on battery, the bar item itself goes red - not just the
     //  meter inside the popup you have to hover to see.
     readonly property int batteryWarnPercent: 25
-    //  Segments in the text level meter: [==========] full, [----------]
-    //  empty. Ten means one segment per 10%, which is the easiest to read
-    //  at a glance.
-    readonly property int batteryBarSegments: 28
 
     //  ---- pickers and screenshots --------------------------------------
     readonly property int pickerWidth: 620

@@ -145,18 +145,6 @@ hl.layer_rule({
 })
 
 hl.layer_rule({
-    name  = "settings",
-    match = { namespace = "^mono-settings$" },
-
-    above_lock = 0,
-
-    --  Same as the notification centre: one surface, created when you
-    --  open it and destroyed when you close it, anchored to the right
-    --  edge - so the compositor can slide the whole panel in.
-    animation  = "slide right",
-})
-
-hl.layer_rule({
     name  = "notification-centre",
     match = { namespace = "^mono-notification-centre$" },
 

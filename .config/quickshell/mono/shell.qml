@@ -38,7 +38,6 @@ import qs.modules.dots
 import qs.modules.pickers
 import qs.modules.screenshot
 import qs.modules.session
-import qs.modules.settings
 
 ShellRoot {
     id: shell
@@ -67,7 +66,6 @@ ShellRoot {
 
     Bars {
         centre: notifCentre
-        settings: settingsPanel
     }
 
     Notifications {}
@@ -113,10 +111,6 @@ ShellRoot {
         id: dots
     }
 
-    SettingsWindow {
-        id: settingsPanel
-    }
-
     BatteryAlerts {}
 
     //  The recorder has no picker of its own, and should not grow one:
@@ -147,43 +141,8 @@ ShellRoot {
         { "name": "dots", "item": dots, "prop": "isOpen" },
         { "name": "session", "item": sessionMenu, "prop": "isOpen" },
         { "name": "notifications", "item": notifCentre, "prop": "isOpen" },
-        { "name": "settings", "item": settingsPanel, "prop": "isOpen" },
         { "name": "screenshot", "item": screenshot, "prop": "active" }
     ]
-
-    //  The two right-edge panels. They occupy the same place, so asking
-    //  for one while the other is up swaps them rather than being
-    //  refused - which is what the registry does for everything else,
-    //  and is right for everything else, because nothing else is a
-    //  drop-in replacement for the thing already on screen.
-    function showPanel(name: string): void {
-        if (name === "settings") {
-            notifCentre.close();
-            if (shell.overlayFree("settings"))
-                settingsPanel.open();
-        } else {
-            settingsPanel.close();
-            if (shell.overlayFree("notifications"))
-                notifCentre.open();
-        }
-    }
-
-    Connections {
-        target: Panel
-
-        function onRequested(page) {
-            if (page !== "" && settingsPanel.has(page))
-                settingsPanel.page = page;
-            shell.showPanel("settings");
-        }
-
-        function onNotificationsRequested() {
-            if (notifCentre.isOpen)
-                notifCentre.close();
-            else
-                shell.showPanel("notifications");
-        }
-    }
 
     //  Name of whichever overlay currently holds the keyboard, or "".
     function overlayOwner(): string {
@@ -388,14 +347,13 @@ ShellRoot {
         target: "notifications"
 
         function toggle(): void {
-            if (notifCentre.isOpen)
-                notifCentre.close();
-            else
-                shell.showPanel("notifications");
+            if (shell.overlayFree("notifications"))
+                notifCentre.toggle();
         }
 
         function open(): void {
-            shell.showPanel("notifications");
+            if (shell.overlayFree("notifications"))
+                notifCentre.open();
         }
 
         function clear(): void {
@@ -442,39 +400,6 @@ ShellRoot {
         function armed(): void {
             if (shell.overlayFree("screenshot"))
                 screenshot.armed();
-        }
-    }
-
-    IpcHandler {
-        target: "settings"
-
-        function open(): void {
-            shell.showPanel("settings");
-        }
-
-        function close(): void {
-            settingsPanel.close();
-        }
-
-        function toggle(): void {
-            if (settingsPanel.isOpen)
-                settingsPanel.close();
-            else
-                shell.showPanel("settings");
-        }
-
-        //  Opens on whatever page you were last on.
-        function show(): void {
-            settingsPanel.open();
-        }
-
-        //  `qs -c mono ipc call settings page audio` jumps straight in.
-        function page(name: string): string {
-            if (!settingsPanel.has(name))
-                return "no such page: " + name;
-            settingsPanel.page = name;
-            shell.showPanel("settings");
-            return name;
         }
     }
 
