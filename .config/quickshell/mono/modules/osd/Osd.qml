@@ -196,12 +196,11 @@ Scope {
                     font.pixelSize: Config.fontSmall
                 }
 
-                Meter {
+                SegmentMeter {
                     x: 14
                     anchors.bottom: parent.bottom
-                    anchors.bottomMargin: 14
+                    anchors.bottomMargin: 12
                     width: parent.width - 28
-                    thickness: 3
                     value: root.value
                     visible: root.showBar
 

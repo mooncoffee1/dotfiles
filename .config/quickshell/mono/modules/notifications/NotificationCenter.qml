@@ -141,8 +141,10 @@ Scope {
                     font.letterSpacing: 0
                 }
 
+                //  Drawn long and cut to fit, so it ends before the
+                //  buttons rather than running underneath them.
                 MonoText {
-                    width: win.width - root.pad * 2
+                    width: win.width - root.pad - actions.width - 26
                     clip: true
                     text: "=".repeat(200)
                     color: Theme.fgFaint
@@ -154,6 +156,8 @@ Scope {
             }
 
             Row {
+                id: actions
+
                 anchors.right: parent.right
                 anchors.rightMargin: 14
                 anchors.verticalCenter: parent.verticalCenter
@@ -289,14 +293,13 @@ Scope {
                         Item {
                             width: parent.width
                             height: elapsed.implicitHeight
-                            visible: centre.hasProgress
 
                             MonoText {
                                 id: elapsed
 
                                 anchors.left: parent.left
                                 anchors.verticalCenter: parent.verticalCenter
-                                text: centre.clock(centre.player?.position ?? 0)
+                                text: centre.clock(centre.position)
                                 color: Theme.fgDim
                                 font.pixelSize: Config.fontSmall
                             }
@@ -306,7 +309,7 @@ Scope {
 
                                 anchors.right: parent.right
                                 anchors.verticalCenter: parent.verticalCenter
-                                text: centre.clock(centre.player?.length ?? 0)
+                                text: centre.hasProgress ? centre.clock(centre.heldLength) : "--:--"
                                 color: Theme.fgDim
                                 font.pixelSize: Config.fontSmall
                             }
@@ -318,7 +321,7 @@ Scope {
                                 anchors.rightMargin: 8
                                 anchors.verticalCenter: parent.verticalCenter
                                 value: centre.hasProgress
-                                    ? centre.player.position / centre.player.length : 0
+                                    ? centre.position / centre.heldLength : 0
                             }
                         }
 
@@ -391,24 +394,27 @@ Scope {
                     onRightClicked: centre.pickDevice(false)
                 }
             }
-
-            VolumeControl {
-                width: parent.width
-                value: Audio.volume
-                label: Audio.muted ? "mute" : Audio.percent + "%"
-                fill: Audio.muted && Config.meterColorCoded ? Theme.bad : Theme.fg
-
-                onAdjusted: v => Audio.setVolume(v)
-                onToggled: Audio.toggleMute()
-            }
         }
 
         //  ---- what arrived ------------------------------------------------
+        //  The panel holds three things that have nothing to do with
+        //  each other, so each gets a line of its own to sit behind.
+        Rectangle {
+            id: feedRule
+
+            anchors.top: fixedTop.bottom
+            anchors.topMargin: 16
+            anchors.left: edge.right
+            anchors.right: parent.right
+            height: 1
+            color: Theme.border
+        }
+
         SectionHead {
             id: feedHead
 
-            anchors.top: fixedTop.bottom
-            anchors.topMargin: 14
+            anchors.top: feedRule.bottom
+            anchors.topMargin: 12
             anchors.left: edge.right
             anchors.leftMargin: root.pad
             anchors.right: parent.right
@@ -426,7 +432,7 @@ Scope {
 
             anchors.top: feedHead.bottom
             anchors.topMargin: 8
-            anchors.bottom: calendar.top
+            anchors.bottom: calendarRule.top
             anchors.bottomMargin: 12
             anchors.left: edge.right
             anchors.leftMargin: root.pad
@@ -442,13 +448,6 @@ Scope {
 
                 width: feed.width
                 spacing: 0
-
-                MonoText {
-                    text: "nothing yet"
-                    color: Theme.fgFaint
-                    font.pixelSize: Config.fontSmall
-                    visible: !Notifs.hasHistory
-                }
 
                 Rectangle {
                     width: parent.width
@@ -475,12 +474,35 @@ Scope {
             }
         }
 
+        //  Sits over the feed rather than in it, so it centres on the
+        //  space the feed was given instead of on its own height.
+        Item {
+            anchors.fill: feed
+            visible: !Notifs.hasHistory
+
+            CentreEmpty {
+                width: parent.width
+                anchors.verticalCenter: parent.verticalCenter
+            }
+        }
+
         ScrollRail {
             anchors.right: parent.right
             anchors.rightMargin: 4
             anchors.top: feed.top
             anchors.bottom: feed.bottom
             target: feed
+        }
+
+        Rectangle {
+            id: calendarRule
+
+            anchors.bottom: calendar.top
+            anchors.bottomMargin: 14
+            anchors.left: edge.right
+            anchors.right: parent.right
+            height: 1
+            color: Theme.border
         }
 
         //  ---- the calendar, pinned to the bottom ---------------------------
@@ -606,18 +628,42 @@ Scope {
             return title.trim();
         }
 
+        readonly property real position: Number(centre.player?.position ?? 0) || 0
+
         //  Two separate ways length lies. With lengthSupported false,
         //  `length` returns `position` instead, so a meter would read full
         //  for ever; and some players publish mpris:length as LLONG_MAX,
         //  which arrives as about 9.2e12. Anything over a day is not a
         //  track. Both values are seconds, not microseconds.
-        readonly property bool hasProgress: {
+        readonly property real rawLength: {
             const p = centre.player;
-            if (!p || !p.lengthSupported || !p.positionSupported)
-                return false;
-            const len = Number(p.length) || 0;
-            return len > 0 && len < 86400;
+            if (!p || !p.lengthSupported)
+                return 0;
+            return Number(p.length) || 0;
         }
+
+        function sane(v: real): bool {
+            return v > 0 && v < 86400;
+        }
+
+        //  Players drop their metadata for a moment at the oddest times -
+        //  a buffer, a tab in the background, a codec change - and a bar
+        //  bound straight to `length` disappears with it and only comes
+        //  back when you hit play again. So the last sane length is held
+        //  until the track itself changes, and a blink costs nothing.
+        readonly property string trackKey: centre.identity + "|" + centre.cleanTitle
+        property real heldLength: 0
+
+        onRawLengthChanged: {
+            if (centre.sane(centre.rawLength))
+                centre.heldLength = centre.rawLength;
+        }
+
+        onTrackKeyChanged: {
+            centre.heldLength = centre.sane(centre.rawLength) ? centre.rawLength : 0;
+        }
+
+        readonly property bool hasProgress: centre.heldLength > 0
 
         function clock(sec: real): string {
             if (!(sec >= 0))
@@ -716,7 +762,7 @@ Scope {
     Timer {
         interval: 1000
         repeat: true
-        running: root.isOpen && centre.playing && centre.hasProgress
+        running: root.isOpen && centre.playing
 
         onTriggered: centre.player.positionChanged()
     }

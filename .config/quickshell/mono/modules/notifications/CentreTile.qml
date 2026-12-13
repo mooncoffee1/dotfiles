@@ -25,8 +25,15 @@ Rectangle {
     height: implicitHeight
     color: press.containsMouse ? Theme.surface : "transparent"
     border.width: 1
+
+    //  Four tiles outlined in full white is four bright rectangles
+    //  competing for the eye, and on a panel this size that is all you
+    //  see. The border stays quiet and the caption carries the state
+    //  instead: lit when the thing is on, faint when it is not. Only a
+    //  muted input earns a loud border, because that one is worth
+    //  noticing.
     border.color: tile.warn && Config.meterColorCoded ? Theme.bad
-        : tile.on ? Theme.fg : Theme.border
+        : press.containsMouse ? Theme.borderActive : Theme.border
 
     Column {
         x: 10
@@ -38,7 +45,7 @@ Rectangle {
             width: parent.width
             elide: Text.ElideRight
             text: tile.caption
-            color: tile.on ? Theme.fg : Theme.fgDim
+            color: tile.on ? Theme.fg : Theme.fgFaint
             font.pixelSize: Config.fontSmall
             font.letterSpacing: 1
         }
