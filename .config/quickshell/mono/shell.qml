@@ -36,7 +36,6 @@ import qs.modules.battery
 import qs.modules.cheatsheet
 import qs.modules.dots
 import qs.modules.pickers
-import qs.modules.screenshot
 import qs.modules.session
 
 ShellRoot {
@@ -90,9 +89,6 @@ ShellRoot {
         onLockRequested: session.activate()
     }
 
-    RegionSelect {
-        id: screenshot
-    }
 
     ClipboardPicker {
         id: clipboard
@@ -119,7 +115,6 @@ ShellRoot {
     //  second one is refused until the first closes, by Escape, by Enter,
     //  or by picking something. Closing is never refused.
     //
-    //  RegionSelect calls its flag `active`; the rest use `isOpen`.
     readonly property var overlays: [
         { "name": "launcher", "item": launcher, "prop": "isOpen" },
         { "name": "clipboard", "item": clipboard, "prop": "isOpen" },
@@ -214,6 +209,23 @@ ShellRoot {
     //  Reached only from the transition handler, which is itself gated on
     //  powerAutoArmed - so plugging in makes a sound and logging in does
     //  not. Muted under Do Not Disturb, like every other event sound.
+    //  grimblast, not a selector of our own.
+    //
+    //  Its --freeze is `hyprpicker -rz &` and nothing else, so every tool
+    //  offering one spawns the same process; there is no version of this
+    //  that avoids it. What grimblast adds over doing it here is slurp's
+    //  selection, copy-and-save in one pass, and the notification - all
+    //  of which were ours to maintain before.
+    //
+    //  So the shell keeps the entry point and gives up the drawing.
+    function shoot(target: string, freeze: bool): void {
+        const args = ["grimblast"];
+        if (freeze && Config.screenshotFreeze)
+            args.push("--freeze");
+        args.push(Config.screenshotAction, target);
+        Quickshell.execDetached(args);
+    }
+
     function playPowerSound(): void {
         const path = Battery.onBattery ? Config.acUnplugSound : Config.acPlugSound;
         if (path === "")
@@ -353,13 +365,15 @@ ShellRoot {
     IpcHandler {
         target: "screenshot"
 
+        //  Freezing matters here: you are choosing a rectangle, and the
+        //  desktop moving while you do it is the whole problem.
         function region(): void {
-            if (shell.overlayFree("screenshot"))
-                screenshot.start();
+            shell.shoot("area", true);
         }
 
+        //  Nothing to choose, so nothing to hold still.
         function screen(): void {
-            screenshot.shootFullScreen();
+            shell.shoot("output", false);
         }
     }
 
