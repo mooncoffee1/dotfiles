@@ -114,7 +114,24 @@ Singleton {
     readonly property bool notifPauseOnHover: true
     //  While Do Not Disturb is on, also mute any audio stream that marks
     //  itself as an event/notification sound (libcanberra and friends).
-    //  Apps that play alerts through their normal stream are unaffected.
+    //
+    //  Apps that play alerts through their own stream are unaffected, and
+    //  that is not a gap worth trying to close again. Measured here:
+    //  Telegram and friends emit a stream with NO application.name at all,
+    //  tagged media.role=Game. There is nothing to match on, and anything
+    //  broad enough to catch it also catches music.
+    //
+    //  Plasma and GNOME do not solve this either. Neither touches audio:
+    //  Plasma publishes an "Inhibited" property on
+    //  org.freedesktop.Notifications, GNOME sets the gsetting
+    //  org.gnome.desktop.notifications show-banners, and well-behaved apps
+    //  read those and silence themselves. Quickshell's NotificationServer
+    //  cannot publish either - busctl introspect shows no such property -
+    //  and only one process may own that bus name, so it cannot be added
+    //  alongside. Even with it, only apps that opted in would obey, which
+    //  is Telegram and not the Electron ones.
+    //
+    //  The reliable switch for those is inside the app.
     readonly property bool dndMutesEventSounds: true
 
     //  ---- bar popups ---------------------------------------------------
@@ -148,26 +165,6 @@ Singleton {
     //  insensitive, as a substring. Empty = only well-behaved alert
     //  sounds are muted. Example: ["telegram", "discord"]
     readonly property var dndMuteApps: []
-
-    //  Which streams Do Not Disturb silences.
-    //
-    //    "role"    only streams that tag themselves as alerts. Correct,
-    //              and useless against anything that tags nothing.
-    //    "apps"    the above plus whatever is named in dndMuteApps.
-    //              The default, and identical to "role" while that list
-    //              is empty.
-    //    "global"  everything except what is named in dndAllowApps.
-    //
-    //  "global" is the only one that catches an app you have not thought
-    //  of, because it does not have to recognise anything - silence is
-    //  the default and the allow list is the exception. The cost is that
-    //  it is literal: while DND is on, an app you forgot to allow is
-    //  silent, music included.
-    readonly property string dndSoundMode: "global"
-
-    //  Only consulted when dndSoundMode is "global". Same substring match
-    //  as dndMuteApps, against application.name and the process binary.
-    readonly property var dndAllowApps: []
 
     //  ---- brightness ------------------------------------------------------
     //  Watch udev so brightness changed outside the shell (brightnessctl in
