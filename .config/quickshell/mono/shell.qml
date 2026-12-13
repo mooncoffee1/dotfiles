@@ -84,16 +84,15 @@ ShellRoot {
         id: session
     }
 
-    RegionSelect {
-        id: screenshot
-    }
-
     SessionMenu {
         id: sessionMenu
 
         onLockRequested: session.activate()
     }
 
+    RegionSelect {
+        id: screenshot
+    }
 
     ClipboardPicker {
         id: clipboard

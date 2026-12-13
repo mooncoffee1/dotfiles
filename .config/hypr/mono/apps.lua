@@ -7,7 +7,10 @@ local M = {}
 
 M.apps = require("settings")
 
-
+--  Commands used by keybinds. `qs` is Quickshell; `-c mono` selects this
+--  shell. Keybinds run through /bin/sh, so the mono-* scripts are called by
+--  full path: a session started from a TTY may not have ~/.local/bin on
+--  PATH yet. Change `bin` if you keep them somewhere else.
 local bin = '"$HOME"/.local/bin/'
 
 M.cmd = {
@@ -21,13 +24,10 @@ M.cmd = {
     dots         = "qs -c mono ipc call dots toggle",
     dnd          = "qs -c mono ipc call notifications dnd",
     animations   = "qs -c mono ipc call animations toggle",
-    night_light  = "qs -c mono ipc call nightlight toggle",
-    power_mode   = "qs -c mono ipc call power cycle",
     bri_up     = bin .. "mono-bri up",
     bri_down   = bin .. "mono-bri down",
     kbd_up     = bin .. "mono-bri kbd-up",
     kbd_down   = bin .. "mono-bri kbd-down",
-    hz_toggle  = bin .. "mono-hz toggle",
 
     vol_up   = "wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 5%+",
     vol_down = "wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-",
