@@ -15,7 +15,7 @@ hl.bind(mod .. " + Return",                 hl.dsp.exec_cmd(apps.terminal),     
 hl.bind(mod .. " + R",                      hl.dsp.exec_cmd(apps.browser),      { description = "Browser" })
 hl.bind(mod .. " + D",                      hl.dsp.exec_cmd(apps.file_manager), { description = "Files" })
 hl.bind(mod .. " + E",                      hl.dsp.exec_cmd(cmd.launcher),      { description = "Launcher" })
-hl.bind(shift .. " + Return",               hl.dsp.exec_cmd(cmd.config_folder), { description = "Open Hypr Folder"})
+--hl.bind(shift .. " + Return",               hl.dsp.exec_cmd(cmd.config_folder), { description = "Open Hypr Folder"})
 
 --------------------------------------------------------------------- window --
 
