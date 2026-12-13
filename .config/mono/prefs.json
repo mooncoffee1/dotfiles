@@ -3,5 +3,6 @@
   "notifShowProgress": true,
   "fontMono": "JetBrains Mono",
   "fontSize": 12,
-  "fontSmall": 11
+  "fontSmall": 11,
+  "barTop": true
 }
