@@ -1,3 +1,4 @@
 {
-  "brightnessStep": 5
+  "brightnessStep": 5,
+  "notifShowProgress": true
 }
