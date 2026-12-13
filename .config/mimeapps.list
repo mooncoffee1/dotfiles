@@ -11,3 +11,4 @@ x-scheme-handler/https=firefox.desktop;
 x-scheme-handler/tel=org.kde.kdeconnect.app.desktop;
 inode/directory=org.kde.dolphin.desktop
 x-scheme-handler/discord=vesktop.desktop
+text/plain=org.kde.kate.desktop
