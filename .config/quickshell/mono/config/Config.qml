@@ -90,7 +90,9 @@ Singleton {
     readonly property int trayMenuSepHeight: 9
     readonly property int trayMenuPadding: 10
     readonly property int trayMenuMinWidth: 180
-    readonly property int trayMenuGap: 2
+    //  Flush with the bar, the way a hover popup sits. BarPopup anchors
+    //  straight to its item's edge, so anything above 0 reads as detached.
+    readonly property int trayMenuGap: 0
     readonly property int trayMenuMargin: 6
 
     //  Meters colour their filled portion by what they are measuring -

@@ -173,6 +173,13 @@ Scope {
         anchors { top: true; bottom: true; left: true; right: true }
         color: "transparent"
 
+        //  Without this the window starts below the bar's reserved strip,
+        //  and the card is then pushed a further barHeight down by its own
+        //  y - landing roughly two bars from the top. Ignore makes the
+        //  coordinates true screen coordinates, as in every other
+        //  full-screen overlay here.
+        exclusionMode: ExclusionMode.Ignore
+
         //  Anywhere outside the card closes it.
         MouseArea {
             anchors.fill: parent
