@@ -35,10 +35,8 @@ M.cmd = {
     vol_mute = "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle",
     mic_mute = "wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle",
 
-    --  Through the shell, so Config decides the freeze and the action in
-    --  one place rather than the keybind carrying its own copy.
-    shot_region = "qs -c mono ipc call screenshot region",
-    shot_screen = "qs -c mono ipc call screenshot screen",
+    shot_region = bin .. "mono-shot region",
+    shot_screen = bin .. "mono-shot screen",
 }
 
 return M

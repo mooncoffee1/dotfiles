@@ -84,15 +84,6 @@ Singleton {
     //  the two cannot drift apart.
     readonly property int popupWidth: 300
 
-    //  Hold the screen still while picking a region. grimblast passes
-    //  this to hyprpicker; without hyprpicker installed grimblast refuses
-    //  --freeze outright, so this must be false if it is missing.
-    readonly property bool screenshotFreeze: true
-
-    //  grimblast's action: copy, save, copysave or edit. copysave puts it
-    //  on the clipboard and on disk in one pass.
-    readonly property string screenshotAction: "copysave"
-
     //  ---- tray menu -------------------------------------------------------
     //  The app's own menu, drawn by the shell rather than handed to Qt.
     readonly property int trayMenuRowHeight: 22
@@ -192,11 +183,10 @@ Singleton {
     readonly property int pickerWidth: 620
     readonly property int pickerMaxHeight: 420
     readonly property int pickerRowHeight: 32
-    //  Where screenshots land is grimblast's business, not this file's.
-    //  It writes to $XDG_SCREENSHOTS_DIR, falling back to
-    //  $XDG_PICTURES_DIR and then ~/Pictures. Set that variable to move
-    //  them. A screenshotDir here would be a second source of truth and
-    //  the first one lied for months.
+    //  Where screenshots land is decided by the `mono-shot` helper, not
+    //  from here. There used to be a screenshotDir here that nothing read,
+    //  so editing it did nothing - worse than no setting at all. Edit
+    //  mono-shot if you want to move them.
 
     //  ---- do not disturb --------------------------------------------------
     //  Apps that play their alert through their ordinary output stream,
