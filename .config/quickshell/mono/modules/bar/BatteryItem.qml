@@ -80,6 +80,20 @@ BarItem {
         }
     }
 
+    //  SysInfo polls only while something is watching, and this popup is
+    //  the only thing in the bar that reads it.
+    onHoveredLongChanged: {
+        if (root.hoveredLong)
+            SysInfo.watch();
+        else
+            SysInfo.unwatch();
+    }
+
+    Component.onDestruction: {
+        if (root.hoveredLong)
+            SysInfo.unwatch();
+    }
+
     component InfoRow: Item {
         property string key: ""
         property string value: ""

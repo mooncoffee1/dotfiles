@@ -38,6 +38,7 @@ import qs.modules.dots
 import qs.modules.pickers
 import qs.modules.screenshot
 import qs.modules.session
+import qs.modules.settings
 
 ShellRoot {
     id: shell
@@ -109,6 +110,13 @@ ShellRoot {
 
     DotsManager {
         id: dots
+    }
+
+    //  An ordinary window rather than an overlay, so it is deliberately
+    //  not in the overlay registry below: it takes no exclusive keyboard
+    //  focus and nothing it does should refuse the launcher.
+    SettingsWindow {
+        id: settings
     }
 
     BatteryAlerts {}
@@ -367,6 +375,31 @@ ShellRoot {
         function armed(): void {
             if (shell.overlayFree("screenshot"))
                 screenshot.armed();
+        }
+    }
+
+    IpcHandler {
+        target: "settings"
+
+        function open(): void {
+            settings.open();
+        }
+
+        function close(): void {
+            settings.close();
+        }
+
+        function toggle(): void {
+            settings.toggle();
+        }
+
+        //  `qs -c mono ipc call settings page audio` jumps straight in.
+        function page(name: string): string {
+            if (!settings.has(name))
+                return "no such page: " + name;
+            settings.page = name;
+            settings.open();
+            return name;
         }
     }
 

@@ -16,8 +16,23 @@ import QtQuick
 Singleton {
     id: root
 
-    //  Set true by whoever is showing the readings.
-    property bool active: false
+    //  Counted, not set. The battery popup and the settings window can
+    //  both want these readings at once, and whichever closed first would
+    //  otherwise switch them off under the other one.
+    //
+    //  It used to be a plain bool that nothing anywhere ever set, so the
+    //  timer below never ran and the cpu temperature read "no sensor" on
+    //  a machine that has one.
+    property int watchers: 0
+    readonly property bool active: root.watchers > 0
+
+    function watch(): void {
+        root.watchers = root.watchers + 1;
+    }
+
+    function unwatch(): void {
+        root.watchers = Math.max(0, root.watchers - 1);
+    }
 
     property int memTotalKb: 0
     property int memAvailableKb: 0

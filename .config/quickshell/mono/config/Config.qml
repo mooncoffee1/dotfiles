@@ -135,6 +135,13 @@ Singleton {
     //  PAM config name in /etc/pam.d
     readonly property string pamConfig: "mono-lock"
 
+    //  ---- settings window ----------------------------------------------
+    //  A real toplevel, so these are a starting size rather than a fixed
+    //  one - Hyprland resizes it like any other window.
+    readonly property int settingsWidth: 900
+    readonly property int settingsHeight: 640
+    readonly property int settingsNavWidth: 190
+
     //  ---- notification centre -----------------------------------------
     readonly property int notifCenterWidth: 400
     //  How many notifications to keep in history.
