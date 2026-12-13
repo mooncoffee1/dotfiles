@@ -112,26 +112,34 @@ Singleton {
     readonly property bool notifShowProgress: true
     //  Hovering a popup pauses its countdown.
     readonly property bool notifPauseOnHover: true
-    //  While Do Not Disturb is on, also mute any audio stream that marks
-    //  itself as an event/notification sound (libcanberra and friends).
-    //
-    //  Apps that play alerts through their own stream are unaffected, and
-    //  that is not a gap worth trying to close again. Measured here:
-    //  Telegram and friends emit a stream with NO application.name at all,
-    //  tagged media.role=Game. There is nothing to match on, and anything
-    //  broad enough to catch it also catches music.
-    //
-    //  Plasma and GNOME do not solve this either. Neither touches audio:
-    //  Plasma publishes an "Inhibited" property on
-    //  org.freedesktop.Notifications, GNOME sets the gsetting
-    //  org.gnome.desktop.notifications show-banners, and well-behaved apps
-    //  read those and silence themselves. Quickshell's NotificationServer
-    //  cannot publish either - busctl introspect shows no such property -
-    //  and only one process may own that bus name, so it cannot be added
-    //  alongside. Even with it, only apps that opted in would obey, which
-    //  is Telegram and not the Electron ones.
-    //
-    //  The reliable switch for those is inside the app.
+    //  ---- centralized notification sounds -------------------------------
+    //  MONO supplies the sound for desktop notifications. Disable message
+    //  sounds (NOT desktop notifications) in apps that play their own audio.
+    readonly property bool notifSoundsEnabled: true
+    readonly property int notifSoundVolume: 50 // 0..100, not master volume
+    readonly property string notifSound: "/usr/share/sounds/freedesktop/stereo/message.oga"
+    readonly property string notifCriticalSound: "/usr/share/sounds/freedesktop/stereo/dialog-warning.oga"
+    readonly property int notifSoundCooldown: 500 // milliseconds
+
+    //  Empty = all apps. Otherwise match normalized app name or desktop ID.
+    //  Example: ["telegram", "discord", "whatsapp"]
+    readonly property var notifSoundApps: []
+    //  MONO's battery and power notifications have their own sound policy.
+    readonly property var notifSilentApps: ["mono"]
+    //  Optional exact app-specific sound paths. Empty path = silent.
+    //  Example: ({ "telegram": "/home/nick/sounds/telegram.oga" })
+    readonly property var notifAppSounds: ({})
+    //  Respect suppress-sound by default. Only add an app here if its
+    //  disabled built-in message sound also suppresses MONO's replacement.
+    //  WARNING: this overrides intentional silence (e.g. muted chats).
+    readonly property var notifOverrideSuppressApps: []
+    //  Advertise sound support so cooperative clients can delegate playback.
+    //  Restart such clients after changing this option.
+    readonly property bool notifAdvertiseSound: true
+    readonly property bool notifSoundDebug: false
+
+    //  Best-effort mute of correctly labelled external playback events.
+    //  Cannot distinguish a message ding from media mixed into app audio.
     readonly property bool dndMutesEventSounds: true
 
     //  ---- bar popups ---------------------------------------------------
@@ -161,7 +169,7 @@ Singleton {
     //  Apps that play their alert through their ordinary output stream,
     //  which is indistinguishable from music or a call. Listing one here
     //  mutes EVERYTHING it plays while DND is on, calls and video included.
-    //  Matched against application.name and the process binary, case
+    //  Matched against app name, binary, desktop ID and node name, case
     //  insensitive, as a substring. Empty = only well-behaved alert
     //  sounds are muted. Example: ["telegram", "discord"]
     readonly property var dndMuteApps: []

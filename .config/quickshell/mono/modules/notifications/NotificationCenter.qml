@@ -224,9 +224,82 @@ Scope {
 
             MonoText {
                 anchors.centerIn: parent
-                text: "do not disturb - popups and alert sounds are off"
+                text: "dnd - popups and managed sounds off"
                 color: Theme.fgDim
                 font.pixelSize: Config.fontSmall
+            }
+        }
+
+        //  ---- sound controls (session settings) ----------------------------
+        Item {
+            id: soundControls
+            anchors.top: dndBanner.bottom
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.leftMargin: 1
+            height: 42
+
+            MonoText {
+                x: 16
+                anchors.verticalCenter: parent.verticalCenter
+                text: "sound"
+                color: Theme.fgDim
+                font.pixelSize: Config.fontSmall
+                font.letterSpacing: 1
+            }
+
+            Row {
+                anchors.right: parent.right
+                anchors.rightMargin: 14
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: 6
+
+                Repeater {
+                    model: ["toggle", "down", "level", "up", "preview"]
+                    delegate: Rectangle {
+                        id: control
+                        required property var modelData
+                        readonly property string action: String(modelData)
+                        readonly property bool selected: action === "toggle" && NotificationSound.enabled
+                        readonly property bool available: action === "preview"
+                            ? !Notifs.dnd && NotificationSound.enabled && NotificationSound.volume > 0 && !NotificationSound.playing
+                            : action !== "level"
+                        implicitWidth: action === "level" ? 44 : Math.max(24, soundLabel.implicitWidth + 12)
+                        implicitHeight: 24
+                        color: selected ? Theme.fg : (soundMouse.containsMouse && available ? Theme.surface : "transparent")
+                        border.width: action === "level" ? 0 : 1
+                        border.color: selected ? Theme.fg : Theme.border
+                        opacity: action === "preview" && !available ? 0.4 : 1
+
+                        MonoText {
+                            id: soundLabel
+                            anchors.centerIn: parent
+                            text: control.action === "toggle" ? (NotificationSound.enabled ? "on" : "off")
+                                : control.action === "level" ? NotificationSound.volume + "%"
+                                : control.action === "down" ? "-" : control.action === "up" ? "+" : "test"
+                            color: control.selected ? Theme.bg : Theme.fgDim
+                            font.pixelSize: Config.fontSmall
+                        }
+                        MouseArea {
+                            id: soundMouse
+                            anchors.fill: parent
+                            enabled: control.available
+                            hoverEnabled: true
+                            onClicked: {
+                                if (control.action === "toggle") NotificationSound.enabled = !NotificationSound.enabled;
+                                else if (control.action === "down") NotificationSound.setVolume(NotificationSound.volume - 5);
+                                else if (control.action === "up") NotificationSound.setVolume(NotificationSound.volume + 5);
+                                else if (control.action === "preview") NotificationSound.preview(false);
+                            }
+                        }
+                    }
+                }
+            }
+            Rectangle {
+                anchors.bottom: parent.bottom
+                width: parent.width
+                height: 1
+                color: Theme.border
             }
         }
 
@@ -240,7 +313,7 @@ Scope {
         }
 
         ListView {
-            anchors.top: dndBanner.bottom
+            anchors.top: soundControls.bottom
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.bottom: parent.bottom

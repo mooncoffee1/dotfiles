@@ -24,6 +24,13 @@ Singleton {
 
     //  Do Not Disturb. shell.qml also mutes event sounds while this is on.
     property bool dnd: false
+    onDndChanged: {
+        if (root.dnd) {
+            NotificationSound.stop();
+            // Discard already visible popups so they cannot reappear later.
+            root.dismissAll();
+        }
+    }
 
     //  Newest first. Plain objects, so they survive the notification being
     //  closed: { appName, summary, body, urgency, time }
@@ -145,6 +152,8 @@ Singleton {
         //  resurrecting a screen full of stale popups.
         keepOnReload: false
 
+        extraHints: Config.notifAdvertiseSound ? ["sound"] : []
+
         bodySupported: true
         bodyMarkupSupported: true
         actionsSupported: false
@@ -161,6 +170,7 @@ Singleton {
             if (!root.dnd) {
                 root.begin(notification);
                 notification.tracked = true;
+                NotificationSound.notification(notification);
             }
         }
     }

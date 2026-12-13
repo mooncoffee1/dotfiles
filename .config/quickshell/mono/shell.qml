@@ -260,6 +260,12 @@ ShellRoot {
         value: Config.dndMutesEventSounds && Notifs.dnd
     }
 
+    Binding {
+        target: NotificationSound
+        property: "inhibited"
+        value: Notifs.dnd
+    }
+
     IpcHandler {
         target: "nightlight"
         function toggle(): void { if (!session.locked) NightLight.toggle(); }
@@ -348,6 +354,16 @@ ShellRoot {
         function count(): int {
             return Notifs.count;
         }
+
+        // Central sound controls; volume is independent of master volume.
+        function soundPreview(): bool { return NotificationSound.preview(false); }
+        function criticalPreview(): bool { return NotificationSound.preview(true); }
+        function soundVolume(): int { return NotificationSound.volume; }
+        function setSoundVolume(value: int): void { NotificationSound.setVolume(value); }
+        function soundEnabled(): bool { return NotificationSound.enabled; }
+        function soundOn(): void { NotificationSound.enabled = true; }
+        function soundOff(): void { NotificationSound.enabled = false; }
+
     }
 
     IpcHandler {
