@@ -42,19 +42,19 @@ Singleton {
     //  while one of the tray menus is open.
     readonly property bool trayAutoCollapse: false
     readonly property int trayCollapseDelay: 2500
-    readonly property int barHeight: 28
+    readonly property int barHeight: Prefs.int("barHeight", 28)
     readonly property int barPadding: 10
     readonly property int barItemPadding: 7
     //  true: bar at the top of the screen, false: at the bottom
-    readonly property bool barTop: true
-    readonly property bool barSeparator: true
-    readonly property bool barShowTitle: true
-    readonly property int barTitleWidth: 420
+    readonly property bool barTop: Prefs.bool("barTop", true)
+    readonly property bool barSeparator: Prefs.bool("barSeparator", true)
+    readonly property bool barShowTitle: Prefs.bool("barShowTitle", true)
+    readonly property int barTitleWidth: Prefs.int("barTitleWidth", 420)
     //  Gap between workspaces, window title and media in the left section.
     readonly property int barLeftSpacing: 8
     //  Show the application name instead of the window title. The full
     //  title moves to the hover popup. false restores the old behaviour.
-    readonly property bool barTitleAppOnly: true
+    readonly property bool barTitleAppOnly: Prefs.bool("barTitleAppOnly", true)
     //  Anything that reads badly after the automatic cleanup. Keys match
     //  either the full app id or its last segment; values are printed as
     //  written, so put them in the case you want to see.
@@ -70,7 +70,7 @@ Singleton {
         "systemsettings": "SETTINGS",
         "": ""
     })
-    readonly property string clockFormat: "ddd dd MMM  HH:mm"
+    readonly property string clockFormat: Prefs.text("clockFormat", "ddd dd MMM  HH:mm")
 
     //  ---- launcher ---------------------------------------------------
     readonly property int launcherWidth: 620
@@ -136,6 +136,12 @@ Singleton {
     //  PAM config name in /etc/pam.d
     readonly property string pamConfig: "mono-lock"
 
+    //  ---- lockscreen -----------------------------------------------------
+    //  How far the lock face travels, and how long it takes. The screen
+    //  itself never animates - only what is drawn on it.
+    readonly property int lockSlide: 90
+    readonly property int lockSlideMs: 260
+
     //  ---- settings window ----------------------------------------------
     //  A real toplevel, so these are a starting size rather than a fixed
     //  one - Hyprland resizes it like any other window.
@@ -183,7 +189,7 @@ Singleton {
     readonly property bool dndMutesEventSounds: Prefs.bool("dndMutesEventSounds", true)
 
     //  ---- bar popups ---------------------------------------------------
-    readonly property bool barPopups: true
+    readonly property bool barPopups: Prefs.bool("barPopups", true)
     readonly property int popupDelay: 220
     readonly property int popupPadding: 14
     //  Colour the battery meter green/red instead of monochrome.
@@ -292,7 +298,7 @@ Singleton {
     //  ---- media ---------------------------------------------------------
     //  The MPRIS item sits in the left section, after the window title, and
     //  disappears entirely when no player is running.
-    readonly property bool barShowMedia: true
+    readonly property bool barShowMedia: Prefs.bool("barShowMedia", true)
 
     //  ---- power ---------------------------------------------------------
     //  Follow the power source. A profile you pick by hand in the bar sticks

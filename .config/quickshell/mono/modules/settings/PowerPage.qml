@@ -226,6 +226,53 @@ Item {
                 }
             }
 
+            //  Night light is only useful if you can say how warm.
+            Item {
+                width: parent.width
+                height: 28
+                visible: NightLight.active
+
+                MonoText {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: "warmth"
+                    color: Theme.fgFaint
+                    font.pixelSize: Config.fontSmall
+                }
+
+                Row {
+                    anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: 6
+
+                    Action {
+                        label: "-"
+                        onActivated: NightLight.setTemperature(
+                            Math.max(1800, NightLight.temperature - 250))
+                    }
+
+                    Rectangle {
+                        width: 66
+                        height: 22
+                        color: "transparent"
+                        border.width: 1
+                        border.color: Theme.border
+
+                        MonoText {
+                            anchors.centerIn: parent
+                            text: NightLight.temperature + "k"
+                            color: Theme.fg
+                            font.pixelSize: Config.fontSmall
+                        }
+                    }
+
+                    Action {
+                        label: "+"
+                        onActivated: NightLight.setTemperature(
+                            Math.min(6500, NightLight.temperature + 250))
+                    }
+                }
+            }
+
             Item {
                 width: parent.width
                 height: 26

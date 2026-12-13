@@ -28,7 +28,9 @@ Item {
         property string suffix: ""
 
         width: parent ? parent.width : 0
-        implicitHeight: 46
+        //  Sized to the note, which wraps - a fixed height meant a two
+        //  line note ran into the row below it.
+        implicitHeight: Math.max(44, stepperNote.y + stepperNote.implicitHeight + 8)
         height: implicitHeight
 
         function apply(v: int): void {
@@ -46,6 +48,8 @@ Item {
         }
 
         MonoText {
+            id: stepperNote
+
             anchors.left: cap.left
             anchors.right: parent.right
             anchors.top: cap.bottom
@@ -112,7 +116,7 @@ Item {
         property bool value: false
 
         width: parent ? parent.width : 0
-        implicitHeight: 46
+        implicitHeight: Math.max(44, toggleNote.y + toggleNote.implicitHeight + 8)
         height: implicitHeight
 
         MonoText {
@@ -126,6 +130,8 @@ Item {
         }
 
         MonoText {
+            id: toggleNote
+
             anchors.left: toggleCap.left
             anchors.right: parent.right
             anchors.top: toggleCap.bottom
@@ -255,40 +261,6 @@ Item {
                 value: Config.dndMutesEventSounds
             }
 
-            Rectangle { width: parent.width; height: 1; color: Theme.border }
-
-            Item {
-                width: parent.width
-                height: 26
-
-                MonoText {
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: "history"
-                    color: Theme.fgDim
-                    font.letterSpacing: 1
-                }
-
-                Row {
-                    anchors.right: parent.right
-                    anchors.verticalCenter: parent.verticalCenter
-                    spacing: 6
-
-                    MonoText {
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: Notifs.history.length + " kept  ·  " + Notifs.unread + " unread"
-                        color: Theme.fgFaint
-                        font.pixelSize: Config.fontSmall
-                    }
-
-                    Action {
-                        label: "clear"
-                        onActivated: {
-                            Notifs.dismissAll();
-                            Notifs.clearHistory();
-                        }
-                    }
-                }
-            }
         }
     }
 

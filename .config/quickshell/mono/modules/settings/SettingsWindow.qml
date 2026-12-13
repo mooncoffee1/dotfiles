@@ -37,12 +37,25 @@ Scope {
         { "id": "network",       "label": "network",       "file": "NetworkPage.qml" },
         { "id": "bluetooth",     "label": "bluetooth",     "file": "BluetoothPage.qml" },
         { "id": "power",         "label": "power",         "file": "PowerPage.qml" },
-        { "id": "input",         "label": "input",         "file": "InputPage.qml" },
+        { "id": "bar",           "label": "bar",           "file": "BarPage.qml" },
+        { "id": "time",          "label": "time",          "file": "TimePage.qml" },
+        { "id": "media",         "label": "media",         "file": "MediaPage.qml" },
         { "id": "notifications", "label": "notifications", "file": "NotificationsPage.qml" },
         { "id": "applications",  "label": "applications",  "file": "ApplicationsPage.qml" },
         { "id": "recording",     "label": "recording",     "file": "RecordingPage.qml" },
         { "id": "system",        "label": "system",        "file": "SystemPage.qml" }
     ]
+
+    //  Every chip the width of the longest name, so the rows line up
+    //  instead of each one hugging its own label.
+    readonly property string widestLabel: {
+        let best = "";
+        for (let i = 0; i < root.pages.length; i++) {
+            if (String(root.pages[i].label).length > best.length)
+                best = String(root.pages[i].label);
+        }
+        return best;
+    }
 
     function has(id: string): bool {
         return root.indexOf(id) >= 0;
@@ -234,6 +247,16 @@ Scope {
         }
 
         //  ---- nav -----------------------------------------------------------
+        TextMetrics {
+            id: chipWidest
+
+            font.family: Config.fontFamily
+            font.pixelSize: Config.fontSmall
+            font.weight: Config.fontWeight
+            font.letterSpacing: Config.fontSpacing
+            text: root.widestLabel
+        }
+
         Flow {
             id: nav
 
@@ -255,7 +278,7 @@ Scope {
 
                     readonly property bool current: root.page === chip.modelData.id
 
-                    implicitWidth: chipText.implicitWidth + 16
+                    implicitWidth: Math.ceil(chipWidest.advanceWidth) + 18
                     implicitHeight: 24
                     width: implicitWidth
                     height: implicitHeight

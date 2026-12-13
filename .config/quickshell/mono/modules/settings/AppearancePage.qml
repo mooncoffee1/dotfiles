@@ -290,6 +290,51 @@ Item {
             width: parent.width - 36
             spacing: 14
 
+            SectionHead { text: "shell colour" }
+
+            Item {
+                width: parent.width
+                height: 40
+
+                MonoText {
+                    id: codedCap
+
+                    anchors.top: parent.top
+                    anchors.topMargin: 3
+                    text: "colour coded meters"
+                    color: Theme.fgDim
+                }
+
+                MonoText {
+                    anchors.left: codedCap.left
+                    anchors.right: parent.right
+                    anchors.top: codedCap.bottom
+                    anchors.topMargin: 2
+                    wrapMode: Text.Wrap
+                    text: "green, amber and red on load, temperature, battery and volume"
+                    color: Theme.fgFaint
+                    font.pixelSize: Config.fontSmall
+                }
+
+                Row {
+                    anchors.right: parent.right
+                    anchors.top: parent.top
+                    spacing: 6
+
+                    Action {
+                        label: Config.meterColorCoded ? "on" : "off"
+                        lit: Config.meterColorCoded
+                        onActivated: Prefs.set("meterColorCoded", !Config.meterColorCoded)
+                    }
+
+                    Action {
+                        label: "reset"
+                        dim: !Prefs.has("meterColorCoded")
+                        onActivated: Prefs.clear("meterColorCoded")
+                    }
+                }
+            }
+
             SectionHead { text: "gtk" }
 
             Column {

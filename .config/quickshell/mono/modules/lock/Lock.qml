@@ -61,12 +61,50 @@ Scope {
     property string errorText: ""
     property bool busy: false
 
+    //  True while the face is sliding out, before the session is
+    //  actually released.
+    property bool leaving: false
+
+    //  Deliberately two timers, not one. The session is released by
+    //  whichever fires first and setting it twice is harmless - but a
+    //  single timer that somehow never fires would leave you looking at
+    //  a locked screen that has already accepted your password, with no
+    //  way back. The backstop costs nothing and removes that.
+    function finish(): void {
+        root.leaving = true;
+        release.restart();
+        backstop.restart();
+    }
+
+    Timer {
+        id: release
+
+        interval: Config.lockSlideMs + 20
+
+        onTriggered: {
+            lock.locked = false;
+            root.leaving = false;
+        }
+    }
+
+    Timer {
+        id: backstop
+
+        interval: 1500
+
+        onTriggered: {
+            lock.locked = false;
+            root.leaving = false;
+        }
+    }
+
     function activate(): void {
         if (lock.locked)
             return;
         console.warn("session lock: requested");
         root.password = "";
         root.errorText = "";
+        root.leaving = false;
         lock.locked = true;
         ghostWatchdog.restart();
     }
@@ -100,7 +138,7 @@ Scope {
 
             if (result === PamResult.Success) {
                 root.errorText = "";
-                lock.locked = false;
+                root.finish();
                 return;
             }
 
