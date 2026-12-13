@@ -68,6 +68,8 @@ hl.bind(mod .. " + mouse_down",             hl.dsp.focus({ workspace = "e+1" }),
 hl.bind(mod .. " + mouse_up",               hl.dsp.focus({ workspace = "e-1" }), { description = "Previous workspace" })
 
 -------------------------------------------------------------------- session --
+hl.bind(mod .. " + M", hl.dsp.exec_cmd("qs -c mono ipc call settings toggle"),{ description = "Settings" })
+hl.bind(ctrl .. " + comma", hl.dsp.exec_cmd("qs -c mono ipc call settings page system"),{ description = "Settings: system" })
 
 hl.bind("XF86Launch1",                      hl.dsp.exec_cmd(cmd.power_mode), { description = "Cycle power profile" })
 hl.bind("XF86PowerOff",                     hl.dsp.exec_cmd(cmd.session_menu), { description = "Session menu (power button)" })
@@ -114,17 +116,3 @@ hl.bind("XF86MonBrightnessDown",            hl.dsp.exec_cmd(cmd.bri_down), { loc
 hl.bind("XF86KbdBrightnessUp",              hl.dsp.exec_cmd(cmd.kbd_up),   { locked = true, repeating = true })
 hl.bind("XF86KbdBrightnessDown",            hl.dsp.exec_cmd(cmd.kbd_down), { locked = true, repeating = true })
 
-
------------------------------------------------------------------- settings --
-
---  The settings window is an ordinary window rather than an
---  overlay, so this toggles it instead of opening another one.
-
-hl.bind(mod .. " + M", hl.dsp.exec_cmd("qs -c mono ipc call settings toggle"),
-    { description = "Settings" })
-
-hl.bind(ctrl .. " + comma", hl.dsp.exec_cmd("qs -c mono ipc call settings page system"),
-    { description = "Settings: system" })
-
-hl.bind(shift .. " + R", hl.dsp.exec_cmd("qs -c mono ipc call recording toggle"),
-    { description = "Record screen on/off" })
