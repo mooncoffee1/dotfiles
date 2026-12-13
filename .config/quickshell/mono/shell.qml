@@ -362,6 +362,12 @@ ShellRoot {
         function screen(): void {
             screenshot.shootFullScreen();
         }
+
+        //  mono-freeze calls this once every output is held.
+        function armed(): void {
+            if (shell.overlayFree("screenshot"))
+                screenshot.armed();
+        }
     }
 
     IpcHandler {

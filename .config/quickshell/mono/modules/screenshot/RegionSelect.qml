@@ -17,14 +17,24 @@ Scope {
     //  "X,Y WxH" in compositor coordinates, as grim wants it.
     property string pending: ""
 
+    //  The freeze goes up first and arms this overlay once the held
+    //  frame is actually on screen, so the selector is never the thing
+    //  underneath. Without `still` installed mono-freeze arms straight
+    //  away and this behaves exactly as it did before.
     function start(): void {
         root.pending = "";
+        Quickshell.execDetached(["mono-freeze", "on"]);
+    }
+
+    //  Called back by mono-freeze, over the shell's own IPC.
+    function armed(): void {
         root.active = true;
     }
 
     function cancel(): void {
         root.active = false;
         root.pending = "";
+        Quickshell.execDetached(["mono-freeze", "off"]);
     }
 
     function confirm(geometry: string): void {
@@ -54,7 +64,10 @@ Scope {
         onTriggered: {
             if (root.pending === "")
                 return;
-            Quickshell.execDetached(["mono-shot", "geometry", root.pending]);
+            //  mono-freeze takes the shot and then lets the screen go,
+            //  so grim gets the held frame and not whatever moved while
+            //  the overlay was coming down. It calls mono-shot to do it.
+            Quickshell.execDetached(["mono-freeze", "shot", root.pending]);
             root.pending = "";
         }
     }

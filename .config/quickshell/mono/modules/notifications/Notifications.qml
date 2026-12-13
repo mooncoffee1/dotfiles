@@ -41,7 +41,7 @@ Variants {
         //  from the top and upward from the bottom both want the newest
         //  card nearest the screen edge, which is opposite ends of the
         //  column. Older ones get pushed away from the corner.
-        readonly property var shown: (Notifs.list?.values ?? []).slice(-Config.notifMaxVisible)
+        readonly property var shown: (Notifs.popups ?? []).slice(-Config.notifMaxVisible)
 
         //  Not while the centre is open. It covers this corner, and the
         //  same notification is already at the top of its list.

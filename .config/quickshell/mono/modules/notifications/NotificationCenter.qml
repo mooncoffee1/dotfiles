@@ -275,6 +275,12 @@ Scope {
                 height: entryBody.implicitHeight + 22
 
                 readonly property bool critical: (entry.modelData?.urgency ?? NotificationUrgency.Normal) === NotificationUrgency.Critical
+                readonly property bool actionable: Notifs.actionable[String(entry.modelData?.id ?? "")] === true
+
+                Rectangle {
+                    anchors.fill: parent
+                    color: entryMouse.containsMouse ? Theme.surface : "transparent"
+                }
 
                 Column {
                     id: entryBody
@@ -292,7 +298,9 @@ Scope {
                             id: appLabel
 
                             text: (entry.modelData?.appName ?? "").toLowerCase()
-                            color: entry.critical ? Theme.urgent : Theme.fgFaint
+                            //  Brighter while it can still do something.
+                            color: entry.critical ? Theme.urgent
+                                : entry.actionable ? Theme.fgDim : Theme.fgFaint
                             font.pixelSize: Config.fontSmall
                             font.letterSpacing: 1
                             elide: Text.ElideRight
@@ -335,6 +343,30 @@ Scope {
                     width: parent.width
                     height: 1
                     color: Theme.border
+                }
+
+                //  Left runs the notification's action, if it still has
+                //  one - an app that closed it itself took the action
+                //  with it, and then there is nothing to run. Right drops
+                //  the row either way. Flicking still works: a Flickable
+                //  takes the grab back off a child once you move.
+                MouseArea {
+                    id: entryMouse
+
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    acceptedButtons: Qt.LeftButton | Qt.RightButton
+                    cursorShape: entry.actionable ? Qt.PointingHandCursor : Qt.ArrowCursor
+
+                    onClicked: event => {
+                        const key = entry.modelData?.key;
+                        if (event.button === Qt.RightButton) {
+                            Notifs.forget(key);
+                            return;
+                        }
+                        if (Notifs.activateId(entry.modelData?.id))
+                            Notifs.forget(key);
+                    }
                 }
             }
         }

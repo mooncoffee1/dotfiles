@@ -77,11 +77,14 @@ Rectangle {
         hoverEnabled: true
         acceptedButtons: Qt.LeftButton | Qt.RightButton
 
+        //  Left runs what the notification is for - opening the chat,
+        //  the download, whatever the app offered - and then gets it out
+        //  of the way. Right just gets it out of the way. Clearing the
+        //  whole stack moved to the centre, where there is room to say so.
         onClicked: event => {
-            if (event.button === Qt.RightButton)
-                Notifs.dismissAll();
-            else
-                root.modelData?.dismiss();
+            if (event.button !== Qt.RightButton)
+                Notifs.activate(root.modelData);
+            root.modelData?.dismiss();
         }
     }
 
