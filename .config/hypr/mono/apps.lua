@@ -28,6 +28,8 @@ M.cmd = {
     dnd          = "qs -c mono ipc call notifications dnd",
     animations   = "qs -c mono ipc call animations toggle",
     night_light  = "qs -c mono ipc call nightlight toggle",
+    settings_page = "qs -c mono ipc call settings toggle",
+
     --  Through the shell, which steps by Config.brightnessStep in flat
     --  percentage points. mono-bri stays as the fallback for when the
     --  shell is not running - without it the brightness keys would die
@@ -45,6 +47,7 @@ M.cmd = {
 
     shot_region = bin .. "mono-shot region",
     shot_screen = bin .. "mono-shot screen",
+
 }
 
 return M
