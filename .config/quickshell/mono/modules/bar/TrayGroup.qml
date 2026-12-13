@@ -174,6 +174,52 @@ Row {
                         trayMenu.open(item.modelData, item);
                     }
 
+                    //  What every other bar item does on hover, and the
+                    //  tray was the only thing without it: an icon alone
+                    //  does not say which app it is, or what it is doing.
+                    //
+                    //  Hidden while the menu is open - a popup and a menu
+                    //  hanging off the same icon at once is just clutter.
+                    BarPopup {
+                        anchorItem: item
+                        shown: item.hoveredLong && trayMenu.trayItem !== item.modelData
+
+                        Column {
+                            spacing: 4
+
+                            MonoText {
+                                text: String(item.modelData?.title
+                                    ?? item.modelData?.id ?? "tray item")
+                                color: Theme.fg
+                            }
+
+                            //  The SNI tooltip, when the app sets one.
+                            //  Many do not, so both lines hide themselves
+                            //  rather than leaving an empty gap.
+                            MonoText {
+                                text: String(item.modelData?.tooltipTitle ?? "")
+                                color: Theme.fgDim
+                                font.pixelSize: Config.fontSmall
+                                visible: text !== ""
+                            }
+
+                            MonoText {
+                                text: String(item.modelData?.tooltipDescription ?? "")
+                                color: Theme.fgFaint
+                                font.pixelSize: Config.fontSmall
+                                visible: text !== ""
+                            }
+
+                            MonoText {
+                                text: item.modelData?.hasMenu
+                                    ? "click menu  ·  right open  ·  middle secondary"
+                                    : "click open  ·  middle secondary"
+                                color: Theme.fgFaint
+                                font.pixelSize: Config.fontSmall
+                            }
+                        }
+                    }
+
                     IconImage {
                         source: item.modelData?.icon ?? ""
                         implicitSize: Config.trayIconSize

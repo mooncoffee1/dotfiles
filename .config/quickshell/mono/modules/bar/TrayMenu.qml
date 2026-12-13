@@ -32,6 +32,28 @@ PopupWindow {
 
     property Item anchorItem: null
 
+    //  The app's name, captured once when the menu opens.
+    //
+    //  Bound live it flickers: title can still be empty on the first
+    //  frame and fill in a moment later, so the heading visibly changes
+    //  under you just as the popup appears.
+    property string heading: ""
+
+    //  DBusMenu answers asynchronously, so the entries are not there on
+    //  the frame the popup is created. Shown immediately, the card opens
+    //  as a heading-sized sliver and then jumps to full height - which
+    //  is the flicker. Wait for the first batch, with a short deadline so
+    //  a genuinely empty menu still appears.
+    property bool ready: false
+
+    onEntriesChanged: if (root.entries.length > 0) root.ready = true
+
+    Timer {
+        id: settle
+        interval: 140
+        onTriggered: root.ready = true
+    }
+
     property var trayItem: null
 
 
@@ -94,12 +116,17 @@ PopupWindow {
             return;
         root.anchorItem = anchor;
         root.trayItem = item;
+        root.heading = String(item.title ?? item.id ?? "menu").toUpperCase();
+        root.ready = false;
         root.stack = [item.menu];
         leave.stop();
+        settle.restart();
     }
 
     function close(): void {
         leave.stop();
+        settle.stop();
+        root.ready = false;
         root.trayItem = null;
         root.anchorItem = null;
         root.stack = [];
@@ -163,7 +190,7 @@ PopupWindow {
     anchor.edges: Config.barTop ? Edges.Bottom : Edges.Top
     anchor.gravity: Config.barTop ? Edges.Bottom : Edges.Top
 
-    visible: root.trayItem !== null && root.anchorItem !== null
+    visible: root.trayItem !== null && root.anchorItem !== null && root.ready
     color: "transparent"
 
     //  A fixed width, not one measured from the rows.
@@ -215,8 +242,7 @@ PopupWindow {
                     height: Config.trayMenuRowHeight
                     verticalAlignment: Text.AlignVCenter
                     elide: Text.ElideRight
-                    text: String(root.trayItem?.title
-                        ?? root.trayItem?.id ?? "menu").toUpperCase()
+                    text: root.heading
                     color: Theme.fgDim
                     font.pixelSize: Config.fontSmall
                     font.letterSpacing: 1
