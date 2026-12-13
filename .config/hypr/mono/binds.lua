@@ -68,8 +68,8 @@ hl.bind(mod .. " + mouse_down",             hl.dsp.focus({ workspace = "e+1" }),
 hl.bind(mod .. " + mouse_up",               hl.dsp.focus({ workspace = "e-1" }), { description = "Previous workspace" })
 
 -------------------------------------------------------------------- session --
-hl.bind(mod .. " + M", hl.dsp.exec_cmd("qs -c mono ipc call settings toggle"),{ description = "Settings" })
-hl.bind(ctrl .. " + comma", hl.dsp.exec_cmd("qs -c mono ipc call settings page system"),{ description = "Settings: system" })
+hl.bind(mod .. " + M",                      hl.dsp.exec_cmd(cmd.settings_page),{ description = "Settings" })
+hl.bind(ctrl .. " + comma",                 hl.dsp.exec_cmd("qs -c mono ipc call settings page system"),{ description = "Settings: system" })
 
 hl.bind("XF86Launch1",                      hl.dsp.exec_cmd(cmd.power_mode), { description = "Cycle power profile" })
 hl.bind("XF86PowerOff",                     hl.dsp.exec_cmd(cmd.session_menu), { description = "Session menu (power button)" })
