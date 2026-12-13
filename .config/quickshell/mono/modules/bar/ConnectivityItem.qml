@@ -24,6 +24,24 @@ BarItem {
     readonly property var networks: Array.from(wifi?.networks?.values ?? [])
     readonly property bool connected: networks.some(n => n.connected)
 
+    //  Signal strength of the network actually in use, 0-100, or -1 when
+    //  nothing is connected. NetworkManager reports this per access point.
+    readonly property int strength: {
+        const n = root.networks.find(x => x.connected);
+        const s = n?.strength;
+        return typeof s === "number" ? Math.max(0, Math.min(100, s)) : -1;
+    }
+
+    readonly property color strengthColor: {
+        if (!Config.meterColorCoded)
+            return Theme.fg;
+        if (root.strength >= 67)
+            return Theme.good;
+        if (root.strength >= 34)
+            return Theme.fg;
+        return Theme.bad;
+    }
+
     readonly property string ssid: {
         const n = root.networks.find(x => x.connected);
         return n ? String(n.ssid ?? "") : "";
@@ -64,6 +82,7 @@ BarItem {
         shown: root.hoveredLong
 
         Column {
+            width: Config.popupWidth
             spacing: 5
 
             MonoText {
@@ -82,6 +101,17 @@ BarItem {
                     return root.wifiOn ? "wifi on, not connected" : "wifi off";
                 }
                 color: Theme.fg
+            }
+
+            //  Only drawn when something is actually connected: a meter
+            //  reading zero and a meter with nothing to measure look the
+            //  same, and one of them is a lie.
+            Meter {
+                visible: root.strength >= 0
+                value: root.strength / 100
+                label: root.strength + "%"
+                widest: "100%"
+                fill: root.strengthColor
             }
 
             MonoText {

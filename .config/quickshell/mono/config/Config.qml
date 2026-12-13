@@ -80,6 +80,15 @@ Singleton {
     //  Prefix that runs a raw shell command instead of searching apps
     readonly property string launcherRunPrefix: ">"
 
+    //  Every hover popup is this wide. Meters size themselves from it, so
+    //  the two cannot drift apart.
+    readonly property int popupWidth: 300
+
+    //  Meters colour their filled portion by what they are measuring -
+    //  signal strength green to red, media accent while playing. Set
+    //  false to make every meter plain fg.
+    readonly property bool meterColorCoded: true
+
     //  ---- notifications ----------------------------------------------
     readonly property int notifWidth: 360
     readonly property int notifSpacing: 8

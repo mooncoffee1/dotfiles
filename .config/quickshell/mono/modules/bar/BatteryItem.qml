@@ -49,53 +49,6 @@ BarItem {
     //  one segment while any charge remains, so the bar never reads empty
     //  on a battery that still has 19% in it. Every value in the 20% table
     //  lands exactly on its own step.
-    //  How wide the popup's content is, and the gap between the reading
-    //  and the meter. The meter is sized from both, so they cannot drift.
-    readonly property int popupWidth: 300
-    readonly property int meterGap: 8
-
-    //  One monospace character, and the widest reading the percentage can
-    //  ever be. Measured rather than assumed: the meter has to fill
-    //  whatever is left over, and "left over" depends on both fonts.
-    TextMetrics {
-        id: cell
-        font.family: Config.fontMono
-        font.pixelSize: Config.fontSize
-        font.weight: Config.fontWeight
-        font.letterSpacing: 0
-        text: "="
-    }
-
-    TextMetrics {
-        id: label
-        font.family: Config.fontFamily
-        font.pixelSize: Config.fontSize
-        font.weight: Config.fontWeight
-        font.letterSpacing: Config.fontSpacing
-        text: "100%"
-    }
-
-    readonly property int labelWidth: Math.ceil(label.advanceWidth)
-
-    //  Take the popup, subtract the reading and the gap, divide what is
-    //  left by one character and keep two back for the brackets. So the
-    //  pair reaches both edges whatever the font, the size or the popup
-    //  width happen to be. Config.batteryBarSegments covers the frame or
-    //  two before the fonts have loaded and advanceWidth is still 0.
-    readonly property int segments: {
-        if (cell.advanceWidth <= 0)
-            return Math.max(1, Config.batteryBarSegments);
-        const avail = root.popupWidth - root.labelWidth - root.meterGap;
-        return Math.max(1, Math.floor(avail / cell.advanceWidth) - 2);
-    }
-    readonly property int filled: {
-        if (Battery.percent <= 0)
-            return 0;
-        const whole = Math.floor(Battery.ratio * root.segments);
-        return Math.max(1, Math.min(root.segments, whole));
-    }
-
-    //  Both services read only while the popup is up, so every figure
     //  behind it costs nothing whenever nobody is looking.
     Binding {
         target: SysInfo
@@ -159,7 +112,7 @@ BarItem {
 
             //  A hover popup sizes to its content, and InfoRow takes its
             //  width from this - so it needs one of its own.
-            width: root.popupWidth
+            width: Config.popupWidth
             spacing: 5
 
             MonoText {
@@ -169,70 +122,11 @@ BarItem {
                 font.letterSpacing: 1
             }
 
-            //  Reading and meter on one line, the pair spanning the popup.
-            //
-            //  Clipped to that width on purpose: Qt rounds each Text to
-            //  whole pixels, so several of them in a row can land a pixel
-            //  or two over. Unclipped, that would widen the popup, which
-            //  would widen the meter, which would widen the popup. The
-            //  clip makes the width one-directional.
-            Item {
-                width: parent.width
-                implicitHeight: line.implicitHeight
-                height: implicitHeight
-                clip: true
+            Meter {
                 visible: Battery.available
-
-                Row {
-                    id: line
-                    spacing: root.meterGap
-
-                    //  Held at the width of the widest reading, so the
-                    //  meter starts in the same place at 9%, 48% and 100%.
-                    //  Left to size itself, the bar would gain and lose a
-                    //  segment as the battery crossed 10% and 100%.
-                    MonoText {
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: root.labelWidth
-                        text: Battery.percent + "%"
-                        color: Theme.fg
-                    }
-
-                    //  The two fonts have different line heights and a Row
-                    //  top-aligns, so both are centred in it.
-                    Row {
-                        anchors.verticalCenter: parent.verticalCenter
-                        spacing: 0
-
-                        MonoText {
-                            text: "["
-                            color: Theme.fgFaint
-                            font.family: Config.fontMono
-                            font.letterSpacing: 0
-                        }
-
-                        MonoText {
-                            text: "=".repeat(root.filled)
-                            color: root.levelColor
-                            font.family: Config.fontMono
-                            font.letterSpacing: 0
-                        }
-
-                        MonoText {
-                            text: "-".repeat(root.segments - root.filled)
-                            color: Theme.fgFaint
-                            font.family: Config.fontMono
-                            font.letterSpacing: 0
-                        }
-
-                        MonoText {
-                            text: "]"
-                            color: Theme.fgFaint
-                            font.family: Config.fontMono
-                            font.letterSpacing: 0
-                        }
-                    }
-                }
+                value: Battery.ratio
+                label: Battery.percent + "%"
+                fill: root.levelColor
             }
 
             MonoText {

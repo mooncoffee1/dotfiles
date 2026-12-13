@@ -29,6 +29,7 @@ BarItem {
         shown: root.hoveredLong
 
         Column {
+            width: Config.popupWidth
             spacing: 5
 
             MonoText {
@@ -38,11 +39,13 @@ BarItem {
                 font.letterSpacing: 1
             }
 
-            MonoText {
-                text: Audio.muted
-                    ? "muted"
-                    : Math.round(Audio.volume * 100) + "%"
-                color: Theme.fg
+            //  Red when muted: the number still reads 35%, so the colour
+            //  is the only thing saying you will not hear it.
+            Meter {
+                value: Audio.volume
+                label: Audio.muted ? "mute" : Math.round(Audio.volume * 100) + "%"
+                widest: "100%"
+                fill: Audio.muted && Config.meterColorCoded ? Theme.bad : Theme.fg
             }
 
             MonoText {

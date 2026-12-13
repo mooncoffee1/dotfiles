@@ -32,6 +32,7 @@ BarItem {
         shown: root.hoveredLong
 
         Column {
+            width: Config.popupWidth
             spacing: 5
 
             MonoText {
@@ -41,9 +42,15 @@ BarItem {
                 font.letterSpacing: 1
             }
 
-            MonoText {
-                text: Brightness.percent + "%"
-                color: Theme.fg
+            //  The same warm tone the bar glyph takes while night light
+            //  is on, so the popup and the bar never disagree.
+            Meter {
+                value: Brightness.percent / 100
+                label: Brightness.percent + "%"
+                widest: "100%"
+                fill: NightLight.active && Config.meterColorCoded
+                    ? "#d6b58d"
+                    : Theme.fg
             }
 
             MonoText {

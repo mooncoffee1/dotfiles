@@ -22,6 +22,42 @@ BarItem {
 
     readonly property var players: Array.from(Mpris.players?.values ?? [])
 
+    //  Two separate ways length lies.
+    //
+    //  With lengthSupported false, `length` returns `position` instead -
+    //  so a progress meter would read 100% for ever. And some players
+    //  publish mpris:length as LLONG_MAX, which arrives here as roughly
+    //  9.2e12 seconds. Anything longer than a day is not a track.
+    readonly property bool hasProgress: {
+        const p = root.player;
+        if (!p || !p.lengthSupported || !p.positionSupported)
+            return false;
+        const len = Number(p.length) || 0;
+        return len > 0 && len < 86400;
+    }
+
+    function clock(sec: real): string {
+        if (!(sec >= 0))
+            return "0:00";
+        const s = Math.floor(sec % 60);
+        const m = Math.floor(sec / 60) % 60;
+        const h = Math.floor(sec / 3600);
+        const mm = h > 0 ? String(m).padStart(2, "0") : String(m);
+        return (h > 0 ? h + ":" : "") + mm + ":" + String(s).padStart(2, "0");
+    }
+
+    //  MPRIS position does not push updates - reading it returns the
+    //  current value, but nothing tells you it moved. So poll, and only
+    //  while someone is looking: the popup open, the track playing. A
+    //  permanent one-second timer for a bar that shows no position is a
+    //  wakeup a second for nothing.
+    Timer {
+        running: root.hoveredLong && root.playing && root.hasProgress
+        interval: 1000
+        repeat: true
+        onTriggered: root.player.positionChanged()
+    }
+
     //  Follow whichever player is actually playing. If none is, fall back to
     //  the first one that could play, so a paused track still shows.
     readonly property var player: {
@@ -115,6 +151,7 @@ BarItem {
         shown: root.hoveredLong && root.player !== null
 
         Column {
+            width: Config.popupWidth
             spacing: 5
 
             MonoText {
@@ -136,8 +173,30 @@ BarItem {
                 visible: root.trackAlbum !== ""
             }
 
+            //  Accent while it moves, faint while it does not - the
+            //  colour says whether the bar you are looking at is live.
+            Meter {
+                visible: root.hasProgress
+                value: root.hasProgress
+                    ? root.player.position / root.player.length
+                    : 0
+                label: root.hasProgress ? root.clock(root.player.position) : ""
+
+                //  Grows for anything past an hour. Held at "88:88" a
+                //  long podcast would render "1:02:05" into a box sized
+                //  for five characters and spill into the meter.
+                widest: root.hasProgress && root.player.length >= 3600
+                    ? "8:88:88"
+                    : "88:88"
+                fill: root.playing && Config.meterColorCoded
+                    ? Theme.accent
+                    : Theme.fgFaint
+            }
+
             MonoText {
-                text: (root.playing ? "playing" : "paused") + (root.identity !== "" ? "  ·  " + root.identity : "")
+                text: (root.playing ? "playing" : "paused")
+                    + (root.hasProgress ? "  ·  " + root.clock(root.player.length) : "")
+                    + (root.identity !== "" ? "  ·  " + root.identity : "")
                 color: Theme.fgFaint
                 font.pixelSize: Config.fontSmall
             }
