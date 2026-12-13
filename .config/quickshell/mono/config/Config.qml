@@ -86,9 +86,10 @@ Singleton {
 
     //  ---- tray menu -------------------------------------------------------
     //  The app's own menu, drawn by the shell rather than handed to Qt.
-    readonly property int trayMenuRowHeight: 28
+    readonly property int trayMenuRowHeight: 22
     readonly property int trayMenuSepHeight: 9
-    readonly property int trayMenuPadding: 10
+    //  Rows sit flush with the heading, as popup content does.
+    readonly property int trayMenuPadding: 0
     readonly property int trayMenuWidth: 240
     //  Flush with the bar, the way a hover popup sits. BarPopup anchors
     //  straight to its item's edge, so anything above 0 reads as detached.

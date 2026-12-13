@@ -207,6 +207,21 @@ PopupWindow {
                 width: parent.width
                 spacing: 0
 
+                //  The same heading every other popup opens with: small,
+                //  dim, uppercase, letter-spaced. Says which app's menu
+                //  this is, which the icon alone does not always.
+                MonoText {
+                    width: parent.width
+                    height: Config.trayMenuRowHeight
+                    verticalAlignment: Text.AlignVCenter
+                    elide: Text.ElideRight
+                    text: String(root.trayItem?.title
+                        ?? root.trayItem?.id ?? "menu").toUpperCase()
+                    color: Theme.fgDim
+                    font.pixelSize: Config.fontSmall
+                    font.letterSpacing: 1
+                }
+
                 //  Only inside a submenu. A visible row says the way out
                 //  exists without having to guess at a key.
                 Rectangle {
@@ -261,12 +276,20 @@ PopupWindow {
                             color: Theme.border
                         }
 
+                        //  Theme.surface on hover, the way a bar item
+                        //  does it. Inverting to Theme.fg is the
+                        //  launcher's language, and made the menu read as
+                        //  a different kind of thing.
                         Rectangle {
                             visible: !row.sep
                             anchors.fill: parent
                             color: hover.hovered && row.usable
-                                ? Theme.fg
+                                ? Theme.surface
                                 : "transparent"
+
+                            Behavior on color {
+                                ColorAnimation { duration: 90 }
+                            }
                         }
 
                         HoverHandler { id: hover }
@@ -277,17 +300,18 @@ PopupWindow {
                             onClicked: root.activate(row.modelData)
                         }
 
+                        //  Flush with the heading, like the content of
+                        //  every other popup. The highlight is inset with
+                        //  it rather than bleeding to the card edge.
                         MonoText {
                             visible: !row.sep
                             x: Config.trayMenuPadding
-                            width: parent.width - Config.trayMenuPadding * 2
-                                - (row.modelData?.hasChildren ? 16 : 0)
+                            width: parent.width - Config.trayMenuPadding
+                                - (row.modelData?.hasChildren ? 14 : 0)
                             anchors.verticalCenter: parent.verticalCenter
                             elide: Text.ElideRight
                             text: root.label(row.modelData)
-                            color: !row.usable ? Theme.fgFaint
-                                : hover.hovered ? Theme.bg
-                                : Theme.fg
+                            color: row.usable ? Theme.fg : Theme.fgFaint
                         }
 
                         MonoText {
@@ -296,7 +320,7 @@ PopupWindow {
                             anchors.rightMargin: Config.trayMenuPadding
                             anchors.verticalCenter: parent.verticalCenter
                             text: "\u203a"
-                            color: hover.hovered ? Theme.bg : Theme.fgFaint
+                            color: hover.hovered ? Theme.fgDim : Theme.fgFaint
                         }
                     }
                 }
