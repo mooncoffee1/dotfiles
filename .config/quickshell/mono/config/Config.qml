@@ -167,7 +167,7 @@ Singleton {
 
     //  Only consulted when dndSoundMode is "global". Same substring match
     //  as dndMuteApps, against application.name and the process binary.
-    readonly property var dndAllowApps: ["spotify", "firefox"]
+    readonly property var dndAllowApps: []
 
     //  ---- brightness ------------------------------------------------------
     //  Watch udev so brightness changed outside the shell (brightnessctl in
