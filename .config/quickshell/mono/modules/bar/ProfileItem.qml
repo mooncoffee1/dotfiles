@@ -41,29 +41,35 @@ BarItem {
         shown: root.hoveredLong
 
         Column {
-            spacing: 5
+            id: popupBody
 
-            MonoText {
+            //  Set by the longest line that carries its own width. The
+            //  head and the rule stretch to fill it, so measuring those
+            //  would be circular - they are left out of the sum.
+            width: Math.max(value.implicitWidth, hint.implicitWidth, 200)
+            spacing: 6
+
+            SectionHead {
+                width: popupBody.width
                 text: "power profile"
-                color: Theme.fgDim
-                font.pixelSize: Config.fontSmall
-                font.letterSpacing: 1
             }
 
             MonoText {
+                id: value
+
                 text: Profiles.label
                 color: Theme.fg
             }
 
-            MonoText {
-                text: Profiles.performanceAvailable
-                    ? "saver  ·  balanced  ·  performance"
-                    : "saver  ·  balanced"
-                color: Theme.fgFaint
-                font.pixelSize: Config.fontSmall
+            Rectangle {
+                width: popupBody.width
+                height: 1
+                color: Theme.border
             }
 
             MonoText {
+                id: hint
+
                 text: "click steps forward  ·  right steps back"
                 color: Theme.fgFaint
                 font.pixelSize: Config.fontSmall

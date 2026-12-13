@@ -27,21 +27,30 @@ BarItem {
         shown: root.hoveredLong
 
         Column {
-            spacing: 5
+            id: popupBody
 
-            MonoText {
+            //  Set by the longest line that carries its own width. The
+            //  head and the rule stretch to fill it, so measuring those
+            //  would be circular - they are left out of the sum.
+            width: Math.max(value.implicitWidth, detail.implicitWidth,
+                hint.implicitWidth, 200)
+            spacing: 6
+
+            SectionHead {
+                width: popupBody.width
                 text: "idle"
-                color: Theme.fgDim
-                font.pixelSize: Config.fontSmall
-                font.letterSpacing: 1
             }
 
             MonoText {
+                id: value
+
                 text: Caffeine.active ? "stay awake" : "idle allowed"
                 color: Theme.fg
             }
 
             MonoText {
+                id: detail
+
                 text: Caffeine.active
                     ? "the screen will not blank and nothing will suspend"
                     : "the normal idle and suspend policy applies"
@@ -49,7 +58,15 @@ BarItem {
                 font.pixelSize: Config.fontSmall
             }
 
+            Rectangle {
+                width: popupBody.width
+                height: 1
+                color: Theme.border
+            }
+
             MonoText {
+                id: hint
+
                 text: "click toggles"
                 color: Theme.fgFaint
                 font.pixelSize: Config.fontSmall
