@@ -1,5 +1,5 @@
 {
-  "brightnessStep": 5,
+  "brightnessStep": 10,
   "notifShowProgress": true,
   "fontMono": "JetBrains Mono",
   "fontSize": 12,
