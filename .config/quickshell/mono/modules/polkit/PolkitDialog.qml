@@ -15,8 +15,17 @@ Scope {
     readonly property var flow: agent.flow
     readonly property bool showDialog: agent.isActive && flow !== null && !flow.isCompleted && !sessionLocked
     readonly property bool responseRequired: showDialog && flow.isResponseRequired
+
+    //  Each new prompt starts untrusted again: a second prompt in the same
+    //  dialog is a fresh race with focus, not a continuation.
+    onResponseRequiredChanged: if (!root.responseRequired) root.everFocused = false
     property bool submitting: false
     property string failure: ""
+
+    //  True once the field has actually held keyboard focus. Until then
+    //  anything in it was typed while focus was elsewhere, so it is a
+    //  fragment of a password rather than a password.
+    property bool everFocused: false
 
     PolkitAgent {
         id: agent
@@ -60,6 +69,7 @@ Scope {
         onTriggered: root.restorePromptFocus()
     }
     function cancel(): void {
+        root.everFocused = false;
         response.clear();
         if (flow && !flow.isCompleted && !flow.isCancelled)
             flow.cancelAuthenticationRequest();
@@ -67,6 +77,25 @@ Scope {
     function submit(): void {
         if (!root.responseRequired || root.submitting || !flow)
             return;
+
+        //  Never send a response the field did not fully receive.
+        //
+        //  This is what burned three real attempts against the account:
+        //  the dialog takes keyboard focus a moment after it appears, so
+        //  a password typed straight away loses its first characters.
+        //  What is left is not empty - the old guard only caught empty -
+        //  it is a short, wrong password, and PAM counts it as a genuine
+        //  failure. Three of those and pam_faillock locks every service
+        //  on the machine, which looks exactly like the system having
+        //  forgotten your password.
+        //
+        //  So the field discards anything typed before it had focus (see
+        //  onActiveFocusChanged), and submitting is refused until it has.
+        if (!root.everFocused) {
+            root.failure = "Not ready yet - type it again.";
+            root.clearAndFocus();
+            return;
+        }
 
         //  Never send an empty response to PAM.
         //
@@ -284,6 +313,16 @@ Scope {
                             selectByMouse: false
                             clip: true
                             cursorDelegate: TextCursor { active: response.activeFocus }
+                            //  Anything typed before focus arrived is a
+                            //  fragment. Throwing it away costs a retype;
+                            //  sending it costs an authentication failure.
+                            onActiveFocusChanged: {
+                                if (response.activeFocus && !root.everFocused) {
+                                    response.clear();
+                                    root.everFocused = true;
+                                }
+                            }
+
                             onAccepted: root.submit()
                             Keys.onEscapePressed: root.cancel()
                         }
