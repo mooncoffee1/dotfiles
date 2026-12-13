@@ -222,6 +222,21 @@ PopupWindow {
                     font.letterSpacing: 1
                 }
 
+                //  Same rule the battery popup uses between its blocks.
+                //  Sits in its own padded row so the heading and the
+                //  first entry are not pressed against it.
+                Item {
+                    width: parent.width
+                    height: Config.trayMenuSepHeight
+
+                    Rectangle {
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: parent.width
+                        height: 1
+                        color: Theme.border
+                    }
+                }
+
                 //  Only inside a submenu. A visible row says the way out
                 //  exists without having to guess at a key.
                 Rectangle {
