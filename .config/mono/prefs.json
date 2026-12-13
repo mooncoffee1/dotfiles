@@ -4,5 +4,6 @@
   "fontMono": "JetBrains Mono",
   "fontSize": 12,
   "fontSmall": 11,
-  "barTop": true
+  "barTop": true,
+  "barShowMedia": true
 }
