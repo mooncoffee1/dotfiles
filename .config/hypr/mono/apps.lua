@@ -14,7 +14,7 @@ M.apps = require("settings")
 local bin = '"$HOME"/.local/bin/'
 
 M.cmd = {
-    edit_config = "code ~/.config/hypr/",
+    edit_config  = "code ~/.config/hypr/",
     power_mode   = "qs -c mono ipc call power cycle",
     hz_toggle    = bin .. "mono-hz toggle",
     launcher     = "qs -c mono ipc call launcher toggle",
