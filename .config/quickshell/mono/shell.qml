@@ -212,10 +212,31 @@ ShellRoot {
         }
         const owner = shell.overlayOwner();
         if (owner !== "" && owner !== name) {
-            console.warn("overlay refused:", name, "-", owner, "holds the slot");
-            return false;
+            //  Close it and carry on rather than refuse. Refusing meant
+            //  one flag left set anywhere locked out every overlay in
+            //  the shell, with nothing on screen saying so and no way
+            //  back but a restart - which happened.
+            console.log("overlay replaced:", owner, "->", name);
+            shell.closeOverlay(owner);
         }
         return true;
+    }
+
+    //  Closes whichever one is holding the slot, by whatever means it
+    //  offers. RegionSelect calls its exit `cancel`; the rest `close`.
+    function closeOverlay(name: string): void {
+        for (let i = 0; i < shell.overlays.length; i++) {
+            const o = shell.overlays[i];
+            if (o.name !== name || !o.item)
+                continue;
+            if (typeof o.item.close === "function")
+                o.item.close();
+            else if (typeof o.item.cancel === "function")
+                o.item.cancel();
+            else
+                o.item[o.prop] = false;
+            return;
+        }
     }
 
     //  ---- escape hatch --------------------------------------------------

@@ -58,11 +58,12 @@ Item {
         const out = [];
         for (let i = 0; i < all.length; i++) {
             const e = all[i];
-            if (!e || e.noDisplay)
+            if (!e)
                 continue;
             out.push({
                 "label": String(e.name),
-                "detail": "",
+                //  Worth saying: it will not be in your launcher.
+                "detail": e.noDisplay ? "not in menus" : "",
                 "current": String(e.id).replace(/\.desktop$/, "")
                     === current.replace(/\.desktop$/, ""),
                 "value": String(e.id)
@@ -188,7 +189,7 @@ Item {
             id: body
 
             x: 16
-            y: 18
+            y: 16
             width: parent.width - 36
             spacing: 18
 

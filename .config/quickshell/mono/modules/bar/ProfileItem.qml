@@ -18,7 +18,9 @@ BarItem {
     visible: Profiles.available
 
     onClicked: Profiles.cycle(false)
-    onRightClicked: Profiles.cycle(true)
+    //  Stepping backwards moved to the wheel, which was free here.
+    onScrolled: delta => Profiles.cycle(delta < 0)
+    onRightClicked: Panel.show("power")
     onMiddleClicked: Panel.show("power")
 
     MonoText {

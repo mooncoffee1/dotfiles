@@ -21,6 +21,7 @@ import Quickshell.Wayland
 import Quickshell.Hyprland
 import qs.config
 import qs.components
+import qs.services
 
 Scope {
     id: root
@@ -105,6 +106,14 @@ Scope {
         windows: [win]
 
         onCleared: root.close()
+    }
+
+    //  Bound rather than set in open() and close(), so no path that
+    //  closes this panel can leave notification popups suppressed.
+    Binding {
+        target: Notifs
+        property: "panelOpen"
+        value: root.isOpen
     }
 
     PanelWindow {
@@ -196,7 +205,7 @@ Scope {
 
             Row {
                 anchors.right: parent.right
-                anchors.rightMargin: 14
+                anchors.rightMargin: 16
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: 6
 
@@ -231,9 +240,9 @@ Scope {
             anchors.top: headerLine.bottom
             anchors.topMargin: 10
             anchors.left: edge.right
-            anchors.leftMargin: 14
+            anchors.leftMargin: 16
             anchors.right: parent.right
-            anchors.rightMargin: 14
+            anchors.rightMargin: 16
             spacing: 6
 
             Repeater {

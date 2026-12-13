@@ -18,6 +18,7 @@ BarItem {
     visible: Brightness.available
 
     onClicked: NightLight.toggle()
+    onRightClicked: Panel.show("power")
     onMiddleClicked: Panel.show("power")
     //  The step is a setting now; this was the one place still hard
     //  coded, so the bar and the keys moved in different amounts.

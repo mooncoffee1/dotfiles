@@ -38,7 +38,7 @@ Item {
             id: body
 
             x: 16
-            y: 18
+            y: 16
             width: parent.width - 36
             spacing: 20
 
@@ -251,18 +251,25 @@ Item {
             //  ---- brightness step --------------------------------------
             Item {
                 width: parent.width
-                implicitHeight: 46
+                implicitHeight: 48
 
                 MonoText {
                     id: stepCap
 
                     anchors.top: parent.top
+                    anchors.topMargin: 3
                     text: "brightness step"
                     color: Theme.fgDim
                 }
 
+                //  Below both the caption and the buttons, not level with
+                //  the buttons - at 400px it ran straight under them.
                 MonoText {
+                    anchors.left: parent.left
+                    anchors.right: parent.right
                     anchors.top: stepCap.bottom
+                    anchors.topMargin: 6
+                    wrapMode: Text.Wrap
                     text: "how far one press of the brightness key moves it"
                     color: Theme.fgFaint
                     font.pixelSize: Config.fontSmall

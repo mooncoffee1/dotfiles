@@ -31,6 +31,10 @@ Singleton {
     //  of the list you opened to read.
     property bool centreOpen: false
 
+    //  The settings panel shares the right edge with the centre, so a
+    //  popup lands on top of that too.
+    property bool panelOpen: false
+
     //  Newest first. Plain objects, so they survive the notification being
     //  closed: { appName, summary, body, urgency, time }
     property var history: []

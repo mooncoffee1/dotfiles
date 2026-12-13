@@ -38,15 +38,27 @@ Item {
         spark.history = [];
     }
 
+    //  Always `samples` characters wide, padded on the left with the
+    //  lowest mark in the ramp. A chart that grows from nothing to full
+    //  width over its first minute reads as a rendering fault; a flat
+    //  baseline filling up from the right reads as a chart with no data
+    //  yet, which is what it is.
     readonly property string line: {
         const n = spark.ramp.length;
+        const floor = spark.ramp.charAt(0);
         let out = "";
+        for (let i = 0; i < spark.samples - spark.history.length; i++)
+            out += floor;
         for (let i = 0; i < spark.history.length; i++) {
             const idx = Math.min(n - 1, Math.floor(spark.history[i] * n));
             out += spark.ramp.charAt(idx);
         }
         return out;
     }
+
+    //  Dim until there is something to show, so the baseline does not
+    //  read as a reading of zero.
+    readonly property bool hasData: spark.history.length > 0
 
     width: parent ? parent.width : 0
     implicitHeight: text.implicitHeight
@@ -60,6 +72,7 @@ Item {
         anchors.verticalCenter: parent.verticalCenter
         text: spark.line
         color: spark.fill
+        opacity: spark.hasData ? 1 : 0.35
         font.family: Config.fontMono
         font.letterSpacing: 1
     }

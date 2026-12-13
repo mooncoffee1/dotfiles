@@ -80,6 +80,7 @@ BarItem {
         }
     }
 
+    onRightClicked: Panel.show("power")
     onMiddleClicked: Panel.show("power")
 
     //  SysInfo polls only while something is watching, and this popup is

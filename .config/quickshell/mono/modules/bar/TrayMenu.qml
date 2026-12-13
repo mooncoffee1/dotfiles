@@ -37,7 +37,6 @@ PopupWindow {
     //  Bound live it flickers: title can still be empty on the first
     //  frame and fill in a moment later, so the heading visibly changes
     //  under you just as the popup appears.
-    property string heading: ""
 
     //  DBusMenu answers asynchronously, so the entries are not there on
     //  the frame the popup is created. Shown immediately, the card opens
@@ -116,7 +115,6 @@ PopupWindow {
             return;
         root.anchorItem = anchor;
         root.trayItem = item;
-        root.heading = String(item.title ?? item.id ?? "menu").toLowerCase();
         root.ready = false;
         root.stack = [item.menu];
         leave.stop();
@@ -233,64 +231,6 @@ PopupWindow {
 
                 width: parent.width
                 spacing: 0
-
-                //  The same heading every other popup opens with: small,
-                //  dim, uppercase, letter-spaced. Says which app's menu
-                //  this is, which the icon alone does not always.
-                MonoText {
-                    width: parent.width
-                    height: Config.trayMenuRowHeight
-                    verticalAlignment: Text.AlignVCenter
-                    elide: Text.ElideRight
-                    text: root.heading
-                    color: Theme.fgDim
-                    font.pixelSize: Config.fontSmall
-                    font.letterSpacing: 1
-                }
-
-                //  Same rule the battery popup uses between its blocks.
-                //  Sits in its own padded row so the heading and the
-                //  first entry are not pressed against it.
-                Item {
-                    width: parent.width
-                    height: Config.trayMenuSepHeight
-
-                    Rectangle {
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: parent.width
-                        height: 1
-                        color: Theme.border
-                    }
-                }
-
-                //  Only inside a submenu. A visible row says the way out
-                //  exists without having to guess at a key.
-                Rectangle {
-                    visible: root.depth > 1
-                    width: parent.width
-                    height: Config.trayMenuRowHeight
-                    color: "transparent"
-
-                    MouseArea {
-                        anchors.fill: parent
-                        onClicked: root.back()
-                    }
-
-                    MonoText {
-                        x: Config.trayMenuPadding
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: "\u2190  back"
-                        color: Theme.fgFaint
-                        font.pixelSize: Config.fontSmall
-                    }
-                }
-
-                Rectangle {
-                    visible: root.depth > 1
-                    width: parent.width
-                    height: 1
-                    color: Theme.border
-                }
 
                 Repeater {
                     model: root.entries

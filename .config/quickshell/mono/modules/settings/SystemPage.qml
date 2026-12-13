@@ -223,38 +223,48 @@ Item {
 
             Column {
                 width: parent.width
-                spacing: 6
+                spacing: 10
 
-                SegmentMeter {
+                Column {
                     width: parent.width
-                    animate: true
-                    value: Procs.cpuRatio
-                    label: "cpu " + Procs.cpuPercent + "%"
-                    widest: "cpu 100%"
-                    fill: page.heat(Procs.cpuRatio)
+                    spacing: 1
+
+                    SegmentMeter {
+                        width: parent.width
+                        animate: true
+                        value: Procs.cpuRatio
+                        label: "cpu " + Procs.cpuPercent + "%"
+                        widest: "cpu 100%"
+                        fill: page.heat(Procs.cpuRatio)
+                    }
+
+                    Sparkline {
+                        id: cpuSpark
+
+                        width: parent.width
+                        fill: page.heat(Procs.cpuRatio)
+                    }
                 }
 
-                Sparkline {
-                    id: cpuSpark
-
+                Column {
                     width: parent.width
-                    fill: page.heat(Procs.cpuRatio)
-                }
+                    spacing: 1
 
-                SegmentMeter {
-                    width: parent.width
-                    animate: true
-                    value: SysInfo.memRatio
-                    label: "ram " + SysInfo.memPercent + "%"
-                    widest: "cpu 100%"
-                    fill: page.heat(SysInfo.memRatio)
-                }
+                    SegmentMeter {
+                        width: parent.width
+                        animate: true
+                        value: SysInfo.memRatio
+                        label: "ram " + SysInfo.memPercent + "%"
+                        widest: "cpu 100%"
+                        fill: page.heat(SysInfo.memRatio)
+                    }
 
-                Sparkline {
-                    id: ramSpark
+                    Sparkline {
+                        id: ramSpark
 
-                    width: parent.width
-                    fill: page.heat(SysInfo.memRatio)
+                        width: parent.width
+                        fill: page.heat(SysInfo.memRatio)
+                    }
                 }
 
                 SegmentMeter {

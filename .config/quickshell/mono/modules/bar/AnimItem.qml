@@ -25,6 +25,7 @@ BarItem {
     visible: !Animations.enabled
 
     onClicked: Animations.toggle()
+    onRightClicked: Panel.show("overview")
     onMiddleClicked: Panel.show("overview")
 
     MonoText {

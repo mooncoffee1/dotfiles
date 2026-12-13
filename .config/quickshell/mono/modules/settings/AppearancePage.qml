@@ -25,6 +25,9 @@ Item {
     property var themes: []
     property var icons: []
     property var cursors: []
+    property var qtStyles: []
+    property var qtSchemes: []
+    property var families: []
     property string picking: ""
 
     Component.onCompleted: probe.running = true
@@ -52,20 +55,33 @@ Item {
         command: ["sh", "-c",
             'g() { gsettings get org.gnome.desktop.interface "$1" 2>/dev/null'
           + ' | sed "s/^.//;s/.$//"; }; '
+          + 'q() { grep -m1 "^$1=" "$HOME/.config/qt6ct/qt6ct.conf" 2>/dev/null'
+          + ' | cut -d= -f2-; }; '
           + 'printf "gtk=%s\\n" "$(g gtk-theme)"; '
           + 'printf "icon=%s\\n" "$(g icon-theme)"; '
           + 'printf "cursor=%s\\n" "$(g cursor-theme)"; '
           + 'printf "cursorsize=%s\\n" "$(gsettings get org.gnome.desktop.interface cursor-size 2>/dev/null | tr -dc 0-9)"; '
           + 'printf "font=%s\\n" "$(g font-name)"; '
+          + 'printf "mono=%s\\n" "$(g monospace-font-name)"; '
           + 'printf "qt=%s\\n" "${QT_QPA_PLATFORMTHEME:-unset}"; '
+          + 'printf "qtstyle=%s\\n" "$(q style)"; '
+          + 'printf "qtcolors=%s\\n" "$(q color_scheme_path)"; '
           + 'for d in /usr/share/themes "$HOME/.themes"; do '
-          + '[ -d "$d" ] && for t in "$d"/*; do [ -d "$t/gtk-3.0" ] || [ -d "$t/gtk-4.0" ] '
-          + '&& printf "theme=%s\\n" "${t##*/}"; done; done; '
+          + '[ -d "$d" ] && for x in "$d"/*; do [ -d "$x/gtk-3.0" ] || [ -d "$x/gtk-4.0" ] '
+          + '&& printf "theme=%s\\n" "${x##*/}"; done; done; '
           + 'for d in /usr/share/icons "$HOME/.icons"; do '
-          + '[ -d "$d" ] && for t in "$d"/*; do [ -d "$t" ] || continue; '
-          + '[ -d "$t/cursors" ] && printf "curs=%s\\n" "${t##*/}"; '
-          + '[ -f "$t/index.theme" ] && [ ! -d "$t/cursors" ] && printf "icons=%s\\n" "${t##*/}"; '
-          + 'done; done']
+          + '[ -d "$d" ] && for x in "$d"/*; do [ -d "$x" ] || continue; '
+          + '[ -d "$x/cursors" ] && printf "curs=%s\\n" "${x##*/}"; '
+          + '[ -f "$x/index.theme" ] && [ ! -d "$x/cursors" ] && printf "icons=%s\\n" "${x##*/}"; '
+          + 'done; done; '
+          + 'for d in /usr/share/qt6ct/colors "$HOME/.config/qt6ct/colors"; do '
+          + '[ -d "$d" ] && for c in "$d"/*.conf; do [ -f "$c" ] && printf "qtc=%s\\n" "$c"; done; done; '
+          + 'for d in /usr/lib/qt6/plugins/styles /usr/lib/qt/plugins/styles; do '
+          + '[ -d "$d" ] && for s in "$d"/*.so; do b="${s##*/}"; b="${b%.so}"; '
+          + 'printf "qts=%s\\n" "${b#libq}"; done; done; '
+          + 'printf "qts=Fusion\\nqts=Windows\\n"; '
+          + 'fc-list : family 2>/dev/null | tr "," "\\n" | sed "s/^ *//;s/ *$//" '
+          + '| grep -v "^$" | sort -u | sed "s/^/fam=/"']
 
         stdout: StdioCollector {
             id: probeOut
@@ -75,6 +91,9 @@ Item {
                 const themes = [];
                 const icons = [];
                 const cursors = [];
+                const qtStyles = [];
+                const qtSchemes = [];
+                const families = [];
                 const lines = String(probeOut.text).split("\n");
                 for (let i = 0; i < lines.length; i++) {
                     const eq = lines[i].indexOf("=");
@@ -90,6 +109,12 @@ Item {
                         icons.push(v);
                     else if (k === "curs")
                         cursors.push(v);
+                    else if (k === "qts")
+                        qtStyles.push(v);
+                    else if (k === "qtc")
+                        qtSchemes.push(v);
+                    else if (k === "fam")
+                        families.push(v);
                     else
                         cur[k] = v;
                 }
@@ -98,6 +123,9 @@ Item {
                 page.themes = uniq(themes);
                 page.icons = uniq(icons);
                 page.cursors = uniq(cursors);
+                page.qtStyles = uniq(qtStyles);
+                page.qtSchemes = uniq(qtSchemes);
+                page.families = uniq(families);
             }
         }
     }
@@ -132,22 +160,46 @@ Item {
         page.refresh();
     }
 
+    //  Writes key=value under a named section, creating either if it is
+    //  not there. qt6ct rewrites this file whole when it runs, so this
+    //  only ever touches the one line - whatever else is in there stays.
+    function writeSection(file: string, section: string, key: string, value: string): void {
+        Quickshell.execDetached(["sh", "-c",
+            'f=' + JSON.stringify(file) + '; s=' + JSON.stringify(section)
+          + '; k=' + JSON.stringify(key) + '; v=' + JSON.stringify(value) + '; '
+          + 'mkdir -p "$(dirname "$f")"; [ -f "$f" ] || printf "[%s]\n" "$s" > "$f"; '
+          + 'grep -q "^\[$s\]" "$f" || printf "\n[%s]\n" "$s" >> "$f"; '
+          + 'if grep -q "^$k=" "$f"; then sed -i "s|^$k=.*|$k=$v|" "$f"; '
+          + 'else sed -i "/^\[$s\]/a $k=$v" "$f"; fi']);
+        page.refresh();
+    }
+
+    function shortPath(p: string): string {
+        const parts = String(p).split("/");
+        return String(parts[parts.length - 1]).replace(".conf", "");
+    }
+
     function openPicker(kind: string): void {
         const lists = ({
             "gtk": [page.themes, page.value("gtk", ""), "gtk theme"],
             "icon": [page.icons, page.value("icon", ""), "icon theme"],
-            "cursor": [page.cursors, page.value("cursor", ""), "cursor theme"]
+            "cursor": [page.cursors, page.value("cursor", ""), "cursor theme"],
+            "qtstyle": [page.qtStyles, page.value("qtstyle", ""), "qt style"],
+            "qtcolors": [page.qtSchemes, page.value("qtcolors", ""), "qt colour scheme"],
+            "font": [page.families, String(page.value("font", "").replace(/ \d+$/, "")), "interface font"],
+            "mono": [page.families, String(page.value("mono", "").replace(/ \d+$/, "")), "monospace font"]
         });
         const entry = lists[kind];
         if (!entry)
             return;
         const out = [];
         for (let i = 0; i < entry[0].length; i++) {
+            const raw = entry[0][i];
             out.push({
-                "label": entry[0][i],
-                "detail": entry[0][i] === entry[1] ? "in use" : "",
-                "current": entry[0][i] === entry[1],
-                "value": entry[0][i]
+                "label": kind === "qtcolors" ? page.shortPath(raw) : raw,
+                "detail": raw === entry[1] ? "in use" : "",
+                "current": raw === entry[1],
+                "value": raw
             });
         }
         page.picking = kind;
@@ -293,20 +345,33 @@ Item {
                 }
             }
 
-            SectionHead { text: "font" }
+            SectionHead { text: "fonts" }
 
             Column {
                 width: parent.width
                 spacing: 0
 
-                InfoRow { key: "interface"; value: page.value("font", "unknown") }
-                InfoRow { key: "shell"; value: Config.fontFamily + "  ·  " + Config.fontMono }
+                ChoiceRow {
+                    caption: "interface"
+                    current: page.value("font", "unknown")
+                    count: page.families.length
+                    onActivated: page.openPicker("font")
+                }
+
+                ChoiceRow {
+                    caption: "monospace"
+                    current: page.value("mono", "unknown")
+                    count: page.families.length
+                    onActivated: page.openPicker("mono")
+                }
+
+                InfoRow { key: "shell"; value: Config.fontFamily + "  \u00b7  " + Config.fontMono }
             }
 
             MonoText {
                 width: parent.width
                 wrapMode: Text.Wrap
-                text: "the shell's own fonts are in config/Config.qml - they are a theme decision, not a setting"
+                text: "the shell's own fonts live in Config.qml - they are part of the theme, not a setting"
                 color: Theme.fgFaint
                 font.pixelSize: Config.fontSmall
             }
@@ -317,14 +382,30 @@ Item {
                 width: parent.width
                 spacing: 0
 
+                ChoiceRow {
+                    caption: "style"
+                    current: page.value("qtstyle", "not set")
+                    count: page.qtStyles.length
+                    onActivated: page.openPicker("qtstyle")
+                }
+
+                ChoiceRow {
+                    caption: "colour scheme"
+                    current: page.shortPath(page.value("qtcolors", "not set"))
+                    count: page.qtSchemes.length
+                    onActivated: page.openPicker("qtcolors")
+                }
+
                 InfoRow { key: "platform theme"; value: page.value("qt", "unset") }
             }
 
             MonoText {
                 width: parent.width
                 wrapMode: Text.Wrap
-                text: "read only: qt6ct rewrites its own config whole, so editing it from here would drop whatever else is in it"
-                color: Theme.fgFaint
+                text: page.value("qt", "unset") === "unset"
+                    ? "QT_QPA_PLATFORMTHEME is not set, so qt applications ignore these - set it to qt6ct in your hyprland env"
+                    : "only the one line is rewritten, so whatever else qt6ct keeps in there stays"
+                color: page.value("qt", "unset") === "unset" ? Theme.bad : Theme.fgFaint
                 font.pixelSize: Config.fontSmall
             }
         }
@@ -347,12 +428,27 @@ Item {
 
         onChosen: value => {
             const v = String(value);
+            const qt = Quickshell.env("HOME") + "/.config/qt6ct/qt6ct.conf";
+            //  A font setting is "Family Size"; only the family is being
+            //  chosen here, so whatever size is set already is kept.
+            const size = s => {
+                const m = String(s).match(/\d+$/);
+                return m ? " " + m[0] : " 11";
+            };
             if (page.picking === "gtk")
                 page.apply("gtk-theme", "gtk-theme-name", v);
             else if (page.picking === "icon")
                 page.apply("icon-theme", "gtk-icon-theme-name", v);
             else if (page.picking === "cursor")
                 page.applyCursor(v, Number(page.value("cursorsize", "24")));
+            else if (page.picking === "qtstyle")
+                page.writeSection(qt, "Appearance", "style", v);
+            else if (page.picking === "qtcolors")
+                page.writeSection(qt, "Appearance", "color_scheme_path", v);
+            else if (page.picking === "font")
+                page.apply("font-name", "gtk-font-name", v + size(page.value("font", "11")));
+            else if (page.picking === "mono")
+                page.apply("monospace-font-name", "gtk-font-name", v + size(page.value("mono", "11")));
         }
     }
 }

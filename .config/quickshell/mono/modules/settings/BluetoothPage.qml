@@ -227,7 +227,7 @@ Item {
             id: body
 
             x: 16
-            y: 18
+            y: 16
             width: parent.width - 36
             spacing: 22
 

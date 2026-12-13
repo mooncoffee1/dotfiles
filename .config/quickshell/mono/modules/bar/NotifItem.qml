@@ -21,9 +21,10 @@ BarItem {
     //  that one or they stack.
     onClicked: Panel.showNotifications()
 
-    onRightClicked: Notifs.toggleDnd()
+    onRightClicked: Panel.show("notifications")
 
-    onMiddleClicked: Panel.show("notifications")
+    //  Do not disturb moved off right click with everything else.
+    onMiddleClicked: Notifs.toggleDnd()
 
     //  [--] quiet, [*1] [*2] [*3] one two three waiting, [!!] something
     //  critical, [zz] do not disturb. Four characters whatever the state,
@@ -106,7 +107,7 @@ BarItem {
             }
 
             MonoText {
-                text: "click the centre  ·  right dnd  ·  middle settings"
+                text: "click the centre  ·  right settings  ·  middle dnd"
                 color: Theme.fgFaint
                 font.pixelSize: Config.fontSmall
             }
