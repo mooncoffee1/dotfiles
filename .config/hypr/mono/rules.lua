@@ -130,6 +130,20 @@ hl.layer_rule({
     no_screen_share = false,
 })
 
+--  `still` holds the screen still while you pick a region:
+--      https://github.com/faergeek/still
+hl.layer_rule({
+    name  = "still-freeze",
+
+    --  A fullscreen snapshot of the desktop. `layers` slides, so without
+    --  this the frozen copy travels in across the live one underneath,
+    --  and the selector - which maps on top of it - is waiting on a
+    --  surface that is still halfway in from an edge.
+    match = { namespace = "^still$" },
+
+    no_anim = true,
+})
+
 hl.layer_rule({
     name  = "notification-centre",
     match = { namespace = "^mono-notification-centre$" },
