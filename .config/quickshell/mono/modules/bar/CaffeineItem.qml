@@ -16,6 +16,7 @@ BarItem {
     padding: 4
 
     onClicked: Caffeine.toggle()
+    onMiddleClicked: Panel.show("power")
 
     MonoText {
         text: "IDLE"

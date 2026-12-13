@@ -17,6 +17,11 @@ Rectangle {
     property bool lit: false
     property bool dim: false
 
+    //  What "on" looks like. Everything is Theme.fg unless the state
+    //  itself means something - a performance profile that costs battery
+    //  is worth saying in a colour.
+    property color accent: Theme.fg
+
     signal activated
 
     implicitWidth: caption.implicitWidth + 18
@@ -25,10 +30,10 @@ Rectangle {
     height: implicitHeight
 
     opacity: button.dim ? 0.4 : 1
-    color: button.lit ? Theme.fg
+    color: button.lit ? button.accent
         : (press.containsMouse && !button.dim ? Theme.surface : "transparent")
     border.width: 1
-    border.color: button.lit ? Theme.fg : Theme.border
+    border.color: button.lit ? button.accent : Theme.border
 
     MonoText {
         id: caption

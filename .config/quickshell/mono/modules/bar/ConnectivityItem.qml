@@ -10,6 +10,7 @@ import Quickshell.Networking
 import Quickshell.Bluetooth
 import qs.config
 import qs.components
+import qs.services
 
 BarItem {
     id: root
@@ -87,11 +88,10 @@ BarItem {
         }
     }
 
-    onClicked: Quickshell.execDetached([Config.terminal, "-e", "nmtui"])
-    onRightClicked: {
-        if (root.hasBlueman)
-            Quickshell.execDetached(["blueman-manager"]);
-    }
+    //  nmtui and blueman are both replaced by panels now.
+    onClicked: Panel.show("network")
+    onRightClicked: Panel.show("bluetooth")
+    onMiddleClicked: Panel.show("network")
 
     MonoText {
         text: root.connected ? "NET" : root.wifiOn || root.btOn ? "NET~" : "NET-"

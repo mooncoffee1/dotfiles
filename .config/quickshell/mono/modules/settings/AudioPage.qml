@@ -3,15 +3,11 @@
 //  What pavucontrol was for: pick the output, pick the input, and set
 //  each application's volume on its own.
 //
-//  Nodes are filtered on media.class rather than on isSink/isStream,
-//  because those two cannot tell an audio source apart from a webcam -
-//  both are "not a sink and not a stream", and a camera appearing in the
-//  microphone list is the kind of thing nobody reports, they just stop
-//  trusting the list.
-//
-//  Everything shown is handed to a PwObjectTracker. A node's `audio` is
-//  null until something is tracking it, so an untracked row renders a
-//  volume of zero that does nothing when you scroll it.
+//  Every node is handed to the tracker, and only then classified.
+//  Filtering on media.class to decide what to track was the wrong way
+//  round: properties are empty until a node is bound, so the filter
+//  matched nothing, so nothing was tracked, so the properties stayed
+//  empty - and the applications list was permanently blank.
 
 import QtQuick
 import Quickshell
@@ -23,16 +19,23 @@ import qs.services
 Item {
     id: page
 
+    readonly property var allNodes: Pipewire.nodes?.values ?? []
+
+    //  Binds `audio` and `properties` on everything, for as long as this
+    //  page exists - which is only while the panel is open on it.
+    PwObjectTracker {
+        objects: page.allNodes
+    }
+
     function classOf(n): string {
         return String(n?.properties?.["media.class"] ?? "");
     }
 
     function nodesOf(wanted: string): var {
         const out = [];
-        const nodes = Pipewire.nodes?.values ?? [];
-        for (let i = 0; i < nodes.length; i++) {
-            if (page.classOf(nodes[i]) === wanted)
-                out.push(nodes[i]);
+        for (let i = 0; i < page.allNodes.length; i++) {
+            if (page.classOf(page.allNodes[i]) === wanted)
+                out.push(page.allNodes[i]);
         }
         return out;
     }
@@ -42,13 +45,9 @@ Item {
     readonly property var playback: page.nodesOf("Stream/Output/Audio")
     readonly property var capture: page.nodesOf("Stream/Input/Audio")
 
-    //  Binds `audio` on everything on screen, for as long as it is.
-    PwObjectTracker {
-        objects: page.sinks
-            .concat(page.sources)
-            .concat(page.playback)
-            .concat(page.capture)
-    }
+    //  Nothing is classified until the tracker has bound at least one
+    //  node, so an empty list early on is "not yet", not "none".
+    readonly property bool bound: page.sinks.length > 0 || page.sources.length > 0
 
     function deviceName(n): string {
         const d = String(n?.description ?? "").trim();
@@ -58,8 +57,8 @@ Item {
         return nick !== "" ? nick : String(n?.name ?? "unknown");
     }
 
-    //  An application stream names itself three different ways depending
-    //  on what wrote it. Take the first that is actually there.
+    //  An application names itself three different ways depending on what
+    //  wrote the stream. Take the first that is actually there.
     function streamName(n): string {
         const p = n?.properties ?? ({});
         const app = String(p["application.name"] ?? "").trim();
@@ -90,7 +89,18 @@ Item {
             n.audio.muted = !n.audio.muted;
     }
 
-    //  Which picker is open, so the choice knows where to go.
+    //  Loud is worth a colour: past 100% PipeWire is amplifying, which is
+    //  where clipping comes from.
+    function volumeColour(v: real, muted: bool): color {
+        if (!Config.meterColorCoded)
+            return Theme.fg;
+        if (muted)
+            return Theme.fgFaint;
+        if (v > 0.99)
+            return Theme.urgent;
+        return Theme.fg;
+    }
+
     property string picking: ""
 
     function openPicker(which: string): void {
@@ -111,9 +121,8 @@ Item {
         chooser.open();
     }
 
-    //  ---- the row that opens a picker -------------------------------------
     component PickerRow: Rectangle {
-        id: picker_row
+        id: pickRow
 
         property string caption: ""
         property string current: ""
@@ -121,13 +130,13 @@ Item {
         signal activated
 
         width: parent ? parent.width : 0
-        height: 30
+        height: 28
         color: rowHover.containsMouse ? Theme.surface : "transparent"
 
         MonoText {
             x: 2
             anchors.verticalCenter: parent.verticalCenter
-            text: picker_row.caption
+            text: pickRow.caption
             color: Theme.fgFaint
             font.pixelSize: Config.fontSmall
         }
@@ -138,20 +147,21 @@ Item {
             anchors.right: parent.right
             anchors.rightMargin: 2
             anchors.verticalCenter: parent.verticalCenter
-            text: "change"
+            text: "[change]"
             color: rowHover.containsMouse ? Theme.fgDim : Theme.fgFaint
+            font.family: Config.fontMono
             font.pixelSize: Config.fontSmall
-            font.letterSpacing: 1
+            font.letterSpacing: 0
         }
 
         MonoText {
             anchors.right: changeHint.left
-            anchors.rightMargin: 14
+            anchors.rightMargin: 10
             anchors.verticalCenter: parent.verticalCenter
-            width: picker_row.width / 2
+            width: pickRow.width * 0.5
             horizontalAlignment: Text.AlignRight
             elide: Text.ElideRight
-            text: picker_row.current
+            text: pickRow.current
             color: Theme.fg
         }
 
@@ -161,28 +171,28 @@ Item {
             anchors.fill: parent
             hoverEnabled: true
 
-            onClicked: picker_row.activated()
+            onClicked: pickRow.activated()
         }
     }
 
-    //  ---- one application -------------------------------------------------
     component StreamRow: Item {
         id: stream
 
         required property var node
 
         readonly property bool muted: stream.node?.audio?.muted ?? false
+        readonly property real level: stream.node?.audio?.volume ?? 0
 
         width: parent ? parent.width : 0
-        implicitHeight: rows.implicitHeight + 14
+        implicitHeight: rows.implicitHeight + 12
         height: implicitHeight
 
         Column {
             id: rows
 
-            y: 7
+            y: 6
             width: parent.width
-            spacing: 4
+            spacing: 3
 
             Item {
                 width: parent.width
@@ -191,7 +201,7 @@ Item {
                 MonoText {
                     id: title
 
-                    width: parent.width - 120
+                    width: parent.width * 0.55
                     elide: Text.ElideRight
                     text: page.streamName(stream.node)
                     color: stream.muted ? Theme.fgFaint : Theme.fg
@@ -199,7 +209,7 @@ Item {
 
                 MonoText {
                     anchors.right: parent.right
-                    width: 118
+                    width: parent.width * 0.42
                     horizontalAlignment: Text.AlignRight
                     elide: Text.ElideRight
                     text: page.streamDetail(stream.node)
@@ -210,9 +220,9 @@ Item {
 
             VolumeControl {
                 width: parent.width
-                value: stream.node?.audio?.volume ?? 0
+                value: stream.level
                 label: stream.muted ? "mute" : page.percent(stream.node)
-                fill: stream.muted && Config.meterColorCoded ? Theme.bad : Theme.fg
+                fill: page.volumeColour(stream.level, stream.muted)
 
                 onAdjusted: v => page.setVolume(stream.node, v)
                 onToggled: page.toggleMute(stream.node)
@@ -221,8 +231,10 @@ Item {
     }
 
     Flickable {
+        id: flick
+
         anchors.fill: parent
-        contentHeight: body.implicitHeight + 48
+        contentHeight: body.implicitHeight + 40
         boundsBehavior: Flickable.StopAtBounds
         clip: true
 
@@ -230,22 +242,21 @@ Item {
             id: body
 
             x: 16
-            y: 18
-            width: parent.width - 32
-            spacing: 22
+            y: 16
+            width: parent.width - 36
+            spacing: 14
 
-            //  ---- output ------------------------------------------------
-            MonoText {
+            SectionHead {
                 text: "output"
-                color: Theme.fgDim
-                font.letterSpacing: 1
+                trailing: Audio.muted ? "muted" : Audio.percent + "%"
+                trailingColor: Audio.muted ? Theme.urgent : Theme.fgFaint
             }
 
             VolumeControl {
                 width: parent.width
                 value: Audio.volume
                 label: Audio.muted ? "mute" : Audio.percent + "%"
-                fill: Audio.muted && Config.meterColorCoded ? Theme.bad : Theme.fg
+                fill: page.volumeColour(Audio.volume, Audio.muted)
 
                 onAdjusted: v => Audio.setVolume(v)
                 onToggled: Audio.toggleMute()
@@ -258,20 +269,17 @@ Item {
                 onActivated: page.openPicker("output")
             }
 
-            Rectangle { width: parent.width; height: 1; color: Theme.border }
-
-            //  ---- input -------------------------------------------------
-            MonoText {
+            SectionHead {
                 text: "input"
-                color: Theme.fgDim
-                font.letterSpacing: 1
+                trailing: Audio.micMuted ? "muted" : Audio.micPercent + "%"
+                trailingColor: Audio.micMuted ? Theme.urgent : Theme.fgFaint
             }
 
             VolumeControl {
                 width: parent.width
                 value: Audio.micVolume
                 label: Audio.micMuted ? "mute" : Audio.micPercent + "%"
-                fill: Audio.micMuted && Config.meterColorCoded ? Theme.bad : Theme.fg
+                fill: page.volumeColour(Audio.micVolume, Audio.micMuted)
 
                 onAdjusted: v => Audio.setMicVolume(v)
                 onToggled: Audio.toggleMicMute()
@@ -284,31 +292,13 @@ Item {
                 onActivated: page.openPicker("input")
             }
 
-            Rectangle { width: parent.width; height: 1; color: Theme.border }
-
-            //  ---- applications ------------------------------------------
-            Item {
-                width: parent.width
-                height: playbackHeading.implicitHeight
-
-                MonoText {
-                    id: playbackHeading
-
-                    text: "applications"
-                    color: Theme.fgDim
-                    font.letterSpacing: 1
-                }
-
-                MonoText {
-                    anchors.right: parent.right
-                    text: "scroll to set  ·  click to mute"
-                    color: Theme.fgFaint
-                    font.pixelSize: Config.fontSmall
-                }
+            SectionHead {
+                text: "applications"
+                trailing: page.playback.length > 0 ? String(page.playback.length) : ""
             }
 
             MonoText {
-                text: "nothing playing"
+                text: page.bound ? "nothing playing" : "reading…"
                 color: Theme.fgFaint
                 font.pixelSize: Config.fontSmall
                 visible: page.playback.length === 0
@@ -329,18 +319,9 @@ Item {
                 }
             }
 
-            //  ---- recording ---------------------------------------------
-            Rectangle {
-                width: parent.width
-                height: 1
-                color: Theme.border
-                visible: page.capture.length > 0
-            }
-
-            MonoText {
+            SectionHead {
                 text: "using the microphone"
-                color: Theme.fgDim
-                font.letterSpacing: 1
+                trailing: String(page.capture.length)
                 visible: page.capture.length > 0
             }
 
@@ -359,7 +340,25 @@ Item {
                     }
                 }
             }
+
+            MonoText {
+                width: parent.width
+                wrapMode: Text.Wrap
+                text: "click the bar to set  ·  the reading or right click to mute"
+                color: Theme.fgFaint
+                font.pixelSize: Config.fontSmall
+            }
         }
+    }
+
+    ScrollRail {
+        anchors.right: parent.right
+        anchors.rightMargin: 4
+        anchors.top: parent.top
+        anchors.topMargin: 8
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: 8
+        target: flick
     }
 
     ChoiceOverlay {

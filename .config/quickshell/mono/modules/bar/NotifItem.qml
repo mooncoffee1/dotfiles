@@ -16,12 +16,14 @@ BarItem {
 
     active: Notifs.dnd
 
-    onClicked: {
-        if (root.centre)
-            root.centre.toggle();
-    }
+    //  Through Panel rather than straight at the centre: the settings
+    //  panel shares the right edge, and opening this one has to close
+    //  that one or they stack.
+    onClicked: Panel.showNotifications()
 
     onRightClicked: Notifs.toggleDnd()
+
+    onMiddleClicked: Panel.show("notifications")
 
     //  [--] quiet, [*1] [*2] [*3] one two three waiting, [!!] something
     //  critical, [zz] do not disturb. Four characters whatever the state,
@@ -104,7 +106,7 @@ BarItem {
             }
 
             MonoText {
-                text: "click opens the centre  ·  right do not disturb"
+                text: "click the centre  ·  right dnd  ·  middle settings"
                 color: Theme.fgFaint
                 font.pixelSize: Config.fontSmall
             }

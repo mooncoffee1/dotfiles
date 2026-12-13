@@ -138,9 +138,10 @@ Singleton {
     //  ---- settings window ----------------------------------------------
     //  A real toplevel, so these are a starting size rather than a fixed
     //  one - Hyprland resizes it like any other window.
-    //  A panel down the right edge now, not a window - so this is the
-    //  whole of it, and there is no height or sidebar to size.
-    readonly property int settingsWidth: 520
+    //  A panel down the right edge, the same width as the notification
+    //  centre - they occupy the same place and swap, so a different
+    //  width would make the screen jump as one replaced the other.
+    readonly property int settingsWidth: 400
 
     //  The sliver past the battery that opens it.
     readonly property int barPeekWidth: 10

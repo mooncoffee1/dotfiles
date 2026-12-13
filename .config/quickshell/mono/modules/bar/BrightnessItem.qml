@@ -18,7 +18,10 @@ BarItem {
     visible: Brightness.available
 
     onClicked: NightLight.toggle()
-    onScrolled: delta => Brightness.add(delta > 0 ? 5 : -5)
+    onMiddleClicked: Panel.show("power")
+    //  The step is a setting now; this was the one place still hard
+    //  coded, so the bar and the keys moved in different amounts.
+    onScrolled: delta => Brightness.add(delta > 0 ? Config.brightnessStep : -Config.brightnessStep)
 
     MonoText {
         text: "BRI " + Brightness.percent

@@ -225,6 +225,8 @@ Item {
     }
 
     Flickable {
+        id: flick
+
         anchors.fill: parent
         contentHeight: body.implicitHeight + 48
         boundsBehavior: Flickable.StopAtBounds
@@ -235,7 +237,7 @@ Item {
 
             x: 16
             y: 18
-            width: parent.width - 32
+            width: parent.width - 36
             spacing: 16
 
             MonoText {
@@ -248,11 +250,7 @@ Item {
                 visible: !HyprConf.wired
             }
 
-            MonoText {
-                text: "keyboard"
-                color: Theme.fgDim
-                font.letterSpacing: 1
-            }
+            SectionHead { text: "keyboard" }
 
             NumberRow {
                 caption: "repeat rate"
@@ -277,11 +275,7 @@ Item {
 
             Rectangle { width: parent.width; height: 1; color: Theme.border }
 
-            MonoText {
-                text: "pointer"
-                color: Theme.fgDim
-                font.letterSpacing: 1
-            }
+            SectionHead { text: "pointer" }
 
             FlagRow {
                 caption: "natural scrolling"
@@ -302,11 +296,7 @@ Item {
 
             Rectangle { width: parent.width; height: 1; color: Theme.border }
 
-            MonoText {
-                text: "touchpad"
-                color: Theme.fgDim
-                font.letterSpacing: 1
-            }
+            SectionHead { text: "touchpad" }
 
             FlagRow {
                 caption: "tap to click"
@@ -346,5 +336,15 @@ Item {
                 }
             }
         }
+    }
+
+    ScrollRail {
+        anchors.right: parent.right
+        anchors.rightMargin: 4
+        anchors.top: parent.top
+        anchors.topMargin: 8
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: 8
+        target: flick
     }
 }

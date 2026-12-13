@@ -14,7 +14,8 @@ BarItem {
     id: root
 
     onClicked: Audio.toggleMute()
-    onRightClicked: Quickshell.execDetached(["pavucontrol"])
+    onRightClicked: Panel.show("audio")
+    onMiddleClicked: Panel.show("audio")
     onScrolled: delta => Audio.addVolume(delta > 0 ? 0.02 : -0.02)
 
     MonoText {
@@ -64,7 +65,7 @@ BarItem {
             }
 
             MonoText {
-                text: "click mute  ·  right pavucontrol  ·  scroll level"
+                text: "click mute  ·  right settings  ·  scroll level"
                 color: Theme.fgFaint
                 font.pixelSize: Config.fontSmall
             }

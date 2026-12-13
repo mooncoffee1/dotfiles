@@ -151,6 +151,40 @@ ShellRoot {
         { "name": "screenshot", "item": screenshot, "prop": "active" }
     ]
 
+    //  The two right-edge panels. They occupy the same place, so asking
+    //  for one while the other is up swaps them rather than being
+    //  refused - which is what the registry does for everything else,
+    //  and is right for everything else, because nothing else is a
+    //  drop-in replacement for the thing already on screen.
+    function showPanel(name: string): void {
+        if (name === "settings") {
+            notifCentre.close();
+            if (shell.overlayFree("settings"))
+                settingsPanel.open();
+        } else {
+            settingsPanel.close();
+            if (shell.overlayFree("notifications"))
+                notifCentre.open();
+        }
+    }
+
+    Connections {
+        target: Panel
+
+        function onRequested(page) {
+            if (page !== "" && settingsPanel.has(page))
+                settingsPanel.page = page;
+            shell.showPanel("settings");
+        }
+
+        function onNotificationsRequested() {
+            if (notifCentre.isOpen)
+                notifCentre.close();
+            else
+                shell.showPanel("notifications");
+        }
+    }
+
     //  Name of whichever overlay currently holds the keyboard, or "".
     function overlayOwner(): string {
         for (let i = 0; i < shell.overlays.length; i++) {
@@ -333,13 +367,14 @@ ShellRoot {
         target: "notifications"
 
         function toggle(): void {
-            if (shell.overlayFree("notifications"))
-                notifCentre.toggle();
+            if (notifCentre.isOpen)
+                notifCentre.close();
+            else
+                shell.showPanel("notifications");
         }
 
         function open(): void {
-            if (shell.overlayFree("notifications"))
-                notifCentre.open();
+            shell.showPanel("notifications");
         }
 
         function clear(): void {
@@ -393,8 +428,7 @@ ShellRoot {
         target: "settings"
 
         function open(): void {
-            if (shell.overlayFree("settings"))
-                settingsPanel.open();
+            shell.showPanel("settings");
         }
 
         function close(): void {
@@ -402,8 +436,10 @@ ShellRoot {
         }
 
         function toggle(): void {
-            if (settingsPanel.isOpen || shell.overlayFree("settings"))
-                settingsPanel.toggle();
+            if (settingsPanel.isOpen)
+                settingsPanel.close();
+            else
+                shell.showPanel("settings");
         }
 
         //  Opens on whatever page you were last on.
@@ -416,8 +452,7 @@ ShellRoot {
             if (!settingsPanel.has(name))
                 return "no such page: " + name;
             settingsPanel.page = name;
-            if (settingsPanel.isOpen || shell.overlayFree("settings"))
-                settingsPanel.open();
+            shell.showPanel("settings");
             return name;
         }
     }

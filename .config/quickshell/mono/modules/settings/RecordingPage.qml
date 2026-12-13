@@ -67,6 +67,8 @@ Item {
     }
 
     Flickable {
+        id: flick
+
         anchors.fill: parent
         contentHeight: body.implicitHeight + 48
         boundsBehavior: Flickable.StopAtBounds
@@ -77,7 +79,7 @@ Item {
 
             x: 16
             y: 18
-            width: parent.width - 32
+            width: parent.width - 36
             spacing: 20
 
             MonoText {
@@ -93,15 +95,19 @@ Item {
                 width: parent.width
                 height: heading.implicitHeight
 
-                MonoText {
+                SectionHead {
                     id: heading
 
+                    anchors.left: parent.left
+                    anchors.right: headingRight.left
+                    anchors.rightMargin: 10
+                    anchors.verticalCenter: parent.verticalCenter
                     text: "recording"
-                    color: Theme.fgDim
-                    font.letterSpacing: 1
                 }
 
                 MonoText {
+                    id: headingRight
+
                     anchors.right: parent.right
                     anchors.verticalCenter: parent.verticalCenter
                     text: Recorder.recording ? Recorder.elapsed : "idle"
@@ -228,5 +234,15 @@ Item {
         anchors.fill: parent
 
         onChosen: value => Recorder.audioSource = String(value)
+    }
+
+    ScrollRail {
+        anchors.right: parent.right
+        anchors.rightMargin: 4
+        anchors.top: parent.top
+        anchors.topMargin: 8
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: 8
+        target: flick
     }
 }

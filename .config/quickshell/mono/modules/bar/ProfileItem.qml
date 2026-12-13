@@ -19,6 +19,7 @@ BarItem {
 
     onClicked: Profiles.cycle(false)
     onRightClicked: Profiles.cycle(true)
+    onMiddleClicked: Panel.show("power")
 
     MonoText {
         text: {

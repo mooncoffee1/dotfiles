@@ -30,6 +30,12 @@ Singleton {
     }
 
     property string batName: ""
+
+    //  Whether the probe found a battery at all, and how many of its
+    //  files were readable - so a panel can tell "no battery" apart from
+    //  "a battery that does not report this".
+    property bool found: false
+    property int keysRead: 0
     property int cycleCount: -1
     property real energyFullWh: 0
     property real energyDesignWh: 0
@@ -69,16 +75,20 @@ Singleton {
         //
         //  Everything readable is dumped and the arithmetic is done in
         //  parseBattery, where it can be seen.
+        //  Found by type, not by name. BAT0/BAT1/BATT/CMB0 are all in
+        //  use by different firmware and the kernel promises none of
+        //  them; the one thing it does promise is a `type` file saying
+        //  Battery. Guessing the name is why this read nothing.
         command: ["sh", "-c",
-            'for d in /sys/class/power_supply/BAT* /sys/class/power_supply/CMB*; do '
-          + '[ -d "$d" ] || continue; '
-          + '[ -r "$d/energy_full" ] || [ -r "$d/charge_full" ] || continue; '
+            'for d in /sys/class/power_supply/*; do '
+          + '[ -r "$d/type" ] || continue; '
+          + '[ "$(cat "$d/type" 2>/dev/null)" = "Battery" ] || continue; '
           + 'echo "name=${d##*/}"; '
-          + 'for k in cycle_count energy_full energy_full_design power_now '
-          + 'charge_full charge_full_design current_now '
+          + 'for k in cycle_count energy_full energy_full_design energy_now power_now '
+          + 'charge_full charge_full_design charge_now current_now capacity '
           + 'voltage_now voltage_min_design; do '
           + '[ -r "$d/$k" ] && echo "$k=$(cat "$d/$k" 2>/dev/null)"; done; '
-          + 'break; done']
+          + 'echo "end=1"; break; done']
 
         stdout: StdioCollector {
             id: batOut
@@ -100,6 +110,11 @@ Singleton {
                 raw[key] = val;
         }
 
+        //  Nothing at all came back: no power_supply entry says it is a
+        //  battery, or none of them is readable. Worth saying out loud
+        //  rather than letting five rows read "unknown" with no reason.
+        root.found = raw["end"] !== undefined;
+        root.keysRead = Object.keys(raw).length - (root.found ? 1 : 0);
         if (raw["name"] !== undefined)
             root.batName = raw["name"];
         root.cycleCount = raw["cycle_count"] !== undefined

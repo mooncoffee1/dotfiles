@@ -25,6 +25,7 @@ BarItem {
     visible: !Animations.enabled
 
     onClicked: Animations.toggle()
+    onMiddleClicked: Panel.show("overview")
 
     MonoText {
         text: "STATIC"

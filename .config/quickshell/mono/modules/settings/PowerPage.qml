@@ -27,6 +27,8 @@ Item {
         ? PowerExtra.powerW : Battery.changeRate)
 
     Flickable {
+        id: flick
+
         anchors.fill: parent
         contentHeight: body.implicitHeight + 48
         boundsBehavior: Flickable.StopAtBounds
@@ -37,14 +39,12 @@ Item {
 
             x: 16
             y: 18
-            width: parent.width - 32
+            width: parent.width - 36
             spacing: 20
 
             //  ---- battery ---------------------------------------------
-            MonoText {
+            SectionHead {
                 text: "battery"
-                color: Theme.fgDim
-                font.letterSpacing: 1
                 visible: Battery.available
             }
 
@@ -83,12 +83,19 @@ Item {
                     value: PowerExtra.healthPercent > 0
                         ? PowerExtra.healthPercent.toFixed(1) + "%"
                         : Battery.healthSupported && Battery.health > 0
-                            ? Battery.health.toFixed(1) + "%" : "unknown"
+                            ? Battery.health.toFixed(1) + "%" : "not reported"
+                    valueColor: {
+                        const h = PowerExtra.healthPercent > 0 ? PowerExtra.healthPercent
+                            : (Battery.healthSupported ? Battery.health : 0);
+                        if (h <= 0 || !Config.meterColorCoded)
+                            return Theme.fgDim;
+                        return h >= 85 ? Theme.good : h >= 70 ? Theme.fg : Theme.bad;
+                    }
                 }
 
                 InfoRow {
                     key: "charge cycles"
-                    value: PowerExtra.cycleCount >= 0 ? String(PowerExtra.cycleCount) : "unknown"
+                    value: PowerExtra.cycleCount >= 0 ? String(PowerExtra.cycleCount) : "not reported"
                 }
 
                 InfoRow {
@@ -96,7 +103,22 @@ Item {
                     value: PowerExtra.energyFullWh > 0
                         ? PowerExtra.energyFullWh.toFixed(1) + " Wh of "
                           + PowerExtra.energyDesignWh.toFixed(1) + " Wh"
-                        : "unknown"
+                        : "not reported"
+                }
+
+                //  "unknown" five times over says nothing about why. This
+                //  does: either no battery node was found at all, or one
+                //  was and its firmware does not publish these files.
+                MonoText {
+                    width: parent.width
+                    wrapMode: Text.Wrap
+                    text: PowerExtra.found
+                        ? "this battery publishes " + PowerExtra.keysRead
+                          + " of the values in /sys/class/power_supply/" + PowerExtra.batName
+                        : "no battery found under /sys/class/power_supply"
+                    color: Theme.fgFaint
+                    font.pixelSize: Config.fontSmall
+                    visible: PowerExtra.energyFullWh <= 0 || PowerExtra.cycleCount < 0
                 }
             }
 
@@ -130,6 +152,7 @@ Item {
                     Action {
                         label: "saver"
                         lit: Profiles.isSaver
+                        accent: Config.meterColorCoded ? Theme.good : Theme.fg
                         onActivated: Profiles.setNamed("power-saver")
                     }
 
@@ -143,6 +166,7 @@ Item {
                         label: "performance"
                         lit: Profiles.isPerformance
                         dim: !Profiles.performanceAvailable
+                        accent: Config.meterColorCoded ? Theme.bad : Theme.fg
                         onActivated: Profiles.setNamed("performance")
                     }
                 }
@@ -158,11 +182,7 @@ Item {
             Rectangle { width: parent.width; height: 1; color: Theme.border }
 
             //  ---- display ---------------------------------------------
-            MonoText {
-                text: "display"
-                color: Theme.fgDim
-                font.letterSpacing: 1
-            }
+            SectionHead { text: "display" }
 
             VolumeControl {
                 width: parent.width
@@ -288,5 +308,15 @@ Item {
                 }
             }
         }
+    }
+
+    ScrollRail {
+        anchors.right: parent.right
+        anchors.rightMargin: 4
+        anchors.top: parent.top
+        anchors.topMargin: 8
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: 8
+        target: flick
     }
 }

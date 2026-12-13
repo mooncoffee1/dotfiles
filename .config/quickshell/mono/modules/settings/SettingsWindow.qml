@@ -31,6 +31,7 @@ Scope {
 
     readonly property var pages: [
         { "id": "overview",      "label": "overview",      "file": "OverviewPage.qml" },
+        { "id": "appearance",    "label": "appearance",    "file": "AppearancePage.qml" },
         { "id": "audio",         "label": "audio",         "file": "AudioPage.qml" },
         { "id": "network",       "label": "network",       "file": "NetworkPage.qml" },
         { "id": "bluetooth",     "label": "bluetooth",     "file": "BluetoothPage.qml" },
@@ -188,10 +189,9 @@ Scope {
             MonoText {
                 x: 16
                 anchors.verticalCenter: parent.verticalCenter
-                text: "/\\/\\  ::  settings"
+                text: "settings"
                 color: Theme.fgDim
-                font.family: Config.fontMono
-                font.letterSpacing: 0
+                font.letterSpacing: 1
             }
 
             Row {

@@ -177,6 +177,8 @@ Item {
     }
 
     Flickable {
+        id: flick
+
         anchors.fill: parent
         contentHeight: body.implicitHeight + 48
         boundsBehavior: Flickable.StopAtBounds
@@ -187,14 +189,10 @@ Item {
 
             x: 16
             y: 18
-            width: parent.width - 32
+            width: parent.width - 36
             spacing: 18
 
-            MonoText {
-                text: "default applications"
-                color: Theme.fgDim
-                font.letterSpacing: 1
-            }
+            SectionHead { text: "default applications" }
 
             Column {
                 width: parent.width
@@ -227,5 +225,15 @@ Item {
         anchors.fill: parent
 
         onChosen: value => page.assign(String(value))
+    }
+
+    ScrollRail {
+        anchors.right: parent.right
+        anchors.rightMargin: 4
+        anchors.top: parent.top
+        anchors.topMargin: 8
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: 8
+        target: flick
     }
 }

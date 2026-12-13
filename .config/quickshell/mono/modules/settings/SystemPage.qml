@@ -2,8 +2,11 @@
 //
 //  What mission-center and gnome-system-monitor were for.
 //
-//  The process table comes from one `ps` every two seconds rather than
-//  from walking /proc in QML, and only while this page is on screen.
+//  Everything here is driven by Procs, which polls only while something
+//  is watching it - this page takes a watch while it exists, and the
+//  panel destroys the page the moment it is closed or you move off it.
+//  The history below lives here for the same reason: closing the panel
+//  throws it away rather than leaving a chart updating behind it.
 
 import QtQuick
 import qs.config
@@ -24,6 +27,77 @@ Item {
     }
 
     property int confirming: -1
+    property string sortBy: "cpu"
+    property bool descending: true
+
+    //  One push per poll, because that is what changes. Pushing on a
+    //  binding that fires more often would stretch the history over a
+    //  shorter time without saying so.
+    Connections {
+        target: Procs
+
+        function onListChanged() {
+            cpuSpark.push(Procs.cpuRatio);
+            ramSpark.push(SysInfo.memRatio);
+        }
+    }
+
+    readonly property var sorted: {
+        const out = Procs.list.slice();
+        const key = page.sortBy;
+        out.sort((a, b) => {
+            let d = 0;
+            if (key === "name")
+                d = String(a.name).localeCompare(String(b.name));
+            else if (key === "pid")
+                d = a.pid - b.pid;
+            else
+                d = (a[key] ?? 0) - (b[key] ?? 0);
+            return page.descending ? -d : d;
+        });
+        return out;
+    }
+
+    function heat(ratio: real): color {
+        if (!Config.meterColorCoded)
+            return Theme.fg;
+        if (ratio >= 0.85)
+            return Theme.urgent;
+        if (ratio >= 0.6)
+            return Theme.bad;
+        if (ratio >= 0.25)
+            return Theme.fg;
+        return Theme.good;
+    }
+
+    function tempColour(c: int): color {
+        if (!Config.meterColorCoded)
+            return Theme.fgDim;
+        if (c >= 85)
+            return Theme.urgent;
+        if (c >= 70)
+            return Theme.bad;
+        if (c >= 50)
+            return Theme.fg;
+        return Theme.good;
+    }
+
+    function pick(key: string): void {
+        if (page.sortBy === key)
+            page.descending = !page.descending;
+        else {
+            page.sortBy = key;
+            //  Names read better A to Z; numbers read better biggest
+            //  first, which is the whole reason you opened this.
+            page.descending = key !== "name";
+        }
+    }
+
+    function arrow(key: string): string {
+        if (page.sortBy !== key)
+            return "";
+        return page.descending ? "v" : "^";
+    }
 
     component ProcRow: Rectangle {
         id: proc
@@ -31,7 +105,7 @@ Item {
         required property var entry
 
         width: parent ? parent.width : 0
-        height: 28
+        height: 26
         color: hover.hovered ? Theme.surface : "transparent"
 
         HoverHandler { id: hover }
@@ -52,38 +126,44 @@ Item {
         MonoText {
             anchors.left: pid.right
             anchors.right: numbers.left
-            anchors.rightMargin: 12
+            anchors.rightMargin: 10
             anchors.verticalCenter: parent.verticalCenter
             elide: Text.ElideRight
             text: proc.entry.name
             color: Theme.fgDim
+            visible: !hover.hovered && page.confirming !== proc.entry.pid
         }
 
         MonoText {
             id: numbers
 
-            anchors.right: buttons.left
-            anchors.rightMargin: 14
-            anchors.verticalCenter: parent.verticalCenter
-            text: proc.entry.cpu.toFixed(1) + " " + proc.entry.mem.toFixed(1)
-            color: proc.entry.cpu >= 20 ? Theme.fg : Theme.fgFaint
-            font.family: Config.fontMono
-            font.pixelSize: Config.fontSmall
-            font.letterSpacing: 0
-        }
-
-        Row {
-            id: buttons
-
             anchors.right: parent.right
             anchors.rightMargin: 2
             anchors.verticalCenter: parent.verticalCenter
+            text: proc.entry.cpu.toFixed(1) + "  " + proc.entry.mem.toFixed(1)
+            color: page.heat(proc.entry.cpu / 100)
+            font.family: Config.fontMono
+            font.pixelSize: Config.fontSmall
+            font.letterSpacing: 0
+            visible: !hover.hovered && page.confirming !== proc.entry.pid
+        }
+
+        Row {
+            anchors.left: pid.right
+            anchors.verticalCenter: parent.verticalCenter
             spacing: 6
-            //  Only on the row under the pointer, or the table is a wall
-            //  of buttons and every one of them closes something.
             visible: hover.hovered || page.confirming === proc.entry.pid
 
+            MonoText {
+                anchors.verticalCenter: parent.verticalCenter
+                width: 120
+                elide: Text.ElideRight
+                text: proc.entry.name
+                color: Theme.fg
+            }
+
             Action {
+                anchors.verticalCenter: parent.verticalCenter
                 label: page.confirming === proc.entry.pid ? "sure?" : "end"
                 lit: page.confirming === proc.entry.pid
 
@@ -98,6 +178,7 @@ Item {
             }
 
             Action {
+                anchors.verticalCenter: parent.verticalCenter
                 label: "force"
                 visible: page.confirming === proc.entry.pid
 
@@ -109,9 +190,20 @@ Item {
         }
     }
 
+    component SortTab: Action {
+        property string key: ""
+
+        label: (page.sortBy === key ? page.arrow(key) + " " : "") + key
+        lit: page.sortBy === key
+
+        onActivated: page.pick(key)
+    }
+
     Flickable {
+        id: flick
+
         anchors.fill: parent
-        contentHeight: body.implicitHeight + 48
+        contentHeight: body.implicitHeight + 40
         boundsBehavior: Flickable.StopAtBounds
         clip: true
 
@@ -119,19 +211,19 @@ Item {
             id: body
 
             x: 16
-            y: 18
-            width: parent.width - 32
-            spacing: 18
+            y: 16
+            width: parent.width - 36
+            spacing: 14
 
-            MonoText {
-                text: "resources"
-                color: Theme.fgDim
-                font.letterSpacing: 1
+            SectionHead {
+                text: "load"
+                trailing: SysInfo.hasTemp ? SysInfo.tempC + "°C" : ""
+                trailingColor: page.tempColour(SysInfo.tempC)
             }
 
             Column {
                 width: parent.width
-                spacing: 8
+                spacing: 6
 
                 SegmentMeter {
                     width: parent.width
@@ -139,7 +231,14 @@ Item {
                     value: Procs.cpuRatio
                     label: "cpu " + Procs.cpuPercent + "%"
                     widest: "cpu 100%"
-                    fill: Procs.cpuRatio > 0.85 ? Theme.urgent : Theme.fg
+                    fill: page.heat(Procs.cpuRatio)
+                }
+
+                Sparkline {
+                    id: cpuSpark
+
+                    width: parent.width
+                    fill: page.heat(Procs.cpuRatio)
                 }
 
                 SegmentMeter {
@@ -148,7 +247,14 @@ Item {
                     value: SysInfo.memRatio
                     label: "ram " + SysInfo.memPercent + "%"
                     widest: "cpu 100%"
-                    fill: SysInfo.memRatio > 0.9 ? Theme.urgent : Theme.fg
+                    fill: page.heat(SysInfo.memRatio)
+                }
+
+                Sparkline {
+                    id: ramSpark
+
+                    width: parent.width
+                    fill: page.heat(SysInfo.memRatio)
                 }
 
                 SegmentMeter {
@@ -157,7 +263,7 @@ Item {
                     value: Procs.diskRatio
                     label: "ssd " + Math.round(Procs.diskRatio * 100) + "%"
                     widest: "cpu 100%"
-                    fill: Procs.diskRatio > 0.9 ? Theme.urgent : Theme.fg
+                    fill: page.heat(Procs.diskRatio)
                 }
             }
 
@@ -166,14 +272,14 @@ Item {
                 spacing: 2
 
                 InfoRow {
-                    key: "memory in use"
+                    key: "memory"
                     value: SysInfo.memTotalKb > 0
                         ? SysInfo.human(SysInfo.memUsedKb) + " of " + SysInfo.human(SysInfo.memTotalKb)
                         : "unknown"
                 }
 
                 InfoRow {
-                    key: "disk in use"
+                    key: "disk"
                     value: Procs.diskText !== "" ? Procs.diskText : "unknown"
                 }
 
@@ -181,34 +287,48 @@ Item {
                     key: "load average"
                     value: SysInfo.load1.toFixed(2) + "  ·  " + SysInfo.load5.toFixed(2)
                 }
-
-                InfoRow {
-                    key: "cpu temperature"
-                    value: SysInfo.hasTemp ? SysInfo.tempC + "°C" : "no sensor"
-                }
-
-                InfoRow { key: "uptime"; value: SysInfo.uptimeText }
             }
 
-            Rectangle { width: parent.width; height: 1; color: Theme.border }
+            SectionHead {
+                text: "processes"
+                trailing: String(Procs.list.length)
+            }
+
+            Row {
+                spacing: 6
+
+                MonoText {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: "sort"
+                    color: Theme.fgFaint
+                    font.pixelSize: Config.fontSmall
+                }
+
+                SortTab { key: "cpu" }
+                SortTab { key: "mem" }
+                SortTab { key: "name" }
+                SortTab { key: "pid" }
+            }
 
             Item {
                 width: parent.width
-                height: procHeading.implicitHeight
+                height: 14
 
                 MonoText {
-                    id: procHeading
-
-                    text: "processes"
-                    color: Theme.fgDim
-                    font.letterSpacing: 1
+                    x: 48
+                    text: "process"
+                    color: Theme.fgFaint
+                    font.pixelSize: Config.fontSmall
                 }
 
                 MonoText {
                     anchors.right: parent.right
-                    text: "heaviest first  ·  end asks twice"
+                    anchors.rightMargin: 2
+                    text: "cpu  mem"
                     color: Theme.fgFaint
+                    font.family: Config.fontMono
                     font.pixelSize: Config.fontSmall
+                    font.letterSpacing: 0
                 }
             }
 
@@ -217,7 +337,7 @@ Item {
                 spacing: 0
 
                 Repeater {
-                    model: Procs.list
+                    model: page.sorted
 
                     ProcRow {
                         required property var modelData
@@ -234,5 +354,15 @@ Item {
                 visible: Procs.list.length === 0
             }
         }
+    }
+
+    ScrollRail {
+        anchors.right: parent.right
+        anchors.rightMargin: 4
+        anchors.top: parent.top
+        anchors.topMargin: 8
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: 8
+        target: flick
     }
 }
