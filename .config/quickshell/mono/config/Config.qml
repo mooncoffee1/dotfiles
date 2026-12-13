@@ -89,26 +89,6 @@ Singleton {
     //  false to make every meter plain fg.
     readonly property bool meterColorCoded: true
 
-    //  ---- notification sound ----------------------------------------------
-    //  One sound for the whole system, played by the shell when a
-    //  notification arrives rather than by each app for itself.
-    //
-    //  This only reaches apps that let the notification daemon do the
-    //  talking. Telegram, Discord and WhatsApp play their own ding through
-    //  their own audio stream and cannot be stopped from here - turn their
-    //  sounds off inside each app and they will fall back to a silent
-    //  D-Bus notification, which this then voices consistently.
-    //
-    //  `ls /usr/share/sounds/freedesktop/stereo/` for the rest of the set.
-    //  Set notifSound to "" for a silent desktop.
-    readonly property string notifSound: Quickshell.env("HOME")
-        + "/.config/mono/sounds/notify.wav"
-    readonly property string notifSoundCritical: "/usr/share/sounds/freedesktop/stereo/dialog-warning.oga"
-
-    //  A burst of notifications is one event to the ear. Within this many
-    //  ms of the last one, the sound is skipped - the popups still stack.
-    readonly property int notifSoundMinGap: 1200
-
     //  ---- notifications ----------------------------------------------
     readonly property int notifWidth: 360
     readonly property int notifSpacing: 8
@@ -161,6 +141,11 @@ Singleton {
     //  is Telegram and not the Electron ones.
     //
     //  The reliable switch for those is inside the app.
+    //
+    //  A shell-side chime was tried too: one sound for every
+    //  notification, played here. It worked, but the apps that play
+    //  their own kept doing so, so you heard two. Removed rather
+    //  than left half-working.
     readonly property bool dndMutesEventSounds: true
 
     //  ---- bar popups ---------------------------------------------------
