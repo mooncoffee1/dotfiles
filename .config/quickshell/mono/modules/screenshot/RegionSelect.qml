@@ -64,7 +64,7 @@ Scope {
         //  no animation to outlast - it is one or two frames of compositor
         //  work, so 90ms at 120Hz is about ten frames of margin. Raise it
         //  if you ever catch the selection edge in a shot.
-        interval: 90
+        interval: 50
 
         onTriggered: {
             if (root.pending === "")
