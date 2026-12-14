@@ -74,8 +74,71 @@ Singleton {
         ? (root.energyFullWh / root.energyDesignWh) * 100
         : 0
 
+    //  The one-shot read: the battery's name, its capacity figures, its
+    //  cycle count. None of that changes while you are looking at it.
     function refresh(): void {
         battery.running = true;
+    }
+
+    //  The live read, and the reason this file was rewritten. A Process
+    //  told to run again does not produce a second reading here - the
+    //  draw was whatever it had been at startup, for ever - so the
+    //  changing values are read the way SysInfo reads the cpu
+    //  temperature, which demonstrably works: a FileView reloaded on
+    //  each tick.
+    readonly property string batPath: root.batName !== ""
+        ? "/sys/class/power_supply/" + root.batName : ""
+
+    //  Which of the two shapes this battery reports in, decided once by
+    //  the probe below rather than guessed at every read.
+    property bool usePowerNow: false
+
+    function poll(): void {
+        if (root.batPath === "")
+            return;
+        if (root.usePowerNow) {
+            powerFile.reload();
+        } else {
+            voltageFile.reload();
+            currentFile.reload();
+        }
+    }
+
+    function microOf(s: string): real {
+        const v = Number(String(s).trim());
+        return Number.isFinite(v) && v > 0 ? v / 1000000 : -1;
+    }
+
+    //  Exactly one of these drives the reading, so one tick is one
+    //  sample. Pushing from every file that happened to load would put
+    //  three readings into a five-reading average and make it lie.
+    FileView {
+        id: powerFile
+
+        path: root.batPath !== "" ? root.batPath + "/power_now" : ""
+        printErrors: false
+
+        onLoaded: root.pushPower(Math.max(0, root.microOf(powerFile.text())))
+    }
+
+    FileView {
+        id: voltageFile
+
+        path: root.batPath !== "" ? root.batPath + "/voltage_now" : ""
+        printErrors: false
+    }
+
+    FileView {
+        id: currentFile
+
+        path: root.batPath !== "" ? root.batPath + "/current_now" : ""
+        printErrors: false
+
+        onLoaded: {
+            const a = root.microOf(currentFile.text());
+            const v = root.microOf(voltageFile.text());
+            root.pushPower(a > 0 && v > 0 ? a * v : 0);
+        }
     }
 
     //  Read immediately when someone starts watching, rather than showing
@@ -86,6 +149,7 @@ Singleton {
         if (root.active) {
             root.powerSamples = [];
             root.refresh();
+            root.poll();
         }
     }
 
@@ -100,7 +164,7 @@ Singleton {
         repeat: true
         triggeredOnStart: true
 
-        onTriggered: root.refresh()
+        onTriggered: root.poll()
     }
 
     Process {
@@ -189,10 +253,10 @@ Singleton {
         root.energyDesignWh = energyDesign > 0 ? energyDesign
             : (chargeDesign > 0 && volts > 0 ? chargeDesign * volts : 0);
 
-        //  Same again for the draw: watts directly, or amps times volts.
+        //  Which shape this battery reports in. Decided here, once, and
+        //  the live read follows it from then on.
         const watts = micro("power_now");
-        const amps = micro("current_now");
-        root.pushPower(watts > 0 ? watts
-            : (amps > 0 && micro("voltage_now") > 0 ? amps * micro("voltage_now") : 0));
+        root.usePowerNow = watts > 0;
+        root.poll();
     }
 }
