@@ -25,6 +25,16 @@ ShellRoot {
     property string password: ""
     property string errorText: ""
     property bool busy: false
+
+    //  On the way out. The face has to finish moving before the session
+    //  is launched, because launching is what takes this process away -
+    //  start it first and the animation is never drawn at all.
+    //
+    //  Same travel and timing as the lockscreen, so logging in and
+    //  unlocking look like the same gesture.
+    property bool leaving: false
+    readonly property int slide: 90
+    readonly property int slideMs: 260
     property bool configReady: false
     property string submittedUser: ""
     property string initialUser: ""
@@ -293,7 +303,8 @@ ShellRoot {
             lastUserFile.setText(root.submittedUser + "\n");
             lastSessionFile.setText(String(root.session.name) + "\n");
             root.password = "";
-            Greetd.launch(root.session.command, root.session.env ?? [], true);
+            root.leaving = true;
+            handover.start();
         }
 
         function onError(error) {
@@ -301,6 +312,36 @@ ShellRoot {
             root.busy = false;
             root.password = "";
         }
+    }
+
+    //  The launch, once the face has gone. The backstop is the same idea
+    //  as the lockscreen's: if anything stops that timer, the session
+    //  still has to start. A greeter that will not hand over is worse
+    //  than a greeter with no animation.
+    Timer {
+        id: handover
+
+        interval: root.slideMs + 20
+
+        onTriggered: root.launch()
+    }
+
+    Timer {
+        id: handoverBackstop
+
+        interval: 1500
+        running: root.leaving
+
+        onTriggered: root.launch()
+    }
+
+    property bool launched: false
+
+    function launch(): void {
+        if (root.launched || !root.session)
+            return;
+        root.launched = true;
+        Greetd.launch(root.session.command, root.session.env ?? [], true);
     }
 
     Variants {
@@ -315,6 +356,18 @@ ShellRoot {
             WlrLayershell.namespace: "mono-greeter"
             WlrLayershell.layer: WlrLayer.Overlay
             WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
+
+            //  One frame late, so the first thing drawn is the face off
+            //  its mark rather than the animation being over before
+            //  anything reaches the screen.
+            property bool settled: false
+
+            Timer {
+                interval: 16
+                running: true
+
+                onTriggered: win.settled = true
+            }
 
             anchors {
                 top: true
@@ -445,6 +498,26 @@ ShellRoot {
                 anchors.centerIn: parent
                 width: 300
                 spacing: 8
+
+                opacity: win.settled && !root.leaving ? 1 : 0
+
+                transform: Translate {
+                    y: win.settled && !root.leaving ? 0
+                        : root.leaving ? root.slide : -root.slide
+
+                    Behavior on y {
+                        NumberAnimation {
+                            duration: root.slideMs
+                            easing.type: Easing.OutCubic
+                        }
+                    }
+                }
+
+                Behavior on opacity {
+                    NumberAnimation {
+                        duration: root.slideMs
+                    }
+                }
 
                 Text {
                     anchors.horizontalCenter: parent.horizontalCenter

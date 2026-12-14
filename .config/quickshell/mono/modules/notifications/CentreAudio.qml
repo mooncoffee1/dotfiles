@@ -14,6 +14,7 @@
 
 import QtQuick
 import Quickshell
+import Quickshell.Io
 import Quickshell.Services.Pipewire
 import qs.config
 import qs.components
@@ -244,21 +245,24 @@ Item {
                 return;
             const now = panel.wantKind === "output"
                 ? Pipewire.defaultAudioSink : Pipewire.defaultAudioSource;
-            if (now === panel.want) {
+            const name = panel.nameOf(panel.want);
+            if (name !== "" && name === panel.nameOf(now)) {
                 panel.want = null;
                 return;
             }
-            const name = String(panel.want?.name ?? "").trim();
             if (name === "") {
                 panel.note = "that device has no name to switch to";
-            } else {
-                Quickshell.execDetached(["pactl",
-                    panel.wantKind === "output" ? "set-default-sink" : "set-default-source",
-                    name]);
-                panel.note = "asked pactl to switch";
-                clearNote.restart();
+                panel.want = null;
+                return;
             }
+            const id = Number(panel.want?.id);
+            switcher.command = ["sh", "-c", panel.script,
+                "sh",
+                panel.wantKind === "output" ? "set-default-sink" : "set-default-source",
+                name,
+                Number.isFinite(id) && id > 0 ? String(id) : ""];
             panel.want = null;
+            switcher.running = true;
         }
     }
 
@@ -270,12 +274,45 @@ Item {
         onTriggered: panel.note = ""
     }
 
+    //  Run through sh so a missing tool is an exit code and a sentence
+    //  rather than a process that never starts and a card that says
+    //  nothing. wpctl is tried second because it wants a node id, which
+    //  not every build exposes.
+    readonly property string script: "if command -v pactl >/dev/null 2>&1; then exec pactl \"$1\" \"$2\"; fi; "
+        + "if [ -n \"$3\" ] && command -v wpctl >/dev/null 2>&1; then exec wpctl set-default \"$3\"; fi; "
+        + "echo 'neither pactl nor wpctl is installed' >&2; exit 127"
+
+    Process {
+        id: switcher
+
+        stderr: StdioCollector {
+            id: switchErr
+        }
+
+        onExited: code => {
+            const why = String(switchErr.text).trim();
+            panel.note = code === 0 ? "switched"
+                : why !== "" ? why : "could not switch (exit " + code + ")";
+            clearNote.restart();
+        }
+    }
+
+    //  By name, not by identity. The default comes back as a different
+    //  wrapper around the same node, so comparing the objects says "not
+    //  this one" about the device you are actually listening to - which
+    //  is why the marker never moved and why the check below kept
+    //  deciding the switch had failed when it had not.
+    function nameOf(n): string {
+        return String(n?.name ?? "").trim();
+    }
+
     function isDefault(e): bool {
         if (!e || e.kind !== "device")
             return false;
-        return e.which === "output"
-            ? e.node === Pipewire.defaultAudioSink
-            : e.node === Pipewire.defaultAudioSource;
+        const now = e.which === "output"
+            ? Pipewire.defaultAudioSink : Pipewire.defaultAudioSource;
+        const mine = panel.nameOf(e.node);
+        return mine !== "" && mine === panel.nameOf(now);
     }
 
     Rectangle {
