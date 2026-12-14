@@ -164,6 +164,12 @@ hl.layer_rule({
     animation  = "slide right",
 })
 
+hl.layer_rule({
+    name = "mono-color-picker",
+    match = { namespace = "^mono-colorpicker$" },
+    no_anim = true,
+})
+
 --------------------------------------------------------------- smart gaps --
 
 hl.workspace_rule({

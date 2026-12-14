@@ -20,6 +20,7 @@ M.cmd = {
     launcher     = "qs -c mono ipc call launcher toggle",
     lock         = "qs -c mono ipc call lock lock",
     session_menu = "qs -c mono ipc call session menu",
+    color_picker  = "qs -c mono ipc call colorpicker toggle",
     clipboard    = "qs -c mono ipc call clipboard toggle",
     emoji        = "qs -c mono ipc call emoji toggle",
     notif_centre = "qs -c mono ipc call notifications toggle",

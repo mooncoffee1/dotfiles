@@ -111,6 +111,8 @@ ShellRoot {
         id: dots
     }
 
+    ColorPicker { id: colorPicker }
+
     BatteryAlerts {}
 
     //  The recorder has no picker of its own, and should not grow one:
@@ -141,6 +143,7 @@ ShellRoot {
         { "name": "dots", "item": dots, "prop": "isOpen" },
         { "name": "session", "item": sessionMenu, "prop": "isOpen" },
         { "name": "notifications", "item": notifCentre, "prop": "isOpen" },
+        { "name": "colorpicker", "item": colorPicker, "prop": "isOpen" },
         { "name": "screenshot", "item": screenshot, "prop": "active" }
     ]
 
@@ -424,6 +427,15 @@ ShellRoot {
     }
 
     IpcHandler {
+        target: "colorpicker"
+        function toggle(): void {
+            if (colorPicker.isOpen) colorPicker.close();
+            else if (!session.locked && shell.overlayFree("colorpicker")) colorPicker.start();
+        }
+        function close(): void { colorPicker.close(); }
+    }
+
+    IpcHandler {
         target: "clipboard"
 
         function toggle(): void {
@@ -547,6 +559,7 @@ ShellRoot {
         function onLockedChanged() {
             if (!session.locked)
                 return;
+            colorPicker.close();
             Caffeine.active = false;
             //  Nothing with exclusive keyboard focus may outlive the lock.
             cheatsheet.close();
