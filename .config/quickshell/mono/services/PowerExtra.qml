@@ -80,83 +80,66 @@ Singleton {
         battery.running = true;
     }
 
-    //  The live read, and the reason this file was rewritten. A Process
-    //  told to run again does not produce a second reading here - the
-    //  draw was whatever it had been at startup, for ever - so the
-    //  changing values are read the way SysInfo reads the cpu
-    //  temperature, which demonstrably works: a FileView reloaded on
-    //  each tick.
+    //  The live read.
+    //
+    //  Two mechanisms were tried here and neither produces a second
+    //  reading: a Process told to run again, and a FileView told to
+    //  reload. Both gave the value they had at startup for the rest of
+    //  the session, which is why sampling faster and averaging changed
+    //  nothing - there was only ever one sample.
+    //
+    //  This streams instead. One shell loop prints the reading every two
+    //  seconds and SplitParser hands over each line as it arrives, which
+    //  is how the brightness watcher has always worked. There is nothing
+    //  to re-trigger, so there is nothing to fail to re-trigger.
+    //
+    //  It runs only while something is watching, and dies with the shell
+    //  rather than being orphaned - the same setpriv guard the backlight
+    //  monitor uses.
     readonly property string batPath: root.batName !== ""
         ? "/sys/class/power_supply/" + root.batName : ""
 
-    //  Which of the two shapes this battery reports in, decided once by
-    //  the probe below rather than guessed at every read.
-    property bool usePowerNow: false
+    readonly property string meterLoop:
+        "d=\"$1\"; "
+        + "while :; do "
+        + "if [ -r \"$d/power_now\" ]; then "
+        + "printf 'p %s\\n' \"$(cat \"$d/power_now\" 2>/dev/null)\"; "
+        + "else "
+        + "printf 'c %s %s\\n' \"$(cat \"$d/current_now\" 2>/dev/null)\" "
+        + "\"$(cat \"$d/voltage_now\" 2>/dev/null)\"; "
+        + "fi; "
+        + "sleep 2; "
+        + "done"
 
-    //  Re-reading a file means pointing the view at it again.
-    //
-    //  reload() is the obvious way and it does not produce a second
-    //  reading here: the draw stayed at whatever it was when the shell
-    //  started, for the whole session. Clearing the path and setting it
-    //  back is a property change QML cannot collapse or ignore, and a
-    //  FileView loads whatever its path points at. The callLater puts
-    //  the two assignments in different turns of the event loop so they
-    //  cannot be folded into one no-op.
-    property string powerPath: ""
-    property string voltPath: ""
+    readonly property string meterWrapper:
+        "if command -v setpriv >/dev/null 2>&1; then "
+        + "exec setpriv --pdeathsig TERM -- sh -c \"$0\" sh \"$1\"; fi; "
+        + "exec sh -c \"$0\" sh \"$1\""
 
-    function poll(): void {
-        if (root.batPath === "")
-            return;
-        root.powerPath = "";
-        root.voltPath = "";
-        Qt.callLater(root.aim);
-    }
-
-    function aim(): void {
-        if (root.batPath === "")
-            return;
-        //  Voltage first, so it is already there when the current lands
-        //  and the two have to be multiplied.
-        root.voltPath = root.usePowerNow ? "" : root.batPath + "/voltage_now";
-        root.powerPath = root.usePowerNow
-            ? root.batPath + "/power_now"
-            : root.batPath + "/current_now";
-    }
-
-    function microOf(s: string): real {
-        const v = Number(String(s).trim());
-        return Number.isFinite(v) && v > 0 ? v / 1000000 : -1;
-    }
-
-    //  One view, one reading per tick. Two of them firing would put two
-    //  samples into a five-sample average and make it lie.
-    FileView {
-        id: powerFile
-
-        path: root.powerPath
-        printErrors: false
-
-        onLoaded: {
-            const raw = root.microOf(powerFile.text());
-            if (root.usePowerNow) {
-                root.pushPower(Math.max(0, raw));
-                return;
-            }
-            const v = root.microOf(voltFile.text());
-            root.pushPower(raw > 0 && v > 0 ? raw * v : 0);
+    function readMeter(line: string): void {
+        const parts = String(line).trim().split(/\s+/);
+        const micro = s => {
+            const v = Number(s);
+            return Number.isFinite(v) && v > 0 ? v / 1000000 : 0;
+        };
+        if (parts[0] === "p") {
+            root.pushPower(micro(parts[1]));
+        } else if (parts[0] === "c") {
+            const a = micro(parts[1]);
+            const v = micro(parts[2]);
+            root.pushPower(a > 0 && v > 0 ? a * v : 0);
         }
-
-        //  No onLoadFailed on purpose: a read that failed says nothing
-        //  about the draw, and zeroing it would hand the popup back to
-        //  UPower's slow average. The last good figure stands.
     }
 
-    FileView {
-        id: voltFile
+    Process {
+        id: meter
 
-        path: root.voltPath
-        printErrors: false
+        running: root.active && root.batPath !== ""
+        command: ["sh", "-c", root.meterWrapper, root.meterLoop, root.batPath]
+
+        stdout: SplitParser {
+            onRead: line => root.readMeter(line)
+        }
     }
 
     //  Read immediately when someone starts watching, rather than showing
@@ -165,25 +148,13 @@ Singleton {
     //  minutes nobody was watching would mix in a different machine.
     onActiveChanged: {
         if (root.active) {
+            //  Starting fresh: averaging across the minutes nobody was
+            //  watching would mix in a different machine.
             root.powerSamples = [];
             root.refresh();
-            root.poll();
         }
     }
 
-    //  Two seconds, not five. The draw swings by watts as the machine
-    //  works, so a five-second-old figure sitting next to a live one
-    //  from anywhere else looks like a disagreement rather than what it
-    //  is - two different moments. This only runs while something is
-    //  watching the reading.
-    Timer {
-        running: root.active
-        interval: 2000
-        repeat: true
-        triggeredOnStart: true
-
-        onTriggered: root.poll()
-    }
 
     Process {
         id: battery
@@ -275,6 +246,5 @@ Singleton {
         //  the live read follows it from then on.
         const watts = micro("power_now");
         root.usePowerNow = watts > 0;
-        root.poll();
     }
 }
