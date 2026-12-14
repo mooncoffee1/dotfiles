@@ -17,7 +17,7 @@ Item {
     readonly property bool needed: rail.target
         && rail.target.contentHeight > rail.target.height + 1
 
-    width: 2
+    width: Config.scrollWidth
     visible: rail.needed
     opacity: rail.needed ? 1 : 0
 

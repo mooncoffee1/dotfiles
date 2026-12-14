@@ -53,7 +53,7 @@ Item {
         //  Static when blinking is off: the caret still shows you where you
         //  are, it just does not move.
         SequentialAnimation on opacity {
-            running: root.blink && root.active
+            running: root.blink && root.active && root.visible
             loops: Animation.Infinite
 
             NumberAnimation {

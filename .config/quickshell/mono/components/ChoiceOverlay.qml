@@ -9,6 +9,7 @@
 
 import QtQuick
 import qs.config
+import "Navigation.js" as Nav
 
 Item {
     id: overlay
@@ -65,7 +66,7 @@ Item {
         const n = overlay.shown.length;
         if (n === 0)
             return;
-        overlay.index = (overlay.index + delta + n) % n;
+        overlay.index = ((overlay.index + delta) % n + n) % n;
     }
 
     function take(): void {
@@ -87,6 +88,7 @@ Item {
         Keys.onDownPressed: overlay.move(1)
         Keys.onReturnPressed: overlay.take()
         Keys.onEnterPressed: overlay.take()
+        Keys.onPressed: event => Nav.handle(event, delta => overlay.move(delta), null, () => overlay.index = 0, () => overlay.index = Math.max(0, overlay.shown.length - 1), null)
     }
 
     Rectangle {
@@ -178,6 +180,7 @@ Item {
                 Keys.onDownPressed: overlay.move(1)
                 Keys.onReturnPressed: overlay.take()
                 Keys.onEnterPressed: overlay.take()
+                Keys.onPressed: event => Nav.handle(event, delta => overlay.move(delta), () => search.clear(), () => overlay.index = 0, () => overlay.index = Math.max(0, overlay.shown.length - 1), () => search.forceActiveFocus())
 
                 Connections {
                     target: overlay
@@ -241,7 +244,7 @@ Item {
 
                     x: option.contentInset
                     anchors.verticalCenter: parent.verticalCenter
-                    text: (option.modelData.current ?? false) ? "[x]" : "[ ]"
+                    text: (option.modelData.current ?? false) ? Config.markOn : Config.markOff
                     color: option.ink
                     font.family: Config.fontMono
                     font.letterSpacing: 0

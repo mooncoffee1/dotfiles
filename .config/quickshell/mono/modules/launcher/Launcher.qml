@@ -11,6 +11,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Wayland
 import qs.config
+import "../../components/Navigation.js" as Nav
 import qs.components
 import qs.services
 
@@ -57,7 +58,7 @@ Scope {
         readonly property string runCommand: win.runMode ? win.query.slice(Config.launcherRunPrefix.length).trim() : ""
 
         readonly property var results: {
-            if (win.runMode)
+            if (!root.isOpen || win.runMode)
                 return [];
 
             const q = win.query.trim().toLowerCase();
@@ -256,6 +257,7 @@ Scope {
                     Keys.onUpPressed: win.move(-1)
                     Keys.onTabPressed: win.move(1)
                     Keys.onBacktabPressed: win.move(-1)
+                Keys.onPressed: event => { Nav.handle(event, delta => win.move(delta), () => input.clear(), () => win.selected = 0, () => win.selected = Math.max(0, win.results.length - 1), () => input.forceActiveFocus()); }
                 }
 
 
@@ -276,11 +278,11 @@ Scope {
                 width: parent.width
                 height: 56
                 visible: !win.runMode && win.results.length === 0
-                MonoText {
+                MonoEmptyState {
                     anchors.centerIn: parent
-                    text: "nothing matches"
-                    color: Theme.fgDim
-                    font.pixelSize: Config.fontSmall
+                    width: parent.width - 24
+                    artwork: "[--]"
+                    message: "no matches."
                 }
             }
 
@@ -300,6 +302,7 @@ Scope {
                     anchors.fill: parent
                     model: win.results
                     currentIndex: win.selected
+                    onCurrentIndexChanged: if (currentIndex >= 0) positionViewAtIndex(currentIndex, ListView.Contain)
                     boundsBehavior: Flickable.StopAtBounds
                     highlightMoveDuration: 0
 
@@ -312,6 +315,7 @@ Scope {
                         width: list.width
                         height: Config.launcherRowHeight
                         selected: row.index === win.selected
+                        hovered: rowMouse.containsMouse
                         terminal: true
 
                             //  No hoverEnabled on purpose: selection is
@@ -322,6 +326,8 @@ Scope {
                             //  be under the cursor - so you press Enter on
                             //  something you did not choose.
                         MouseArea {
+                                id: rowMouse
+                                hoverEnabled: true
                             anchors.fill: parent
 
                             onClicked: {

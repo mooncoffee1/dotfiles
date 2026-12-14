@@ -5,13 +5,13 @@ import qs.config
 Item {
     id: root
     property string hints: ""
-    implicitHeight: 30
+    implicitHeight: Config.footerHeight
     height: implicitHeight
     MonoDivider { width: parent.width }
     MonoText {
         anchors.left: parent.left
         anchors.right: parent.right
-        anchors.margins: 14
+        anchors.margins: Config.rowInset
         anchors.verticalCenter: parent.verticalCenter
         text: root.hints
         color: Theme.fgDim

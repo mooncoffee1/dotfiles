@@ -56,7 +56,9 @@ BarItem {
 
 
     MonoText {
-        text: "BAT " + (Battery.charging ? "+" : root.warning || Battery.critical ? "!" : "") + Battery.percent
+        font.family: Config.fontMono
+        font.letterSpacing: 0
+        text: "BAT " + (Battery.charging ? "+" : root.warning || Battery.critical ? "!" : " ") + Config.fixedNumber(Battery.percent, 3)
         color: {
             //  Critical inverts the whole item, so the text takes the
             //  background colour to stay legible against it.

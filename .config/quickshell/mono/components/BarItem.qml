@@ -37,6 +37,7 @@ Rectangle {
     }
 
     onHoveredChanged: {
+        if (!root.visible) { hoverTimer.stop(); root.hoveredLong = false; return; }
         if (root.hovered && Config.barPopups) {
             hoverTimer.restart();
         } else {
@@ -45,12 +46,15 @@ Rectangle {
         }
     }
 
+    onVisibleChanged: if (!root.visible) { hoverTimer.stop(); root.hoveredLong = false; }
+
     Timer {
         id: hoverTimer
 
+
         interval: Config.popupDelay
 
-        onTriggered: root.hoveredLong = true
+        onTriggered: root.hoveredLong = root.visible && root.hovered && Config.barPopups
     }
 
     Row {

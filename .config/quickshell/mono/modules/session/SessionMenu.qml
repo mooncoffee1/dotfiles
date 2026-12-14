@@ -8,6 +8,7 @@ import Quickshell
 import Quickshell.Wayland
 import Quickshell.Hyprland
 import qs.config
+import "../../components/Navigation.js" as Nav
 import qs.components
 
 Scope {
@@ -23,7 +24,7 @@ Scope {
 
     function move(delta: int): void {
         const n = root.menuEntries.length;
-        root.selected = (root.selected + delta + n) % n;
+        if (n > 0) root.selected = ((root.selected + delta) % n + n) % n;
     }
 
     function back(): void {
@@ -169,6 +170,7 @@ Scope {
             Keys.onDownPressed: root.move(1)
 
             Keys.onPressed: event => {
+                if (Nav.handle(event, delta => root.move(delta), null, () => root.selected = 0, () => root.selected = root.menuEntries.length - 1, null)) return;
                 if (event.key === Qt.Key_K) {
                     root.move(-1);
                     event.accepted = true;
@@ -224,8 +226,11 @@ Scope {
                             height: Config.launcherRowHeight
                             terminal: true
                             selected: row.index === root.selected
+                        hovered: rowMouse.containsMouse
 
                             MouseArea {
+                                id: rowMouse
+                                hoverEnabled: true
                                 anchors.fill: parent
 
                                 //  Keyboard owns the selection; see Launcher.

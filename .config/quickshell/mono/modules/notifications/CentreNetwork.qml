@@ -24,6 +24,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Networking
 import qs.config
+import "../../components/Navigation.js" as Nav
 import qs.components
 
 Item {
@@ -48,6 +49,7 @@ Item {
     readonly property bool wifiOn: Networking.wifiEnabled && Networking.wifiHardwareEnabled
 
     readonly property var networks: {
+        if (!panel.shown) return [];
         const all = Array.from(panel.wifi?.networks?.values ?? []);
         return all.slice().sort((a, b) => {
             if ((a.connected ?? false) !== (b.connected ?? false))
@@ -80,20 +82,28 @@ Item {
 
     onShownChanged: panel.setScanner(panel.shown)
     onWifiChanged: panel.setScanner(panel.shown)
+    onWifiOnChanged: panel.setScanner(panel.shown)
     onFilterChanged: panel.index = 0
+    onShownNetworksChanged: panel.index = Math.max(0, Math.min(panel.index, panel.shownNetworks.length - 1))
     //  A shell reload destroys this card without closing it, and the
     //  radio carries on scanning for a card that no longer exists. So
     //  the state is cleared on the way in as well as on the way out.
     Component.onCompleted: panel.setScanner(false)
     Component.onDestruction: panel.setScanner(false)
 
+    // Track the device this panel asked to scan, not an unrelated adapter.
+    property var scanOwner: null
     function setScanner(on: bool): void {
+        const next = on && panel.wifiOn ? panel.wifi : null;
         try {
-            if (panel.wifi)
-                panel.wifi.scannerEnabled = on;
+            if (panel.scanOwner && panel.scanOwner !== next)
+                panel.scanOwner.scannerEnabled = false;
+            if (panel.scanOwner !== next) {
+                panel.scanOwner = next;
+                if (next) next.scannerEnabled = true;
+            }
         } catch (e) {
-            //  Older builds keep the list fresh themselves and have no
-            //  such property. Nothing to do, and nothing worth saying.
+            console.warn("mono scan control:", e);
         }
     }
 
@@ -128,7 +138,7 @@ Item {
         const n = panel.shownNetworks.length;
         if (n === 0)
             return;
-        panel.index = (panel.index + delta + n) % n;
+        panel.index = ((panel.index + delta) % n + n) % n;
     }
 
     function take(): void {
@@ -209,7 +219,7 @@ Item {
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.margins: 1
-            title: "wifi"
+            title: "control center / wifi"
             detail: panel.asking !== null ? String(panel.asking?.name ?? "") : panel.wifiOn ? panel.shownNetworks.length + " of " + panel.networks.length : "radio off"
             onBack: panel.close()
         }
@@ -286,6 +296,7 @@ Item {
                 Keys.onDownPressed: panel.move(1)
                 Keys.onReturnPressed: panel.asking !== null ? panel.submit() : panel.take()
                 Keys.onEnterPressed: panel.asking !== null ? panel.submit() : panel.take()
+                Keys.onPressed: event => { if (panel.asking !== null && (event.key === Qt.Key_PageUp || event.key === Qt.Key_PageDown || event.key === Qt.Key_Home || event.key === Qt.Key_End || event.key === Qt.Key_N || event.key === Qt.Key_P)) return; Nav.handle(event, delta => panel.move(delta), () => field.clear(), () => panel.index = 0, () => panel.index = Math.max(0, panel.shownNetworks.length - 1), () => field.forceActiveFocus()); }
 
                 Connections {
                     target: panel
@@ -361,7 +372,7 @@ Item {
 
                     x: row.contentInset
                     anchors.verticalCenter: parent.verticalCenter
-                    text: row.here ? "[x]" : "[ ]"
+                    text: row.here ? Config.markOn : Config.markOff
                     color: row.ink
                     font.family: Config.fontMono
                     font.letterSpacing: 0

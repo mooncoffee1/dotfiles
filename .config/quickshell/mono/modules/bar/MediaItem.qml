@@ -52,7 +52,7 @@ BarItem {
     //  permanent one-second timer for a bar that shows no position is a
     //  wakeup a second for nothing.
     Timer {
-        running: root.hoveredLong && root.playing && root.hasProgress
+        running: root.visible && Config.barPopups && root.hoveredLong && root.playing && root.hasProgress
         interval: 1000
         repeat: true
         onTriggered: root.player.positionChanged()
@@ -140,7 +140,7 @@ BarItem {
     //  Constant text, so this never resizes and never shoves the window
     //  title sideways. letterSpacing zeroed so the two notes sit together.
     MonoText {
-        text: "o/``/o"
+        text: Config.musicSymbol
         font.family: Config.fontMono
         color: root.playing ? Theme.fg : Theme.fgFaint
         font.letterSpacing: 0

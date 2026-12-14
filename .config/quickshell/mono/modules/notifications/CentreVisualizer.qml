@@ -85,12 +85,12 @@ Rectangle {
     }
 
     Timer {
-        running: root.running
-        interval: 90
+        running: root.running && root.visible
+        interval: Config.mediaFrameMs
         repeat: true
 
         onTriggered: {
-            root.phase += 0.12;
+            root.phase += 0.30;
             root.step();
         }
     }

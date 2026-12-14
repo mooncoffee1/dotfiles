@@ -18,8 +18,13 @@ Rectangle {
     property bool dim: false
     property bool primary: false
     readonly property bool hovered: press.containsMouse
-    readonly property bool inverted: !button.dim && (button.primary || press.containsMouse)
+    readonly property bool inverted: !button.dim && (button.primary || button.activeFocus)
     property bool parentInverted: false
+    property bool keyboardFocusable: false
+    activeFocusOnTab: button.keyboardFocusable && !button.dim
+    Keys.onReturnPressed: event => { if (!button.dim && !event.isAutoRepeat) button.activated(); event.accepted = true; }
+    Keys.onEnterPressed: event => { if (!button.dim && !event.isAutoRepeat) button.activated(); event.accepted = true; }
+    Keys.onSpacePressed: event => { if (!button.dim && !event.isAutoRepeat) button.activated(); event.accepted = true; }
 
     //  What "on" looks like. Everything is Theme.fg unless the state
     //  itself means something - a performance profile that costs battery
@@ -29,12 +34,12 @@ Rectangle {
     signal activated
 
     implicitWidth: caption.implicitWidth + 18
-    implicitHeight: 22
+    implicitHeight: Config.buttonHeight
     width: implicitWidth
     height: implicitHeight
 
     opacity: button.dim ? 0.65 : 1
-    color: button.inverted ? (button.parentInverted ? Theme.bg : Theme.fg) : "transparent"
+    color: button.inverted ? (button.parentInverted ? Theme.bg : Theme.fg) : button.hovered && !button.dim ? (button.parentInverted ? Theme.bgAlt : Theme.surface) : "transparent"
     border.width: 1
     border.color: button.parentInverted ? Theme.bg : button.inverted || button.lit ? Theme.fg : Theme.border
 
@@ -43,7 +48,7 @@ Rectangle {
 
         anchors.centerIn: parent
         text: button.label
-        color: button.parentInverted ? (button.inverted ? Theme.fg : Theme.bg) : button.inverted ? Theme.bg : button.lit ? Theme.fg : Theme.fgDim
+        color: button.parentInverted ? (button.inverted || button.hovered && !button.dim ? Theme.fg : Theme.bg) : button.inverted ? Theme.bg : button.lit ? Theme.fg : Theme.fgDim
         font.pixelSize: Config.fontSmall
         font.letterSpacing: Config.fontSpacing
     }

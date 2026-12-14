@@ -17,7 +17,9 @@ BarItem {
     onScrolled: delta => Audio.setMicVolume(Audio.micVolume + (delta > 0 ? 0.05 : -0.05))
 
     MonoText {
-        text: Audio.micMuted ? "MIC OFF" : "MIC " + Audio.micPercent
+        font.family: Config.fontMono
+        font.letterSpacing: 0
+        text: Audio.micMuted ? "MIC OFF" : "MIC " + Config.fixedNumber(Audio.micPercent, 3)
         color: Audio.micMuted ? Theme.urgent : Theme.fgDim
     }
 }

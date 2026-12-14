@@ -24,7 +24,7 @@ Singleton {
             "surface": "#161616",
             "border": "#353535",
             "borderActive": "#e8e8e8",
-            "fg": "#e8e8e8",
+            "fg": "#d8d8d8",
             "fgDim": "#a0a0a0",
             "fgFaint": "#808080",
             "accent": "#ffffff",

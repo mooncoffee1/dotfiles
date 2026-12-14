@@ -35,20 +35,26 @@ Row {
     //  that is still open. Cleared when the pointer comes back, so
     //  auto-collapse picks up again after you are done with the menu.
     readonly property bool menuOpened: trayMenu.isOpen
+    onMenuOpenedChanged: {
+        if (root.menuOpened) collapse.stop();
+        else if (Config.trayAutoCollapse && root.expanded && !groupHover.hovered) collapse.restart();
+    }
 
     height: Config.barHeight
     spacing: 2
     visible: root.count > 0
 
     function toggle(): void {
+        if (root.expanded) trayMenu.close();
         root.expanded = !root.expanded;
-        if (!root.expanded) trayMenu.close();
     }
 
     //  Nothing left to unfold: go back to the configured resting state
     //  rather than leaving a chevron that opens onto nothing.
-    onCountChanged: if (root.count === 0)
+    onCountChanged: if (root.count === 0) {
+        trayMenu.close();
         root.expanded = !Config.trayCollapsed;
+    }
 
     //  A handler rather than a MouseArea: this only needs to know where the
     //  pointer is, and it must not take clicks away from the icons.
@@ -85,7 +91,9 @@ Row {
         //  filled treatment is reserved for states that persist, the way
         //  DND does on the notification item.
         MonoText {
-            text: root.expanded ? ">" : "<"
+            text: root.expanded ? Config.trayCollapse : Config.trayExpand
+            font.family: Config.fontMono
+            font.letterSpacing: 0
             color: root.expanded ? Theme.fg : Theme.fgFaint
             font.pixelSize: Config.fontSmall
 
@@ -103,20 +111,14 @@ Row {
         width: root.expanded ? items.implicitWidth : 0
         height: Config.barHeight
 
-        //  Folded away costs nothing to draw, and an invisible child is
-        //  left out of the Row, so the spacing beside it goes too. The
-        //  icons stay loaded, so unfolding is instant.
+        //  Folded away costs nothing to draw; the invisible Row is
+        //  left out of the layout. The
+        //  icons are only instantiated while unfolded.
         visible: overflow.width > 0
 
         //  Only pay for the scissor while something is actually cut off.
         clip: overflow.width < items.implicitWidth
 
-        Behavior on width {
-            NumberAnimation {
-                duration: Config.animNormal
-                easing.type: Easing.OutQuad
-            }
-        }
 
         Row {
             id: items
@@ -125,7 +127,7 @@ Row {
             spacing: 2
 
             Repeater {
-                model: SystemTray.items
+                model: root.expanded ? SystemTray.items : null
 
                 BarItem {
                     id: item
@@ -134,6 +136,7 @@ Row {
 
                     padding: Config.trayPadding
                     property bool suppressTooltip: false
+                    Component.onDestruction: if (trayMenu && trayMenu.anchorItem === item) trayMenu.close()
                     Connections {
                         target: item
                         function onHoveredChanged(): void {
@@ -187,7 +190,7 @@ Row {
                     //  hanging off the same icon at once is just clutter.
                     BarPopup {
                         anchorItem: item
-                        shown: item.hoveredLong && !trayMenu.isOpen && !item.suppressTooltip
+                        shown: root.expanded && item.hoveredLong && !trayMenu.isOpen && !item.suppressTooltip
 
                         Column {
                             spacing: 4

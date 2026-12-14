@@ -17,6 +17,7 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Services.Pipewire
 import qs.config
+import "../../components/Navigation.js" as Nav
 import qs.components
 
 Item {
@@ -32,7 +33,7 @@ Item {
     visible: panel.shown
     z: 10
 
-    readonly property var allNodes: Pipewire.nodes?.values ?? []
+    readonly property var allNodes: panel.shown ? (Pipewire.nodes?.values ?? []) : []
 
     PwObjectTracker {
         objects: panel.shown ? panel.allNodes : []
@@ -191,6 +192,8 @@ Item {
 
     function close(): void {
         panel.shown = false;
+        settle.stop();
+        clearNote.stop();
     }
 
     onFilterChanged: panel.index = 0
@@ -209,6 +212,10 @@ Item {
         const n = panel.entries.length;
         if (n === 0)
             return;
+        if (Math.abs(delta) > 1) {
+            for (let k = 0; k < Math.abs(delta); k++) panel.move(delta > 0 ? 1 : -1);
+            return;
+        }
         let i = panel.index;
         for (let step = 0; step < n; step++) {
             i = (i + delta + n) % n;
@@ -414,7 +421,7 @@ Item {
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.margins: 1
-            title: "sound"
+            title: "control center / sound"
             detail: panel.note !== "" ? panel.note : panel.playback.length + panel.capture.length + " streaming"
             onBack: panel.close()
         }
@@ -473,6 +480,7 @@ Item {
                 Keys.onDownPressed: panel.move(1)
                 Keys.onReturnPressed: panel.take()
                 Keys.onEnterPressed: panel.take()
+                Keys.onPressed: event => { Nav.handle(event, delta => panel.move(delta), () => field.clear(), () => { panel.index = panel.firstOf("output"); if (panel.entries[panel.index]?.kind === "head") panel.move(1); }, () => panel.index = Math.max(0, panel.entries.length - 1), () => field.forceActiveFocus()); }
 
                 Connections {
                     target: panel

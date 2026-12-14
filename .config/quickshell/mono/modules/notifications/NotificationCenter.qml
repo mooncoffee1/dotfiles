@@ -25,6 +25,7 @@ import Quickshell.Services.Mpris
 import Quickshell.Networking
 import Quickshell.Bluetooth
 import qs.config
+import "../../components/Navigation.js" as Nav
 import qs.components
 import qs.services
 
@@ -39,7 +40,7 @@ Scope {
     property int monthOffset: 0
     property int quickIndex: -1
 
-    readonly property int pad: 16
+    readonly property int pad: Config.panelPadding
 
     function activateQuick(details: bool): void {
         const index = root.quickIndex;
@@ -145,6 +146,7 @@ Scope {
             Keys.onReturnPressed: root.activateQuick(false)
             Keys.onEnterPressed: root.activateQuick(false)
             Keys.onRightPressed: root.activateQuick(true)
+            Keys.onPressed: event => Nav.handle(event, delta => root.quickIndex = ((root.quickIndex + delta) % 4 + 4) % 4, null, () => root.quickIndex = 0, () => root.quickIndex = 3, null)
             Keys.onEscapePressed: {
                 if (chooser.visible)
                     chooser.close();
@@ -559,7 +561,7 @@ Scope {
 
                 Repeater {
                     model: ScriptModel {
-                        values: Notifs.history
+                        values: root.isOpen ? Notifs.history : []
                         objectProp: "key"
                     }
 
@@ -851,7 +853,8 @@ Scope {
     Timer {
         interval: 1000
         repeat: true
-        running: root.isOpen && centre.playing
+        running: root.isOpen && centre.playing && centre.hasProgress
+            && !netPanel.shown && !btPanel.shown && !audioPanel.shown && !chooser.visible
 
         onTriggered: centre.player.positionChanged()
     }

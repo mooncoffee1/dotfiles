@@ -43,7 +43,7 @@ BarItem {
             if (Notifs.hasUrgent)
                 return "[!!]";
             if (Notifs.unread > 0)
-                return "[*" + Notifs.unread + "]";
+                return Notifs.unread > 9 ? "[*+]" : "[*" + Notifs.unread + "]";
             return "[--]";
         }
         color: {

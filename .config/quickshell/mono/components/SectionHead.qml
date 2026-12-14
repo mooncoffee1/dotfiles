@@ -50,9 +50,9 @@ Item {
     //  is a lot of arithmetic for a dotted line.
     MonoText {
         anchors.left: label.right
-        anchors.leftMargin: 8
+        anchors.leftMargin: Config.spaceNormal
         anchors.right: trail.visible ? trail.left : parent.right
-        anchors.rightMargin: trail.visible ? 8 : 0
+        anchors.rightMargin: trail.visible ? Config.spaceNormal : 0
         anchors.verticalCenter: parent.verticalCenter
         clip: true
         horizontalAlignment: Text.AlignLeft

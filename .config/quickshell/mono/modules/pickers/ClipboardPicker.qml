@@ -13,6 +13,7 @@ Scope {
 
     property bool isOpen: false
     property var entries: []
+    onIsOpenChanged: if (!root.isOpen) root.entries = []
 
     function toggle(): void {
         if (root.isOpen) {
@@ -66,7 +67,7 @@ Scope {
                         "value": id
                     });
                 }
-                root.entries = out;
+                if (root.isOpen) root.entries = out;
             }
         }
     }
@@ -74,7 +75,7 @@ Scope {
     PickerWindow {
         isOpen: root.isOpen
         prompt: "clipboard"
-        emptyText: root.entries.length === 0 ? "no clipboard history (is cliphist installed?)" : "no match"
+        emptyText: root.entries.length === 0 ? "no clipboard history." : "no matches."
         entries: root.entries
 
         onAccepted: entry => root.paste(entry)

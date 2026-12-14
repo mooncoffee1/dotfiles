@@ -290,13 +290,11 @@ PopupWindow {
                         //  does it. Inverting to Theme.fg is the
                         //  launcher's language, and made the menu read as
                         //  a different kind of thing.
-                        Rectangle {
+                        MonoListRow {
                             visible: !row.sep
                             anchors.fill: parent
-                            color: hover.hovered && row.usable
-                                ? Theme.fg
-                                : "transparent"
-
+                            available: row.usable
+                            hovered: hover.hovered
                         }
 
                         HoverHandler { id: hover }
@@ -321,7 +319,7 @@ PopupWindow {
                             anchors.verticalCenter: parent.verticalCenter
                             elide: Text.ElideRight
                             text: root.label(row.modelData)
-                            color: hover.hovered && row.usable ? Theme.bg : row.usable ? Theme.fg : Theme.fgFaint
+                            color: row.usable ? Theme.fg : Theme.fgFaint
                         }
 
                         MonoText {
@@ -330,7 +328,7 @@ PopupWindow {
                             anchors.rightMargin: Config.trayMenuPadding
                             anchors.verticalCenter: parent.verticalCenter
                             text: ">"
-                            color: hover.hovered && row.usable ? Theme.bg : Theme.fgFaint
+                            color: Theme.fgFaint
                         }
                     }
                 }

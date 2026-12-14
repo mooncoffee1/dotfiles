@@ -23,7 +23,9 @@ BarItem {
     onScrolled: delta => Brightness.add(delta > 0 ? Config.brightnessStep : -Config.brightnessStep)
 
     MonoText {
-        text: "BRI " + Brightness.percent + (NightLight.active ? "~" : "")
+        font.family: Config.fontMono
+        font.letterSpacing: 0
+        text: "BRI " + Config.fixedNumber(Brightness.percent, 3) + (NightLight.active ? "~" : " ")
         //  The one warm colour in the shell, and it earns it: this is the
         //  only way to see at a glance that the screen is being tinted.
         color: NightLight.active ? Theme.fgDim : Theme.fg

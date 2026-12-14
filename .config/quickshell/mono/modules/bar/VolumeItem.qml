@@ -16,9 +16,11 @@ BarItem {
     onScrolled: delta => Audio.addVolume(delta > 0 ? 0.02 : -0.02)
 
     MonoText {
+        font.family: Config.fontMono
+        font.letterSpacing: 0
         text: !Audio.ready || Audio.muted
-            ? Audio.sinkLabel + " --"
-            : Audio.sinkLabel + " " + Math.round(Audio.volume * 100)
+            ? Audio.sinkLabel.padEnd(3, " ") + "  --"
+            : Audio.sinkLabel.padEnd(3, " ") + " " + Config.fixedNumber(Math.round(Audio.volume * 100), 3)
         color: Audio.muted ? Theme.fgFaint : Theme.fg
     }
 

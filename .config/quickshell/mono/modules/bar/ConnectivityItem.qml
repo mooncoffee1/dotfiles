@@ -77,7 +77,9 @@ BarItem {
     onRightClicked: Centre.show("bluetooth")
 
     MonoText {
-        text: root.connected ? "NET" : root.wifiOn || root.btOn ? "NET~" : "NET-"
+        font.family: Config.fontMono
+        font.letterSpacing: 0
+        text: root.connected ? "NET " : root.wifiOn || root.btOn ? "NET~" : "NET-"
         color: root.connected || root.btOn ? Theme.fgDim : Theme.fgFaint
         font.pixelSize: Config.fontSmall
     }

@@ -42,8 +42,8 @@ PopupWindow {
         Item {
             id: inner
 
-            x: root.padding
-            y: root.padding
+            x: root.padding + 1
+            y: root.padding + 1
             implicitWidth: childrenRect.width
             implicitHeight: childrenRect.height
             width: implicitWidth

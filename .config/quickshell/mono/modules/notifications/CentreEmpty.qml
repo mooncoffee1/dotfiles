@@ -56,7 +56,7 @@ Column {
     MonoText {
         width: root.width
         horizontalAlignment: Text.AlignHCenter
-        text: "nothing yet"
+        text: "all quiet."
         color: Theme.fgFaint
         font.pixelSize: Config.fontSmall
         font.letterSpacing: 1

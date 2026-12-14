@@ -210,7 +210,7 @@ Scope {
                     //  change that brings the OSD up lands with no
                     //  animation and one that arrives while it is already
                     //  up moves from where the bar actually is.
-                    animate: root.showing
+                    animate: win.visible && root.showBar
                 }
             }
         }

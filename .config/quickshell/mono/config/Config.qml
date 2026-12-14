@@ -13,6 +13,34 @@ import QtQuick
 Singleton {
     id: root
 
+    // Shared Mono geometry, motion and ASCII vocabulary.
+    readonly property int spaceSmall: 4
+    readonly property int spaceNormal: 8
+    readonly property int spaceSection: 12
+    readonly property int panelPadding: 16
+    readonly property int buttonHeight: 24
+    readonly property int rowInset: 14
+    readonly property int focusInset: 30
+    readonly property int headerHeight: 44
+    readonly property int footerHeight: 30
+    readonly property int scrollWidth: 2
+    readonly property int mediaFrameMs: 250
+    readonly property int pageStep: 7
+    readonly property string markOn: "[x]"
+    readonly property string markOff: "[ ]"
+    readonly property string markEnabled: "[+]"
+    readonly property string markDisabled: "[-]"
+    readonly property string markWarn: "[!]"
+    readonly property string markFocus: ">"
+    readonly property string musicSymbol: "o/``/o"
+    readonly property string meterFull: "="
+    readonly property string meterEmpty: "-"
+    readonly property string trayExpand: "[<]"
+    readonly property string trayCollapse: "[>]"
+    function fixedNumber(value: int, digits: int): string {
+        return String(value).padStart(digits, " ");
+    }
+
     //  ---- type -------------------------------------------------------
     //  Any installed font family. Inter is the default;
     //  nothing in this shell depends on icon glyphs.
@@ -175,7 +203,7 @@ Singleton {
     //  ---- bar popups ---------------------------------------------------
     readonly property bool barPopups: Prefs.bool("barPopups", true)
     readonly property int popupDelay: 220
-    readonly property int popupPadding: 14
+    readonly property int popupPadding: root.panelPadding
     //  Colour the battery meter green/red instead of monochrome.
     readonly property bool batteryColorCoded: true
     //  Below this, on battery, the bar item itself goes red - not just the
@@ -301,6 +329,6 @@ Singleton {
     readonly property int cheatsheetKeyWidth: 190
 
     //  ---- animation --------------------------------------------------
-    readonly property int animFast: 65
+    readonly property int animFast: 60
     readonly property int animNormal: 100
 }

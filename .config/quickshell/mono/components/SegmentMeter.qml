@@ -37,7 +37,7 @@ Item {
     property color track: Theme.fgFaint
     property color ink: Theme.fg
     property color brackets: Theme.fgFaint
-    property int gap: 8
+    property int gap: Config.spaceNormal
 
     //  Covers the frame or two before the fonts have loaded and
     //  advanceWidth is still 0.
@@ -131,6 +131,7 @@ Item {
             visible: root.label !== ""
             width: root.labelWidth
             text: root.label
+            horizontalAlignment: Text.AlignRight
             color: root.ink
         }
 
@@ -148,14 +149,14 @@ Item {
             }
 
             MonoText {
-                text: "=".repeat(root.filled)
+                text: Config.meterFull.repeat(root.filled)
                 color: root.fill
                 font.family: Config.fontMono
                 font.letterSpacing: 0
             }
 
             MonoText {
-                text: "-".repeat(root.segments - root.filled)
+                text: Config.meterEmpty.repeat(root.segments - root.filled)
                 color: root.track
                 font.family: Config.fontMono
                 font.letterSpacing: 0

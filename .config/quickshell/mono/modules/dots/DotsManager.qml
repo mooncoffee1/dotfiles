@@ -517,11 +517,14 @@ Scope {
                             width: list.width
                             height: Config.dotsRowHeight
                             selected: row.index === list.currentIndex
+                        hovered: rowMouse.containsMouse
                             terminal: true
 
                             readonly property bool risky: String(row.modelData?.risk ?? "") !== ""
 
                             MouseArea {
+                                id: rowMouse
+                                hoverEnabled: true
                                 anchors.fill: parent
 
                                 //  Was onPositionChanged, which only kept

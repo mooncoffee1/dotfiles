@@ -16,14 +16,15 @@ MonoListRow {
     property color tone: Theme.fg
     signal clicked
     signal rightClicked
-    selected: tile.keyboardSelected || (tile.pointerSelectionAllowed && press.containsMouse && !details.hovered)
-    height: Config.launcherRowHeight + 4
+    selected: tile.keyboardSelected
+    hovered: tile.pointerSelectionAllowed && press.containsMouse && !details.hovered
+    height: Config.launcherRowHeight
     MonoText {
         id: icon
         x: 8; width: 40
         anchors.verticalCenter: parent.verticalCenter
         font.family: Config.fontMono; font.letterSpacing: 0
-        text: tile.symbol !== "" ? tile.symbol : tile.warn ? "[!]" : tile.on ? "[+]" : "[-]"
+        text: tile.symbol !== "" ? tile.symbol : tile.warn ? Config.markWarn : tile.on ? Config.markEnabled : Config.markDisabled
         color: tile.on || tile.warn ? tile.ink : tile.detailInk
     }
     MonoText {

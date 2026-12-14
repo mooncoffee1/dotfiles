@@ -20,6 +20,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Bluetooth
 import qs.config
+import "../../components/Navigation.js" as Nav
 import qs.components
 
 Item {
@@ -38,7 +39,7 @@ Item {
     readonly property bool on: panel.adapter?.enabled ?? false
     readonly property bool scanning: panel.adapter?.discovering ?? false
 
-    readonly property var all: Array.from(Bluetooth.devices?.values ?? [])
+    readonly property var all: panel.shown ? Array.from(Bluetooth.devices?.values ?? []) : []
 
     //  Paired first, then whatever the scan turned up, each half with
     //  the connected ones at the top.
@@ -71,21 +72,28 @@ Item {
 
     onShownChanged: panel.setScan(panel.shown)
     onAdapterChanged: panel.setScan(panel.shown)
+    onOnChanged: panel.setScan(panel.shown)
     onFilterChanged: panel.index = 0
+    onShownDevicesChanged: panel.index = Math.max(0, Math.min(panel.index, panel.shownDevices.length - 1))
     //  A shell reload destroys this card without closing it, and the
     //  radio carries on scanning for a card that no longer exists. So
     //  the state is cleared on the way in as well as on the way out.
     Component.onCompleted: panel.setScan(false)
     Component.onDestruction: panel.setScan(false)
 
+    // Track the device this panel asked to scan, not an unrelated adapter.
+    property var scanOwner: null
     function setScan(on: bool): void {
+        const next = on && panel.on ? panel.adapter : null;
         try {
-            if (panel.adapter && panel.adapter.enabled)
-                panel.adapter.discovering = on;
+            if (panel.scanOwner && panel.scanOwner !== next)
+                panel.scanOwner.discovering = false;
+            if (panel.scanOwner !== next) {
+                panel.scanOwner = next;
+                if (next) next.discovering = true;
+            }
         } catch (e) {
-            //  Not every build lets this be written. Without it the list
-            //  is whatever BlueZ already knows, which still includes the
-            //  paired devices - the useful half.
+            console.warn("mono scan control:", e);
         }
     }
 
@@ -125,7 +133,7 @@ Item {
         const n = panel.shownDevices.length;
         if (n === 0)
             return;
-        panel.index = (panel.index + delta + n) % n;
+        panel.index = ((panel.index + delta) % n + n) % n;
     }
 
     function take(): void {
@@ -187,7 +195,7 @@ Item {
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.margins: 1
-            title: "bluetooth"
+            title: "control center / bluetooth"
             detail: !panel.on ? "adapter off" : panel.scanning ? "scanning" : panel.shownDevices.length + " of " + panel.devices.length
             onBack: panel.close()
         }
@@ -246,6 +254,7 @@ Item {
                 Keys.onDownPressed: panel.move(1)
                 Keys.onReturnPressed: panel.take()
                 Keys.onEnterPressed: panel.take()
+                Keys.onPressed: event => { Nav.handle(event, delta => panel.move(delta), () => field.clear(), () => panel.index = 0, () => panel.index = Math.max(0, panel.shownDevices.length - 1), () => field.forceActiveFocus()); }
 
                 Connections {
                     target: panel
@@ -310,7 +319,7 @@ Item {
 
                     x: row.contentInset
                     anchors.verticalCenter: parent.verticalCenter
-                    text: row.here ? "[x]" : "[ ]"
+                    text: row.here ? Config.markOn : Config.markOff
                     color: row.ink
                     font.family: Config.fontMono
                     font.letterSpacing: 0
@@ -371,7 +380,7 @@ Item {
 
         MonoText {
             anchors.centerIn: list
-            text: panel.on ? "looking for devices" : "the adapter is off"
+            text: !panel.on ? "adapter off." : panel.scanning ? "scanning..." : "no matches."
             color: Theme.fgFaint
             font.pixelSize: Config.fontSmall
             visible: panel.shownDevices.length === 0

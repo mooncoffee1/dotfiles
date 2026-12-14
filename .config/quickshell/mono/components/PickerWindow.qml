@@ -12,6 +12,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Wayland
 import qs.config
+import "Navigation.js" as Nav
 
 PanelWindow {
     id: root
@@ -48,6 +49,7 @@ PanelWindow {
     property int selected: 0
 
     readonly property var results: {
+        if (!root.isOpen) return [];
         const q = root.query.trim().toLowerCase();
         const out = [];
         for (let i = 0; i < root.entries.length; i++) {
@@ -177,6 +179,7 @@ PanelWindow {
                 Keys.onUpPressed: root.move(-1)
                 Keys.onTabPressed: root.move(1)
                 Keys.onBacktabPressed: root.move(-1)
+                Keys.onPressed: event => { Nav.handle(event, delta => root.move(delta), () => input.clear(), () => root.selected = 0, () => root.selected = Math.max(0, root.results.length - 1), () => input.forceActiveFocus()); }
             }
 
 
@@ -199,12 +202,12 @@ PanelWindow {
             height: 56
             visible: root.results.length === 0
 
-            MonoText {
-                anchors.centerIn: parent
-                text: root.emptyText
-                color: Theme.fgFaint
-                font.pixelSize: Config.fontSmall
-            }
+            MonoEmptyState {
+                    anchors.centerIn: parent
+                    width: parent.width - 24
+                    artwork: "[--]"
+                    message: root.emptyText
+                }
         }
 
         Item {
@@ -223,6 +226,7 @@ PanelWindow {
                 anchors.fill: parent
                 model: root.results
                 currentIndex: root.selected
+                    onCurrentIndexChanged: if (currentIndex >= 0) positionViewAtIndex(currentIndex, ListView.Contain)
                 boundsBehavior: Flickable.StopAtBounds
                 highlightMoveDuration: 0
 
@@ -235,9 +239,12 @@ PanelWindow {
                     width: list.width
                     height: Config.pickerRowHeight
                     selected: row.index === root.selected
+                        hovered: rowMouse.containsMouse
                     terminal: true
 
                     MouseArea {
+                                id: rowMouse
+                                hoverEnabled: true
                         anchors.fill: parent
 
                         //  Keyboard owns the selection; see Launcher.

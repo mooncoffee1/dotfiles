@@ -8,7 +8,7 @@ Item {
     property string detail: ""
     property bool backVisible: true
     signal back
-    implicitHeight: 44
+    implicitHeight: Config.headerHeight
     height: implicitHeight
     MonoText {
         id: label

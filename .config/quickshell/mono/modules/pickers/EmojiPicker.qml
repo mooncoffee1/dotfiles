@@ -62,7 +62,7 @@ Scope {
     PickerWindow {
         isOpen: root.isOpen
         prompt: "emoji"
-        emptyText: root.entries.length === 0 ? "emoji list missing" : "no match"
+        emptyText: root.entries.length === 0 ? "emoji list unavailable." : "no matches."
         entries: root.entries
         layerNamespace: "mono-emoji"
 
