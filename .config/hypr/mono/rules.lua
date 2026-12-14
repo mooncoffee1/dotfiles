@@ -63,7 +63,7 @@ hl.window_rule({
 --  Add classes here; `hyprctl clients` prints the class of a running window.
 hl.window_rule({
     name  = "float-utils",
-    match = { class = "^(systemsettings|org.kde.kcalc|pavucontrol|nm-connection-editor|blueman-manager|Bluetooth-sendto|nwg-look|qt6ct|qt5ct|org.kde.kdeconnect.app)$" },
+    match = { class = "^(systemsettings|org.kde.kcalc|pavucontrol|nm-connection-editor|blueman-manager|Bluetooth-sendto|nwg-look|org.kde.kdeconnect.app)$" },
 
     float  = true,
     center = true,
