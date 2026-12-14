@@ -68,13 +68,33 @@ Singleton {
 
 
     function poll(): void {
-        //  sysfs and procfs do not emit inotify, so watchChanges would never
-        //  fire: each reading is an explicit re-read.
-        memFile.reload();
-        loadFile.reload();
-        uptimeFile.reload();
-        if (root.tempPath !== "")
-            tempFile.reload();
+        //  sysfs and procfs do not emit inotify, so watchChanges would
+        //  never fire: each reading is an explicit re-read.
+        //
+        //  Re-reading a file means pointing the view at it again.
+        //  reload() does not produce a second reading here - the battery
+        //  draw sat frozen at its startup value for a whole session on
+        //  exactly this call - so the paths are cleared and set back,
+        //  which is a property change nothing can collapse. The
+        //  callLater puts the two assignments in different turns of the
+        //  event loop so they cannot fold into one no-op.
+        root.memPath = "";
+        root.loadPath = "";
+        root.uptimePath = "";
+        root.tempLive = "";
+        Qt.callLater(root.aim);
+    }
+
+    property string memPath: ""
+    property string loadPath: ""
+    property string uptimePath: ""
+    property string tempLive: ""
+
+    function aim(): void {
+        root.memPath = "/proc/meminfo";
+        root.loadPath = "/proc/loadavg";
+        root.uptimePath = "/proc/uptime";
+        root.tempLive = root.tempPath;
     }
 
     Timer {
@@ -103,7 +123,7 @@ Singleton {
             onStreamFinished: {
                 root.tempPath = String(finderOut.text).trim();
                 if (root.active && root.tempPath !== "")
-                    tempFile.reload();
+                    root.aim();
             }
         }
     }
@@ -111,7 +131,7 @@ Singleton {
     FileView {
         id: memFile
 
-        path: "/proc/meminfo"
+        path: root.memPath
         printErrors: false
 
         onLoaded: {
@@ -133,7 +153,7 @@ Singleton {
     FileView {
         id: loadFile
 
-        path: "/proc/loadavg"
+        path: root.loadPath
         printErrors: false
 
         onLoaded: {
@@ -146,7 +166,7 @@ Singleton {
     FileView {
         id: uptimeFile
 
-        path: "/proc/uptime"
+        path: root.uptimePath
         printErrors: false
 
         onLoaded: root.uptimeSec = Math.floor(
@@ -156,7 +176,7 @@ Singleton {
     FileView {
         id: tempFile
 
-        path: root.tempPath
+        path: root.tempLive
         printErrors: false
 
         onLoaded: {

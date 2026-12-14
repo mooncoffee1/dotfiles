@@ -93,15 +93,35 @@ Singleton {
     //  the probe below rather than guessed at every read.
     property bool usePowerNow: false
 
+    //  Re-reading a file means pointing the view at it again.
+    //
+    //  reload() is the obvious way and it does not produce a second
+    //  reading here: the draw stayed at whatever it was when the shell
+    //  started, for the whole session. Clearing the path and setting it
+    //  back is a property change QML cannot collapse or ignore, and a
+    //  FileView loads whatever its path points at. The callLater puts
+    //  the two assignments in different turns of the event loop so they
+    //  cannot be folded into one no-op.
+    property string powerPath: ""
+    property string voltPath: ""
+
     function poll(): void {
         if (root.batPath === "")
             return;
-        if (root.usePowerNow) {
-            powerFile.reload();
-        } else {
-            voltageFile.reload();
-            currentFile.reload();
-        }
+        root.powerPath = "";
+        root.voltPath = "";
+        Qt.callLater(root.aim);
+    }
+
+    function aim(): void {
+        if (root.batPath === "")
+            return;
+        //  Voltage first, so it is already there when the current lands
+        //  and the two have to be multiplied.
+        root.voltPath = root.usePowerNow ? "" : root.batPath + "/voltage_now";
+        root.powerPath = root.usePowerNow
+            ? root.batPath + "/power_now"
+            : root.batPath + "/current_now";
     }
 
     function microOf(s: string): real {
@@ -109,36 +129,34 @@ Singleton {
         return Number.isFinite(v) && v > 0 ? v / 1000000 : -1;
     }
 
-    //  Exactly one of these drives the reading, so one tick is one
-    //  sample. Pushing from every file that happened to load would put
-    //  three readings into a five-reading average and make it lie.
+    //  One view, one reading per tick. Two of them firing would put two
+    //  samples into a five-sample average and make it lie.
     FileView {
         id: powerFile
 
-        path: root.batPath !== "" ? root.batPath + "/power_now" : ""
-        printErrors: false
-
-        onLoaded: root.pushPower(Math.max(0, root.microOf(powerFile.text())))
-    }
-
-    FileView {
-        id: voltageFile
-
-        path: root.batPath !== "" ? root.batPath + "/voltage_now" : ""
-        printErrors: false
-    }
-
-    FileView {
-        id: currentFile
-
-        path: root.batPath !== "" ? root.batPath + "/current_now" : ""
+        path: root.powerPath
         printErrors: false
 
         onLoaded: {
-            const a = root.microOf(currentFile.text());
-            const v = root.microOf(voltageFile.text());
-            root.pushPower(a > 0 && v > 0 ? a * v : 0);
+            const raw = root.microOf(powerFile.text());
+            if (root.usePowerNow) {
+                root.pushPower(Math.max(0, raw));
+                return;
+            }
+            const v = root.microOf(voltFile.text());
+            root.pushPower(raw > 0 && v > 0 ? raw * v : 0);
         }
+
+        //  No onLoadFailed on purpose: a read that failed says nothing
+        //  about the draw, and zeroing it would hand the popup back to
+        //  UPower's slow average. The last good figure stands.
+    }
+
+    FileView {
+        id: voltFile
+
+        path: root.voltPath
+        printErrors: false
     }
 
     //  Read immediately when someone starts watching, rather than showing
