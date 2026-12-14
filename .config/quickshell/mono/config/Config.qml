@@ -32,8 +32,6 @@ Singleton {
     // Optional extra PHONE shortcut (left: app, right: discover).
     readonly property bool kdeConnectShortcut: false
     readonly property int trayIconSize: 12
-    //  Used to run terminal programs from the bar - nmtui and the like.
-    readonly property string terminal: "kitty"
 
     readonly property int trayPadding: 4
     //  The state the tray rests in: true for folded behind the chevron.
@@ -139,9 +137,6 @@ Singleton {
     readonly property int lockSlide: 90
     readonly property int lockSlideMs: 260
 
-    //  ---- settings window ----------------------------------------------
-    //  A real toplevel, so these are a starting size rather than a fixed
-    //  one - Hyprland resizes it like any other window.
     //  ---- notification centre -----------------------------------------
     readonly property int notifCenterWidth: 400
     //  How many notifications to keep in history.

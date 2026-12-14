@@ -61,16 +61,46 @@ Scope {
     property string errorText: ""
     property bool busy: false
 
-    //  True while the face is sliding out, before the session is
-    //  actually released.
+    //  On the way out. The face slides off before the session is actually
+    //  released, because releasing it first means the surface is gone
+    //  mid-animation and you see nothing at all.
     property bool leaving: false
 
-    //  Deliberately two timers, not one. The session is released by
-    //  whichever fires first and setting it twice is harmless - but a
-    //  single timer that somehow never fires would leave you looking at
-    //  a locked screen that has already accepted your password, with no
-    //  way back. The backstop costs nothing and removes that.
+    //  PAM's modules load and its first prompt arrives on start(), and on
+    //  a cold stack that is most of the wait after you press enter. The
+    //  first keystroke opens the transaction instead, so by the time a
+    //  password has been typed the stack is loaded and sitting at the
+    //  prompt, and enter only has to answer it.
+    property bool primed: false
+    property bool waiting: false
+
+    onPasswordChanged: {
+        if (root.password !== "")
+            root.prime();
+    }
+
+    function prime(): void {
+        if (root.primed || root.busy)
+            return;
+        root.primed = pam.start();
+    }
+
+    function activate(): void {
+        if (lock.locked)
+            return;
+        console.warn("session lock: requested");
+        root.password = "";
+        root.errorText = "";
+        root.leaving = false;
+        root.primed = false;
+        root.waiting = false;
+        lock.locked = true;
+        ghostWatchdog.restart();
+    }
+
     function finish(): void {
+        if (root.leaving)
+            return;
         root.leaving = true;
         release.restart();
         backstop.restart();
@@ -81,32 +111,18 @@ Scope {
 
         interval: Config.lockSlideMs + 20
 
-        onTriggered: {
-            lock.locked = false;
-            root.leaving = false;
-        }
+        onTriggered: lock.locked = false
     }
 
+    //  If anything interrupts that - a suspend part way through the
+    //  animation - the session still has to come back. A lock you cannot
+    //  get out of is the worst thing this file could do.
     Timer {
         id: backstop
 
         interval: 1500
 
-        onTriggered: {
-            lock.locked = false;
-            root.leaving = false;
-        }
-    }
-
-    function activate(): void {
-        if (lock.locked)
-            return;
-        console.warn("session lock: requested");
-        root.password = "";
-        root.errorText = "";
-        root.leaving = false;
-        lock.locked = true;
-        ghostWatchdog.restart();
+        onTriggered: lock.locked = false
     }
 
     function submit(): void {
@@ -114,7 +130,21 @@ Scope {
             return;
         root.errorText = "";
         root.busy = true;
-        if (!pam.start()) {
+
+        //  Already sitting at the prompt: answer it.
+        if (root.waiting) {
+            root.waiting = false;
+            pam.respond(root.password);
+            return;
+        }
+
+        //  Started but the prompt has not arrived yet. onPamMessage
+        //  answers it the moment it does, because busy is set now.
+        if (root.primed)
+            return;
+
+        root.primed = pam.start();
+        if (!root.primed) {
             root.busy = false;
             root.errorText = "Could not start authentication";
         }
@@ -126,15 +156,22 @@ Scope {
         config: Config.pamConfig
 
         onPamMessage: {
-            if (pam.responseRequired)
-                pam.respond(root.password);
-            else if (pam.messageIsError)
+            if (pam.responseRequired) {
+                //  Before enter, the prompt waits. After it, answer at once.
+                if (root.busy)
+                    pam.respond(root.password);
+                else
+                    root.waiting = true;
+            } else if (pam.messageIsError) {
                 root.errorText = pam.message;
+            }
         }
 
         onCompleted: result => {
             root.busy = false;
             root.password = "";
+            root.primed = false;
+            root.waiting = false;
 
             if (result === PamResult.Success) {
                 root.errorText = "";
@@ -152,6 +189,8 @@ Scope {
 
         onError: err => {
             root.busy = false;
+            root.primed = false;
+            root.waiting = false;
             root.errorText = "Authentication unavailable";
         }
     }
@@ -161,11 +200,49 @@ Scope {
         id: lock
 
         WlSessionLockSurface {
+            id: surface
+
             color: Theme.bg
+
+            //  The cover is opaque from the first frame and stays that
+            //  way. Animating the thing that hides your desktop means
+            //  your desktop is visible while it animates, which is not a
+            //  trade a lockscreen gets to make - so only the face moves.
+            property bool settled: false
 
             LockFace {
                 anchors.fill: parent
                 controller: root
+
+                opacity: surface.settled && !root.leaving ? 1 : 0
+
+                transform: Translate {
+                    y: surface.settled && !root.leaving ? 0
+                        : root.leaving ? Config.lockSlide : -Config.lockSlide
+
+                    Behavior on y {
+                        NumberAnimation {
+                            duration: Config.lockSlideMs
+                            easing.type: Easing.OutCubic
+                        }
+                    }
+                }
+
+                Behavior on opacity {
+                    NumberAnimation {
+                        duration: Config.lockSlideMs
+                    }
+                }
+            }
+
+            //  One frame late, so the first value drawn is the one off
+            //  its mark rather than the animation being over before
+            //  anything reaches the screen.
+            Timer {
+                interval: 16
+                running: true
+
+                onTriggered: surface.settled = true
             }
         }
     }

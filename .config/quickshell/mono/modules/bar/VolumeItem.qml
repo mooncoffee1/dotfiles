@@ -4,7 +4,6 @@
 //  the detail - no panel, nothing to click inside.
 
 import QtQuick
-import Quickshell
 import Quickshell.Services.Pipewire
 import qs.config
 import qs.components
@@ -14,7 +13,7 @@ BarItem {
     id: root
 
     onClicked: Audio.toggleMute()
-    onRightClicked: Quickshell.execDetached(["pavucontrol"])
+    onRightClicked: Centre.show("output")
     onScrolled: delta => Audio.addVolume(delta > 0 ? 0.02 : -0.02)
 
     MonoText {
@@ -64,7 +63,7 @@ BarItem {
             }
 
             MonoText {
-                text: "click mute  ·  right pavucontrol  ·  scroll level"
+                text: "click mute  ·  right mixer  ·  scroll level"
                 color: Theme.fgFaint
                 font.pixelSize: Config.fontSmall
             }

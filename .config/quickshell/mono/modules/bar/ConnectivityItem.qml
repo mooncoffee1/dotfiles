@@ -4,8 +4,6 @@
 //  Hover for the detail - no panel, nothing to click inside.
 
 import QtQuick
-import Quickshell
-import Quickshell.Io
 import Quickshell.Networking
 import Quickshell.Bluetooth
 import qs.config
@@ -73,26 +71,10 @@ BarItem {
     readonly property var btDevices: Array.from(Bluetooth.devices?.values ?? [])
         .filter(d => d?.connected)
 
-    //  execDetached fails silently when the binary is missing, so the hints
-    //  below say what is missing rather than the click doing nothing.
-    property bool hasBlueman: false
-
-    Process {
-        running: true
-        command: ["sh", "-c", "command -v blueman-manager >/dev/null && echo bm; true"]
-
-        stdout: StdioCollector {
-            id: toolsOut
-
-            onStreamFinished: root.hasBlueman = String(toolsOut.text).indexOf("bm") >= 0
-        }
-    }
-
-    onClicked: Quickshell.execDetached([Config.terminal, "-e", "nmtui"])
-    onRightClicked: {
-        if (root.hasBlueman)
-            Quickshell.execDetached(["blueman-manager"]);
-    }
+    //  Both go to the centre with the right list already up, so the
+    //  thing you clicked for is the thing in front of you.
+    onClicked: Centre.show("wifi")
+    onRightClicked: Centre.show("bluetooth")
 
     MonoText {
         text: root.connected ? "NET" : root.wifiOn || root.btOn ? "NET~" : "NET-"
@@ -203,9 +185,7 @@ BarItem {
             Rectangle { width: parent.width; height: 1; color: Theme.border }
 
             MonoText {
-                text: root.hasBlueman
-                    ? "click nmtui  ·  right bluetooth"
-                    : "click nmtui  ·  right needs blueman"
+                text: "click networks  ·  right bluetooth"
                 color: Theme.fgFaint
                 font.pixelSize: Config.fontSmall
             }

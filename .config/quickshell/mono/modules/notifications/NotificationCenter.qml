@@ -22,7 +22,6 @@ import Quickshell.Io
 import Quickshell.Wayland
 import Quickshell.Hyprland
 import Quickshell.Services.Mpris
-import Quickshell.Services.Pipewire
 import Quickshell.Networking
 import Quickshell.Bluetooth
 import qs.config
@@ -61,12 +60,30 @@ Scope {
     }
 
     function close(): void {
-        //  Both panels scan while they are up, so they are shut
-        //  explicitly rather than just hidden with the window.
+        //  All three cards hold something while they are up - a scan, a
+        //  pipewire binding - so they are shut explicitly rather than
+        //  just hidden along with the window.
         netPanel.close();
         btPanel.close();
+        audioPanel.close();
         root.isOpen = false;
         grab.active = false;
+    }
+
+    //  A bar item can ask for the centre with a particular card already
+    //  open, so one click lands where you were going.
+    Connections {
+        target: Centre
+
+        function onRequested(card: string) {
+            root.open();
+            if (card === "wifi")
+                netPanel.open();
+            else if (card === "bluetooth")
+                btPanel.open();
+            else if (card === "output" || card === "input")
+                audioPanel.open(card);
+        }
     }
 
     HyprlandFocusGrab {
@@ -110,6 +127,8 @@ Scope {
                     netPanel.close();
                 else if (btPanel.shown)
                     btPanel.close();
+                else if (audioPanel.shown)
+                    audioPanel.close();
                 else
                     root.close();
             }
@@ -135,6 +154,13 @@ Scope {
                 target: btPanel
                 function onShownChanged() {
                     if (!btPanel.shown && root.isOpen) keyTarget.forceActiveFocus();
+                }
+            }
+
+            Connections {
+                target: audioPanel
+                function onShownChanged() {
+                    if (!audioPanel.shown && root.isOpen) keyTarget.forceActiveFocus();
                 }
             }
 
@@ -407,14 +433,14 @@ Scope {
 
                 CentreTile {
                     width: (fixedTop.width - 8) / 2
-                    caption: "microphone"
-                    state_: Audio.micMuted ? "muted" : Audio.micPercent + "%"
-                    on: !Audio.micMuted && Audio.micReady
-                    warn: Audio.micMuted
-                    hint: "click mute · right device"
+                    caption: "sound"
+                    state_: Audio.muted ? "muted" : Audio.percent + "%"
+                    on: !Audio.muted && Audio.ready
+                    warn: Audio.muted
+                    hint: "click mute · right mixer"
 
-                    onClicked: Audio.toggleMicMute()
-                    onRightClicked: centre.pickDevice(false)
+                    onClicked: Audio.toggleMute()
+                    onRightClicked: audioPanel.open("output")
                 }
             }
         }
@@ -624,6 +650,12 @@ Scope {
             anchors.fill: parent
         }
 
+        CentreAudio {
+            id: audioPanel
+
+            anchors.fill: parent
+        }
+
         CentreBluetooth {
             id: btPanel
 
@@ -636,18 +668,12 @@ Scope {
             anchors.fill: parent
 
             onChosen: value => {
-                if (centre.pickMode === "caffeine") {
-                    if (value < 0)
-                        Caffeine.release();
-                    else if (value === 0)
-                        Caffeine.hold();
-                    else
-                        Caffeine.holdFor(value);
-                } else if (centre.pickMode === "sink") {
-                    Pipewire.preferredDefaultAudioSink = value;
-                } else {
-                    Pipewire.preferredDefaultAudioSource = value;
-                }
+                if (value < 0)
+                    Caffeine.release();
+                else if (value === 0)
+                    Caffeine.hold();
+                else
+                    Caffeine.holdFor(value);
             }
         }
     }
@@ -756,10 +782,6 @@ Scope {
         readonly property int btDevices: Array.from(Bluetooth.devices?.values ?? [])
             .filter(d => d?.connected).length
 
-        //  The chooser is one overlay used by three callers, so it has
-        //  to be told what the answer means.
-        property string pickMode: "sink"
-
         function toggleWifi(): void {
             try {
                 Networking.wifiEnabled = !Networking.wifiEnabled;
@@ -776,22 +798,7 @@ Scope {
             }
         }
 
-        //  Every node is tracked before being classified: properties are
-        //  empty until a node is bound, so filtering on media.class to
-        //  decide what to track matches nothing.
-        readonly property var allNodes: Pipewire.nodes?.values ?? []
-
-        function devicesOf(wanted: string): var {
-            const out = [];
-            for (let i = 0; i < centre.allNodes.length; i++) {
-                if (String(centre.allNodes[i]?.properties?.["media.class"] ?? "") === wanted)
-                    out.push(centre.allNodes[i]);
-            }
-            return out;
-        }
-
         function pickCaffeine(): void {
-            centre.pickMode = "caffeine";
             chooser.title = "keep awake for";
             chooser.items = [
                 { "label": "30 minutes", "detail": "", "current": false, "value": 30 },
@@ -805,24 +812,6 @@ Scope {
             chooser.open();
         }
 
-        function pickDevice(output: bool): void {
-            centre.pickMode = output ? "sink" : "source";
-            const list = centre.devicesOf(output ? "Audio/Sink" : "Audio/Source");
-            const chosen = output ? Pipewire.defaultAudioSink : Pipewire.defaultAudioSource;
-            const out = [];
-            for (let i = 0; i < list.length; i++) {
-                const d = String(list[i]?.description ?? "").trim();
-                out.push({
-                    "label": d !== "" ? d : String(list[i]?.name ?? "unknown"),
-                    "detail": list[i] === chosen ? "in use" : "",
-                    "current": list[i] === chosen,
-                    "value": list[i]
-                });
-            }
-            chooser.title = output ? "output device" : "input device";
-            chooser.items = out;
-            chooser.open();
-        }
     }
 
     SystemClock {
@@ -830,12 +819,6 @@ Scope {
 
         enabled: root.isOpen
         precision: SystemClock.Minutes
-    }
-
-    //  Bound while the panel is open so the pickers have names to show,
-    //  and dropped with it.
-    PwObjectTracker {
-        objects: root.isOpen ? centre.allNodes : []
     }
 
     //  MPRIS never pushes position - reading it gives the current value,
