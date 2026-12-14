@@ -1,16 +1,20 @@
 //  mono :: control centre / wifi
 //
-//  Opens over the centre when you click the network tile.
+//  Built the way the device picker is built, because it is the same kind
+//  of thing: a card over the centre, type to narrow, up and down to
+//  move, enter to take it, escape to leave. The field holds focus the
+//  whole time it is up - that is what makes escape work here rather than
+//  closing the centre underneath it.
 //
-//  Scanning is the entire cost of this panel, and it is tied to the
-//  panel being up: closing it sets scannerEnabled false, so a shell
-//  sitting idle is never waking the radio to refresh a list nobody is
-//  looking at.
+//  Scanning is the entire cost of this card and it is tied to the card
+//  being up. Closing it sets scannerEnabled false, so an idle shell is
+//  never waking the radio to refresh a list nobody is reading.
 //
 //  Quickshell ships no NetworkManager secret agent, so a secured network
 //  that is not already saved cannot be joined by letting NM prompt for
-//  the key - nothing would answer the prompt. connectWithPsk() hands it
-//  over directly, which is the way round that.
+//  the key - nothing would answer. connectWithPsk() hands it over
+//  directly, which is the way round that. The same field asks for it:
+//  it switches to a masked one rather than opening a second card.
 //
 //  Every call goes through call(), which checks the method is really
 //  there. These arrived in the API one release at a time, and a build
@@ -27,19 +31,21 @@ Item {
 
     property bool shown: false
 
-    visible: panel.shown
-
-    readonly property var devices: Array.from(Networking.devices?.values ?? [])
-    readonly property var wifi: panel.devices.find(d => d.type === DeviceType.Wifi) || null
-    readonly property var wired: panel.devices.find(d => d.type === DeviceType.Wired) || null
-    readonly property bool wifiOn: Networking.wifiEnabled && Networking.wifiHardwareEnabled
-    readonly property bool scanning: panel.wifi?.scannerEnabled ?? false
+    property string filter: ""
+    property int index: 0
+    property string note: ""
 
     //  The network the key is being typed for, and whether this replaces
     //  one already saved.
     property var asking: null
     property bool replacing: false
-    property string note: ""
+
+    visible: panel.shown
+    z: 10
+
+    readonly property var devices: Array.from(Networking.devices?.values ?? [])
+    readonly property var wifi: panel.devices.find(d => d.type === DeviceType.Wifi) || null
+    readonly property bool wifiOn: Networking.wifiEnabled && Networking.wifiHardwareEnabled
 
     readonly property var networks: {
         const all = Array.from(panel.wifi?.networks?.values ?? []);
@@ -50,9 +56,19 @@ Item {
         });
     }
 
+    readonly property var shownNetworks: {
+        const needle = panel.filter.toLowerCase().trim();
+        if (needle === "" || panel.asking !== null)
+            return panel.networks;
+        return panel.networks.filter(n =>
+            String(n?.name ?? "").toLowerCase().indexOf(needle) >= 0);
+    }
+
     function open(): void {
         panel.note = "";
         panel.asking = null;
+        panel.filter = "";
+        panel.index = 0;
         panel.shown = true;
     }
 
@@ -64,6 +80,7 @@ Item {
 
     onShownChanged: panel.setScanner(panel.shown)
     onWifiChanged: panel.setScanner(panel.shown)
+    onFilterChanged: panel.index = 0
     Component.onDestruction: panel.setScanner(false)
 
     function setScanner(on: bool): void {
@@ -103,6 +120,20 @@ Item {
         return (n?.known ?? false) ? "saved" : "";
     }
 
+    function move(delta: int): void {
+        const n = panel.shownNetworks.length;
+        if (n === 0)
+            return;
+        panel.index = (panel.index + delta + n) % n;
+    }
+
+    function take(): void {
+        const list = panel.shownNetworks;
+        if (panel.index < 0 || panel.index >= list.length)
+            return;
+        panel.activate(list[panel.index]);
+    }
+
     function activate(n): void {
         panel.note = "";
         if (n?.connected) {
@@ -120,8 +151,8 @@ Item {
         panel.note = "";
         panel.replacing = replacing;
         panel.asking = n;
-        key.text = "";
-        key.forceActiveFocus();
+        field.text = "";
+        field.forceActiveFocus();
     }
 
     function forget(n): void {
@@ -142,28 +173,16 @@ Item {
         //  NetworkManager keeps using what it has and never asks.
         if (panel.replacing)
             panel.call(n, "forget");
-        n.connectWithPsk(key.text);
+        n.connectWithPsk(field.text);
         panel.asking = null;
         panel.replacing = false;
-        key.text = "";
+        field.text = "";
     }
 
-    function toggleWifi(): void {
-        try {
-            Networking.wifiEnabled = !Networking.wifiEnabled;
-            panel.note = "";
-        } catch (e) {
-            panel.note = "the radio cannot be switched from here on this build";
-        }
-    }
-
-    //  Dimmed, with the centre still visible past the edges: this is
-    //  something opened on top of the panel rather than a place you
-    //  navigated to. Clicking the dim part backs out, as does escape and
-    //  the button in the corner.
     Rectangle {
         anchors.fill: parent
-        color: Qt.rgba(0, 0, 0, 0.6)
+        color: Theme.bg
+        opacity: 0.9
 
         MouseArea {
             anchors.fill: parent
@@ -174,277 +193,286 @@ Item {
     Rectangle {
         id: card
 
-        anchors.fill: parent
-        anchors.leftMargin: 12
-        anchors.rightMargin: 12
-        anchors.topMargin: 56
-        anchors.bottomMargin: 56
+        anchors.centerIn: parent
+        width: Math.min(parent.width - 32, 520)
+        height: Math.min(parent.height - 48,
+            44 + 1 + 40 + 1 + Math.max(1, panel.shownNetworks.length) * 32 + 2
+                + (panel.note !== "" ? 25 : 0))
         color: Theme.bg
         border.width: 1
-        border.color: Theme.borderActive
-
-        //  Stops a click inside the card reaching the dim part behind it.
-        MouseArea {
-            anchors.fill: parent
-        }
-    }
-
-    //  ---- head --------------------------------------------------------
-    Item {
-        id: head
-
-        anchors.top: card.top
-        anchors.left: card.left
-        anchors.right: card.right
-        anchors.leftMargin: 16
-        anchors.rightMargin: 20
-        height: 46
-
-        MonoText {
-            anchors.left: parent.left
-            anchors.verticalCenter: parent.verticalCenter
-            text: "wifi"
-            color: Theme.fgDim
-            font.pixelSize: Config.fontSmall
-            font.letterSpacing: 1
-        }
-
-        Row {
-            anchors.right: parent.right
-            anchors.verticalCenter: parent.verticalCenter
-            spacing: 6
-
-            Action {
-                label: panel.wifiOn ? "on" : "off"
-                lit: panel.wifiOn
-                onActivated: panel.toggleWifi()
-            }
-
-            Action {
-                label: "back"
-                onActivated: panel.close()
-            }
-        }
-    }
-
-    Rectangle {
-        id: headRule
-
-        anchors.top: head.bottom
-        anchors.left: card.left
-        anchors.right: card.right
-        height: 1
-        color: Theme.border
-    }
-
-    //  ---- the list ------------------------------------------------------
-    Flickable {
-        id: list
-
-        anchors.top: headRule.bottom
-        anchors.topMargin: 10
-        anchors.bottom: foot.top
-        anchors.bottomMargin: 10
-        anchors.left: card.left
-        anchors.leftMargin: 16
-        anchors.right: card.right
-        anchors.rightMargin: 20
-
-        contentHeight: rows.implicitHeight
-        boundsBehavior: Flickable.StopAtBounds
-        clip: true
-
-        Column {
-            id: rows
-
-            width: list.width
-            spacing: 0
-
-            MonoText {
-                text: panel.wifiOn ? (panel.networks.length === 0
-                        ? "looking for networks" : "")
-                    : "the radio is off"
-                color: Theme.fgFaint
-                font.pixelSize: Config.fontSmall
-                visible: text !== ""
-            }
-
-            Repeater {
-                model: panel.networks
-
-                Item {
-                    id: row
-
-                    required property var modelData
-
-                    readonly property bool here: row.modelData?.connected ?? false
-                    readonly property bool known: row.modelData?.known ?? false
-
-                    width: rows.width
-                    height: 32
-
-                    Rectangle {
-                        anchors.fill: parent
-                        color: touch.containsMouse ? Theme.surface : "transparent"
-                    }
-
-                    MonoText {
-                        id: ssid
-
-                        anchors.left: parent.left
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: parent.width - 140
-                        elide: Text.ElideRight
-                        text: String(row.modelData?.name ?? "")
-                            + (panel.isOpenNetwork(row.modelData) ? "" : " #")
-                        color: row.here ? Theme.fg : Theme.fgDim
-                    }
-
-                    MonoText {
-                        id: mark
-
-                        anchors.right: bars.left
-                        anchors.rightMargin: 8
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: panel.stateOf(row.modelData)
-                        color: row.here ? Theme.good : Theme.fgFaint
-                        font.pixelSize: Config.fontSmall
-                    }
-
-                    SegmentMeter {
-                        id: bars
-
-                        anchors.right: parent.right
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: 56
-                        value: panel.strengthOf(row.modelData)
-                        fill: row.here ? Theme.fg : Theme.fgDim
-                    }
-
-                    Rectangle {
-                        anchors.bottom: parent.bottom
-                        width: parent.width
-                        height: 1
-                        color: Theme.border
-                    }
-
-                    MouseArea {
-                        id: touch
-
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        acceptedButtons: Qt.LeftButton | Qt.RightButton
-
-                        //  Left does the obvious thing for the state the
-                        //  network is in. Right forgets a saved one, which
-                        //  is the only other thing worth a gesture.
-                        onClicked: mouse => {
-                            if (mouse.button === Qt.RightButton) {
-                                if (row.known)
-                                    panel.forget(row.modelData);
-                                return;
-                            }
-                            panel.activate(row.modelData);
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    ScrollRail {
-        anchors.right: card.right
-        anchors.rightMargin: 4
-        anchors.top: list.top
-        anchors.bottom: list.bottom
-        target: list
-    }
-
-    //  ---- the key, and anything that went wrong ---------------------------
-    Column {
-        id: foot
-
-        anchors.bottom: card.bottom
-        anchors.bottomMargin: 14
-        anchors.left: card.left
-        anchors.leftMargin: 16
-        anchors.right: card.right
-        anchors.rightMargin: 20
-        spacing: 6
-
-        Rectangle {
-            width: parent.width
-            height: 1
-            color: Theme.border
-            visible: panel.asking !== null || panel.note !== ""
-        }
-
-        MonoText {
-            width: parent.width
-            wrapMode: Text.Wrap
-            text: panel.note
-            color: Theme.bad
-            font.pixelSize: Config.fontSmall
-            visible: panel.note !== ""
-        }
-
-        MonoText {
-            width: parent.width
-            elide: Text.ElideRight
-            text: panel.replacing
-                ? "new key for " + String(panel.asking?.name ?? "")
-                : "key for " + String(panel.asking?.name ?? "")
-            color: Theme.fgDim
-            font.pixelSize: Config.fontSmall
-            visible: panel.asking !== null
-        }
+        border.color: Theme.border
 
         Item {
-            width: parent.width
-            height: 26
-            visible: panel.asking !== null
+            id: head
 
-            Rectangle {
-                anchors.fill: parent
-                color: "transparent"
-                border.width: 1
-                border.color: key.activeFocus ? Theme.borderActive : Theme.border
+            anchors.top: parent.top
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.margins: 1
+            height: 42
+
+            MonoText {
+                x: 15
+                anchors.verticalCenter: parent.verticalCenter
+                text: "wifi"
+                color: Theme.fgDim
+                font.letterSpacing: 1
+            }
+
+            MonoText {
+                anchors.right: parent.right
+                anchors.rightMargin: 15
+                anchors.verticalCenter: parent.verticalCenter
+                text: panel.wifiOn ? panel.shownNetworks.length + " of " + panel.networks.length
+                    : "radio off"
+                color: Theme.fgFaint
+                font.pixelSize: Config.fontSmall
+            }
+        }
+
+        Rectangle {
+            id: headLine
+
+            anchors.top: head.bottom
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.leftMargin: 1
+            anchors.rightMargin: 1
+            height: 1
+            color: Theme.border
+        }
+
+        //  ---- one field, two jobs -------------------------------------
+        Item {
+            id: searchRow
+
+            anchors.top: headLine.bottom
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.leftMargin: 1
+            anchors.rightMargin: 1
+            height: 38
+
+            MonoText {
+                id: caret
+
+                x: 15
+                anchors.verticalCenter: parent.verticalCenter
+                text: panel.asking !== null ? "#" : ">"
+                color: Theme.fgFaint
+                font.family: Config.fontMono
+                font.letterSpacing: 0
             }
 
             TextInput {
-                id: key
+                id: field
 
-                anchors.fill: parent
-                anchors.leftMargin: 8
-                anchors.rightMargin: 8
-                verticalAlignment: TextInput.AlignVCenter
-                echoMode: TextInput.Password
-                passwordCharacter: "*"
-                passwordMaskDelay: 0
+                anchors.left: caret.right
+                anchors.leftMargin: 10
+                anchors.right: parent.right
+                anchors.rightMargin: 15
+                anchors.verticalCenter: parent.verticalCenter
                 color: Theme.fg
                 font.family: Config.fontFamily
                 font.pixelSize: Config.fontSize
                 selectByMouse: true
                 clip: true
 
-                onAccepted: panel.submit()
-                Keys.onEscapePressed: panel.asking = null
+                //  Masked while it is asking for a key, plain while it is
+                //  narrowing the list.
+                echoMode: panel.asking !== null ? TextInput.Password : TextInput.Normal
+                passwordCharacter: "*"
+                passwordMaskDelay: 0
+
+                onTextChanged: {
+                    if (panel.asking === null)
+                        panel.filter = field.text;
+                }
+
+                Keys.onEscapePressed: {
+                    if (panel.asking !== null) {
+                        panel.asking = null;
+                        field.text = "";
+                    } else {
+                        panel.close();
+                    }
+                }
+
+                Keys.onUpPressed: panel.move(-1)
+                Keys.onDownPressed: panel.move(1)
+                Keys.onReturnPressed: panel.asking !== null ? panel.submit() : panel.take()
+                Keys.onEnterPressed: panel.asking !== null ? panel.submit() : panel.take()
+
+                Connections {
+                    target: panel
+
+                    function onShownChanged() {
+                        if (panel.shown) {
+                            field.text = "";
+                            field.forceActiveFocus();
+                        }
+                    }
+                }
+
+                MonoText {
+                    anchors.left: parent.left
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: panel.asking !== null
+                        ? (panel.replacing ? "new key for " : "key for ")
+                            + String(panel.asking?.name ?? "")
+                        : "type to narrow  ·  right-click a row to forget it"
+                    color: Theme.fgFaint
+                    font.pixelSize: Config.fontSmall
+                    visible: field.text === ""
+                }
             }
         }
 
-        Row {
-            spacing: 6
-            visible: panel.asking !== null
+        Rectangle {
+            id: searchLine
 
-            Action {
-                label: "join"
-                dim: key.text.length === 0
-                onActivated: panel.submit()
+            anchors.top: searchRow.bottom
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.leftMargin: 1
+            anchors.rightMargin: 1
+            height: 1
+            color: Theme.border
+        }
+
+        //  ---- the list ------------------------------------------------
+        ListView {
+            id: list
+
+            anchors.top: searchLine.bottom
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.bottom: foot.top
+            anchors.margins: 1
+            clip: true
+            model: panel.shownNetworks
+            currentIndex: panel.index
+            highlightMoveDuration: 0
+            boundsBehavior: Flickable.StopAtBounds
+
+            onCurrentIndexChanged: list.positionViewAtIndex(list.currentIndex, ListView.Contain)
+
+            delegate: Rectangle {
+                id: row
+
+                required property var modelData
+                required property int index
+
+                readonly property bool here: row.modelData?.connected ?? false
+                readonly property bool known: row.modelData?.known ?? false
+
+                width: list.width
+                height: 32
+                color: row.index === panel.index || pick.containsMouse
+                    ? Theme.surface : "transparent"
+
+                MonoText {
+                    id: tick
+
+                    x: 14
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: row.here ? ">" : " "
+                    color: Theme.fg
+                    font.family: Config.fontMono
+                    font.letterSpacing: 0
+                }
+
+                MonoText {
+                    anchors.left: tick.right
+                    anchors.leftMargin: 10
+                    anchors.right: mark.left
+                    anchors.rightMargin: 10
+                    anchors.verticalCenter: parent.verticalCenter
+                    elide: Text.ElideRight
+                    text: String(row.modelData?.name ?? "")
+                        + (panel.isOpenNetwork(row.modelData) ? "" : "  #")
+                    color: row.here ? Theme.fg : Theme.fgDim
+                }
+
+                MonoText {
+                    id: mark
+
+                    anchors.right: bars.left
+                    anchors.rightMargin: 10
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: panel.stateOf(row.modelData)
+                    color: row.here ? Theme.good : Theme.fgFaint
+                    font.pixelSize: Config.fontSmall
+                }
+
+                SegmentMeter {
+                    id: bars
+
+                    anchors.right: parent.right
+                    anchors.rightMargin: 14
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 56
+                    value: panel.strengthOf(row.modelData)
+                    fill: row.here ? Theme.fg : Theme.fgDim
+                }
+
+                MouseArea {
+                    id: pick
+
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    acceptedButtons: Qt.LeftButton | Qt.RightButton
+
+                    onClicked: mouse => {
+                        panel.index = row.index;
+                        if (mouse.button === Qt.RightButton) {
+                            if (row.known)
+                                panel.forget(row.modelData);
+                            return;
+                        }
+                        panel.take();
+                    }
+                }
+            }
+        }
+
+        MonoText {
+            anchors.centerIn: list
+            text: panel.wifiOn ? "looking for networks" : "the radio is off"
+            color: Theme.fgFaint
+            font.pixelSize: Config.fontSmall
+            visible: panel.shownNetworks.length === 0
+        }
+
+        //  ---- anything that went wrong ---------------------------------
+        Item {
+            id: foot
+
+            anchors.bottom: parent.bottom
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.margins: 1
+            height: panel.note !== "" ? 25 : 0
+            visible: panel.note !== ""
+
+            Rectangle {
+                anchors.top: parent.top
+                anchors.left: parent.left
+                anchors.right: parent.right
+                height: 1
+                color: Theme.border
             }
 
-            Action {
-                label: "cancel"
-                onActivated: panel.asking = null
+            MonoText {
+                anchors.left: parent.left
+                anchors.leftMargin: 15
+                anchors.right: parent.right
+                anchors.rightMargin: 15
+                anchors.verticalCenter: parent.verticalCenter
+                elide: Text.ElideRight
+                text: panel.note
+                color: Theme.bad
+                font.pixelSize: Config.fontSmall
             }
         }
     }

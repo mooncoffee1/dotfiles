@@ -120,6 +120,30 @@ Scope {
                     if (root.isOpen) keyTarget.forceActiveFocus();
                 }
             }
+
+            //  Each card takes the keyboard while it is up. Handing it
+            //  back on the way out is what makes escape close the centre
+            //  afterwards instead of going nowhere.
+            Connections {
+                target: netPanel
+                function onShownChanged() {
+                    if (!netPanel.shown && root.isOpen) keyTarget.forceActiveFocus();
+                }
+            }
+
+            Connections {
+                target: btPanel
+                function onShownChanged() {
+                    if (!btPanel.shown && root.isOpen) keyTarget.forceActiveFocus();
+                }
+            }
+
+            Connections {
+                target: chooser
+                function onVisibleChanged() {
+                    if (!chooser.visible && root.isOpen) keyTarget.forceActiveFocus();
+                }
+            }
         }
 
         Rectangle {
