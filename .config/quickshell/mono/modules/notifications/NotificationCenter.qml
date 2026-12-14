@@ -352,10 +352,10 @@ Scope {
                     caption: "network"
                     state_: centre.ssid !== "" ? centre.ssid : "on"
                     on: centre.wifiOn
-                    hint: "click networks · right radio"
+                    hint: "click on/off · right networks"
 
-                    onClicked: netPanel.open()
-                    onRightClicked: centre.toggleWifi()
+                    onClicked: centre.toggleWifi()
+                    onRightClicked: netPanel.open()
                 }
 
                 CentreTile {
@@ -363,10 +363,10 @@ Scope {
                     caption: "bluetooth"
                     state_: centre.btDevices + " linked"
                     on: centre.btOn
-                    hint: "click devices · right radio"
+                    hint: "click on/off · right devices"
 
-                    onClicked: btPanel.open()
-                    onRightClicked: centre.toggleBt()
+                    onClicked: centre.toggleBt()
+                    onRightClicked: btPanel.open()
                 }
 
                 CentreTile {

@@ -22,13 +22,12 @@ import Quickshell.Networking
 import qs.config
 import qs.components
 
-Rectangle {
+Item {
     id: panel
 
     property bool shown: false
 
     visible: panel.shown
-    color: Theme.bg
 
     readonly property var devices: Array.from(Networking.devices?.values ?? [])
     readonly property var wifi: panel.devices.find(d => d.type === DeviceType.Wifi) || null
@@ -158,13 +157,45 @@ Rectangle {
         }
     }
 
+    //  Dimmed, with the centre still visible past the edges: this is
+    //  something opened on top of the panel rather than a place you
+    //  navigated to. Clicking the dim part backs out, as does escape and
+    //  the button in the corner.
+    Rectangle {
+        anchors.fill: parent
+        color: Qt.rgba(0, 0, 0, 0.6)
+
+        MouseArea {
+            anchors.fill: parent
+            onClicked: panel.close()
+        }
+    }
+
+    Rectangle {
+        id: card
+
+        anchors.fill: parent
+        anchors.leftMargin: 12
+        anchors.rightMargin: 12
+        anchors.topMargin: 56
+        anchors.bottomMargin: 56
+        color: Theme.bg
+        border.width: 1
+        border.color: Theme.borderActive
+
+        //  Stops a click inside the card reaching the dim part behind it.
+        MouseArea {
+            anchors.fill: parent
+        }
+    }
+
     //  ---- head --------------------------------------------------------
     Item {
         id: head
 
-        anchors.top: parent.top
-        anchors.left: parent.left
-        anchors.right: parent.right
+        anchors.top: card.top
+        anchors.left: card.left
+        anchors.right: card.right
         anchors.leftMargin: 16
         anchors.rightMargin: 20
         height: 46
@@ -200,8 +231,8 @@ Rectangle {
         id: headRule
 
         anchors.top: head.bottom
-        anchors.left: parent.left
-        anchors.right: parent.right
+        anchors.left: card.left
+        anchors.right: card.right
         height: 1
         color: Theme.border
     }
@@ -214,9 +245,9 @@ Rectangle {
         anchors.topMargin: 10
         anchors.bottom: foot.top
         anchors.bottomMargin: 10
-        anchors.left: parent.left
+        anchors.left: card.left
         anchors.leftMargin: 16
-        anchors.right: parent.right
+        anchors.right: card.right
         anchors.rightMargin: 20
 
         contentHeight: rows.implicitHeight
@@ -322,7 +353,7 @@ Rectangle {
     }
 
     ScrollRail {
-        anchors.right: parent.right
+        anchors.right: card.right
         anchors.rightMargin: 4
         anchors.top: list.top
         anchors.bottom: list.bottom
@@ -333,11 +364,11 @@ Rectangle {
     Column {
         id: foot
 
-        anchors.bottom: parent.bottom
+        anchors.bottom: card.bottom
         anchors.bottomMargin: 14
-        anchors.left: parent.left
+        anchors.left: card.left
         anchors.leftMargin: 16
-        anchors.right: parent.right
+        anchors.right: card.right
         anchors.rightMargin: 20
         spacing: 6
 

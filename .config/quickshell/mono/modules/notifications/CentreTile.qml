@@ -18,9 +18,10 @@ Rectangle {
     property bool on: false
     property bool warn: false
 
-    //  What "on" looks like for this tile. White is the shell's word for
-    //  active - the same white the dnd button uses - but a tile that
-    //  means something while it is on can say so in a colour.
+    //  What the tile fills with when it is on. White is the shell's
+    //  word for active - the workspace chip and the dnd button both use
+    //  it - but a tile that means something while it is on can fill
+    //  with a colour of its own instead.
     property color tone: Theme.fg
 
     signal clicked
@@ -33,13 +34,16 @@ Rectangle {
 
     implicitHeight: 46
     height: implicitHeight
-    color: press.containsMouse ? Theme.surface : "transparent"
-    border.width: 1
 
-    //  An off tile is quiet: faint caption, dim border, ---- for a
-    //  reading. An on tile takes its tone, so the two sort at a glance
-    //  without reading any of them. A muted input overrides both,
-    //  because that one is worth noticing.
+    //  On is drawn the way this shell draws active everywhere else - the
+    //  workspace chip, the dnd button - filled, with the text knocked
+    //  out of it. Off is quiet: no fill, a faint caption and ---- for a
+    //  reading. A muted input overrides the border either way, because
+    //  that one is worth noticing.
+    color: tile.on ? tile.tone
+        : press.containsMouse ? Theme.surface : "transparent"
+    opacity: tile.on && press.containsMouse ? 0.85 : 1
+    border.width: 1
     border.color: tile.warn && Config.meterColorCoded ? Theme.bad
         : tile.on ? tile.tone
         : press.containsMouse ? Theme.borderActive : Theme.border
@@ -54,7 +58,7 @@ Rectangle {
             width: parent.width
             elide: Text.ElideRight
             text: tile.caption
-            color: tile.on ? tile.tone : Theme.fgFaint
+            color: tile.on ? Theme.bg : Theme.fgFaint
             font.pixelSize: Config.fontSmall
             font.letterSpacing: 1
         }
@@ -63,7 +67,9 @@ Rectangle {
             width: parent.width
             elide: Text.ElideRight
             text: press.containsMouse && tile.hint !== "" ? tile.hint : tile.reading
-            color: tile.warn && Config.meterColorCoded ? Theme.bad : Theme.fgFaint
+            color: tile.on ? Theme.bg
+                : tile.warn && Config.meterColorCoded ? Theme.bad : Theme.fgFaint
+            opacity: tile.on ? 0.7 : 1
             font.pixelSize: Config.fontSmall
         }
     }
