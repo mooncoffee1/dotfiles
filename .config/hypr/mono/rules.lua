@@ -166,7 +166,7 @@ hl.layer_rule({
 
 hl.layer_rule({
     name = "mono-color-picker",
-    match = { namespace = "^mono-colorpicker$" },
+    match = { namespace = "mono-colorpicker" },
     no_anim = true,
 })
 
