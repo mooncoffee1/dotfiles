@@ -50,18 +50,6 @@ BarItem {
     //  on a battery that still has 19% in it. Every value in the 20% table
     //  lands exactly on its own step.
     //  behind it costs nothing whenever nobody is looking.
-    Binding {
-        target: SysInfo
-        property: "active"
-        value: root.hoveredLong
-    }
-
-    Binding {
-        target: PowerExtra
-        property: "active"
-        value: root.hoveredLong
-    }
-
     //  Collapses when there is nothing to say. These change only when you
     //  press something, so the width change cannot surprise you the way an
     //  arriving notification could.
@@ -173,8 +161,8 @@ BarItem {
                 key: Battery.charging ? "charging at"
                     : Battery.onBattery ? "consumption"
                     : "battery flow"
-                value: Math.abs(PowerExtra.powerW > 0 ? PowerExtra.powerW
-                    : Battery.changeRate).toFixed(1) + " W"
+                value: Math.abs(PowerExtra.powerValid ? PowerExtra.powerNowW
+                    : Battery.changeRate).toFixed(2) + " W"
             }
 
             InfoRow {
@@ -188,8 +176,8 @@ BarItem {
             Rectangle { width: parent.width; height: 1; color: Theme.border }
 
             InfoRow {
-                key: "cpu"
-                value: SysInfo.hasTemp ? SysInfo.tempC + "\u00b0C" : "no sensor"
+                key: "cpu temperature"
+                value: SysInfo.hasTemp ? (SysInfo.tempMilli / 1000).toFixed(1) + "\u00b0C" : "no sensor"
             }
 
         }
