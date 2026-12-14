@@ -1,9 +1,9 @@
 //  mono :: control centre, one arrived notification
 //
-//  Left-click runs the notification's own action and then drops it from
-//  the list; right-click drops it without running anything. A row with
-//  no action still clears on a left-click, so the gesture means the same
-//  thing everywhere.
+//  A click - either button - drops the row. Nothing here runs the
+//  notification's own action: reaching for a card to clear it and
+//  getting a browser window instead is a worse trade than losing a
+//  shortcut you never asked for.
 
 import QtQuick
 import Quickshell.Services.Notifications
@@ -18,8 +18,6 @@ Item {
 
     readonly property bool critical: (entry.modelData?.urgency ?? NotificationUrgency.Normal)
         === NotificationUrgency.Critical
-    readonly property bool actionable: Notifs.actionable[String(entry.modelData?.id ?? "")] === true
-
     width: parent ? parent.width : 0
     height: body.implicitHeight + 18
 
@@ -45,8 +43,7 @@ Item {
                 width: parent.width - 60
                 elide: Text.ElideRight
                 text: (entry.modelData?.appName ?? "").toLowerCase()
-                color: entry.critical ? Theme.urgent
-                    : entry.actionable ? Theme.fgDim : Theme.fgFaint
+                color: entry.critical ? Theme.urgent : Theme.fgFaint
                 font.pixelSize: Config.fontSmall
                 font.letterSpacing: 1
             }
@@ -95,16 +92,10 @@ Item {
         anchors.fill: parent
         hoverEnabled: true
         acceptedButtons: Qt.LeftButton | Qt.RightButton
-        cursorShape: entry.actionable ? Qt.PointingHandCursor : Qt.ArrowCursor
+        cursorShape: Qt.PointingHandCursor
 
-        onClicked: mouse => {
-            const key = entry.modelData?.key;
-            if (mouse.button === Qt.RightButton) {
-                Notifs.forget(key);
-                return;
-            }
-            if (Notifs.activateId(entry.modelData?.id))
-                Notifs.forget(key);
+        onClicked: {
+            Notifs.forget(entry.modelData?.key);
         }
     }
 }

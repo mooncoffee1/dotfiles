@@ -18,6 +18,11 @@ Rectangle {
     property bool on: false
     property bool warn: false
 
+    //  What "on" looks like for this tile. White is the shell's word for
+    //  active - the same white the dnd button uses - but a tile that
+    //  means something while it is on can say so in a colour.
+    property color tone: Theme.fg
+
     signal clicked
     signal rightClicked
 
@@ -31,13 +36,12 @@ Rectangle {
     color: press.containsMouse ? Theme.surface : "transparent"
     border.width: 1
 
-    //  Four tiles outlined in full white is four bright rectangles
-    //  competing for the eye, and on a panel this size that is all you
-    //  see. The border stays quiet and the caption carries the state
-    //  instead: lit when the thing is on, faint when it is not. Only a
-    //  muted input earns a loud border, because that one is worth
-    //  noticing.
+    //  An off tile is quiet: faint caption, dim border, ---- for a
+    //  reading. An on tile takes its tone, so the two sort at a glance
+    //  without reading any of them. A muted input overrides both,
+    //  because that one is worth noticing.
     border.color: tile.warn && Config.meterColorCoded ? Theme.bad
+        : tile.on ? tile.tone
         : press.containsMouse ? Theme.borderActive : Theme.border
 
     Column {
@@ -50,7 +54,7 @@ Rectangle {
             width: parent.width
             elide: Text.ElideRight
             text: tile.caption
-            color: tile.on ? Theme.fg : Theme.fgFaint
+            color: tile.on ? tile.tone : Theme.fgFaint
             font.pixelSize: Config.fontSmall
             font.letterSpacing: 1
         }

@@ -61,6 +61,10 @@ Scope {
     }
 
     function close(): void {
+        //  Both panels scan while they are up, so they are shut
+        //  explicitly rather than just hidden with the window.
+        netPanel.close();
+        btPanel.close();
         root.isOpen = false;
         grab.active = false;
     }
@@ -101,7 +105,14 @@ Scope {
             anchors.fill: parent
             focus: true
 
-            Keys.onEscapePressed: root.close()
+            Keys.onEscapePressed: {
+                if (netPanel.shown)
+                    netPanel.close();
+                else if (btPanel.shown)
+                    btPanel.close();
+                else
+                    root.close();
+            }
 
             Connections {
                 target: root
@@ -169,19 +180,6 @@ Scope {
                     onActivated: Notifs.toggleDnd()
                 }
 
-                Action {
-                    label: "clear"
-                    dim: !Notifs.hasHistory
-                    onActivated: {
-                        Notifs.dismissAll();
-                        Notifs.clearHistory();
-                    }
-                }
-
-                Action {
-                    label: "x"
-                    onActivated: root.close()
-                }
             }
         }
 
@@ -352,32 +350,35 @@ Scope {
                 CentreTile {
                     width: (fixedTop.width - 8) / 2
                     caption: "network"
-                    state_: centre.wifiOn ? centre.ssid !== "" ? centre.ssid : "on" : "off"
+                    state_: centre.ssid !== "" ? centre.ssid : "on"
                     on: centre.wifiOn
-                    hint: "click on/off · right nmtui"
+                    hint: "click networks · right radio"
 
-                    onClicked: centre.toggleWifi()
-                    onRightClicked: Quickshell.execDetached([Config.terminal, "-e", "nmtui"])
+                    onClicked: netPanel.open()
+                    onRightClicked: centre.toggleWifi()
                 }
 
                 CentreTile {
                     width: (fixedTop.width - 8) / 2
                     caption: "bluetooth"
-                    state_: centre.btOn ? centre.btDevices + " linked" : "off"
+                    state_: centre.btDevices + " linked"
                     on: centre.btOn
-                    hint: "click on/off"
+                    hint: "click devices · right radio"
 
-                    onClicked: centre.toggleBt()
+                    onClicked: btPanel.open()
+                    onRightClicked: centre.toggleBt()
                 }
 
                 CentreTile {
                     width: (fixedTop.width - 8) / 2
-                    caption: "night light"
-                    state_: NightLight.temperature + "K"
-                    on: NightLight.active
-                    hint: "click on/off"
+                    caption: "caffeine"
+                    state_: Caffeine.until > 0 ? Caffeine.minutesLeft + " min left" : "no sleep"
+                    on: Caffeine.active
+                    tone: Theme.good
+                    hint: "click hold · right timed"
 
-                    onClicked: NightLight.toggle()
+                    onClicked: Caffeine.toggle()
+                    onRightClicked: centre.pickCaffeine()
                 }
 
                 CentreTile {
@@ -408,7 +409,7 @@ Scope {
             color: Theme.border
         }
 
-        SectionHead {
+        Item {
             id: feedHead
 
             anchors.top: feedRule.bottom
@@ -417,9 +418,31 @@ Scope {
             anchors.leftMargin: root.pad
             anchors.right: parent.right
             anchors.rightMargin: root.pad + 4
+            height: clearAll.height
 
-            text: "notifications"
-            trailing: Notifs.hasHistory ? String(Notifs.history.length) : ""
+            SectionHead {
+                anchors.left: parent.left
+                anchors.right: clearAll.left
+                anchors.rightMargin: 10
+                anchors.verticalCenter: parent.verticalCenter
+                text: "notifications"
+                trailing: Notifs.hasHistory ? String(Notifs.history.length) : ""
+            }
+
+            //  Next to the thing it clears rather than up in the header,
+            //  where it sat beside dnd and looked like a sibling of it.
+            Action {
+                id: clearAll
+
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                label: "clear"
+                dim: !Notifs.hasHistory
+                onActivated: {
+                    Notifs.dismissAll();
+                    Notifs.clearHistory();
+                }
+            }
         }
 
         //  The feed takes whatever is left between the switches and the
@@ -571,16 +594,36 @@ Scope {
             }
         }
 
+        CentreNetwork {
+            id: netPanel
+
+            anchors.fill: parent
+        }
+
+        CentreBluetooth {
+            id: btPanel
+
+            anchors.fill: parent
+        }
+
         ChoiceOverlay {
             id: chooser
 
             anchors.fill: parent
 
             onChosen: value => {
-                if (centre.pickingOutput)
+                if (centre.pickMode === "caffeine") {
+                    if (value < 0)
+                        Caffeine.release();
+                    else if (value === 0)
+                        Caffeine.hold();
+                    else
+                        Caffeine.holdFor(value);
+                } else if (centre.pickMode === "sink") {
                     Pipewire.preferredDefaultAudioSink = value;
-                else
+                } else {
                     Pipewire.preferredDefaultAudioSource = value;
+                }
             }
         }
     }
@@ -689,7 +732,9 @@ Scope {
         readonly property int btDevices: Array.from(Bluetooth.devices?.values ?? [])
             .filter(d => d?.connected).length
 
-        property bool pickingOutput: true
+        //  The chooser is one overlay used by three callers, so it has
+        //  to be told what the answer means.
+        property string pickMode: "sink"
 
         function toggleWifi(): void {
             try {
@@ -721,8 +766,23 @@ Scope {
             return out;
         }
 
+        function pickCaffeine(): void {
+            centre.pickMode = "caffeine";
+            chooser.title = "keep awake for";
+            chooser.items = [
+                { "label": "30 minutes", "detail": "", "current": false, "value": 30 },
+                { "label": "1 hour", "detail": "", "current": false, "value": 60 },
+                { "label": "3 hours", "detail": "", "current": false, "value": 180 },
+                { "label": "8 hours", "detail": "", "current": false, "value": 480 },
+                { "label": "until I turn it off", "detail": "",
+                  "current": Caffeine.active && Caffeine.until === 0, "value": 0 },
+                { "label": "off", "detail": "", "current": !Caffeine.active, "value": -1 }
+            ];
+            chooser.open();
+        }
+
         function pickDevice(output: bool): void {
-            centre.pickingOutput = output;
+            centre.pickMode = output ? "sink" : "source";
             const list = centre.devicesOf(output ? "Audio/Sink" : "Audio/Source");
             const chosen = output ? Pipewire.defaultAudioSink : Pipewire.defaultAudioSource;
             const out = [];

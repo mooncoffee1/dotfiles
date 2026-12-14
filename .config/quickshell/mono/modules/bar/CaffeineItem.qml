@@ -48,7 +48,12 @@ BarItem {
             MonoText {
                 id: value
 
-                text: Caffeine.active ? "stay awake" : "idle allowed"
+                //  A timed hold ends on its own, so the bar says when
+                //  rather than letting it switch off unexplained.
+                text: !Caffeine.active ? "idle allowed"
+                    : Caffeine.until > 0
+                        ? "stay awake  ·  " + Caffeine.minutesLeft + " min left"
+                        : "stay awake"
                 color: Theme.fg
             }
 

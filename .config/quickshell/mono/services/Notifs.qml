@@ -59,45 +59,10 @@ Singleton {
         return false;
     }
 
-    //  Notifications whose time on screen ran out but which are still
-    //  open, because an action can only be invoked while the notification
-    //  is open - closing it is exactly what throws the action away. The
-    //  sending app still believes it is displayed, which is true: it is,
-    //  in the centre.
-    property var held: ({})
-
-    //  What the popup stack draws: everything tracked, minus the ones
-    //  retired into the centre.
-    readonly property var popups: (root.list?.values ?? []).filter(n => !root.held[String(n.id)])
-
-    //  Close one we were holding, and tell the sender.
-    function release(id): void {
-        const k = String(id);
-        if (!root.held[k])
-            return;
-        const n = root.liveById(k);
-        const next = Object.assign({}, root.held);
-        delete next[k];
-        root.held = next;
-        if (n)
-            n.dismiss();
-    }
-
-    //  Holding one open costs the sender nothing. Holding every one of a
-    //  long session does, so past the history cap the oldest are closed
-    //  for real and lose their action.
-    function trim(): void {
-        const live = (root.list?.values ?? []).filter(n => root.held[String(n.id)]);
-        const excess = live.length - Config.notifHistoryMax;
-        if (excess <= 0)
-            return;
-        const next = Object.assign({}, root.held);
-        for (let i = 0; i < excess; i++) {
-            delete next[String(live[i].id)];
-            live[i].expire();
-        }
-        root.held = next;
-    }
+    //  What the popup stack draws. Nothing is held open any more, so
+    //  a notification is either on screen or closed, and the sending app
+    //  is never told it is still displayed when it is not.
+    readonly property var popups: root.list?.values ?? []
 
     // Independent deadlines, including notifications outside the visible cap.
     // Keep the original Mono six-second policy (critical notices persist).
@@ -134,14 +99,6 @@ Singleton {
         }
         if (changed) { root.deadlines = next; root.schedule(); }
 
-        //  A held notification the app closed itself is simply gone.
-        const stay = Object.assign({}, root.held);
-        let dropped = false;
-        for (const key of Object.keys(stay)) {
-            if (!live.has(key)) { delete stay[key]; dropped = true; }
-        }
-        if (dropped)
-            root.held = stay;
     }
 
     function schedule(): void {
@@ -162,70 +119,10 @@ Singleton {
             const expired = root.tracked.filter(n => ids.has(String(n.id)));
             for (const key of keys) delete next[key];
             root.deadlines = next;
-            //  One with an action is retired into the centre instead of
-            //  closed, so the action still works when you get to it. The
-            //  rest go as before.
-            const stay = Object.assign({}, root.held);
-            for (const n of expired) {
-                if ((n.actions?.length ?? 0) > 0)
-                    stay[String(n.id)] = true;
-                else
-                    n.expire();
-            }
-            root.held = stay;
-            root.trim();
+            for (const n of expired)
+                n.expire();
             root.schedule();
         }
-    }
-
-    //  The action a click should run. Freedesktop calls that one
-    //  "default"; an app offering exactly one action means that one. Any
-    //  other set needs a menu to choose from, which a popup this size is
-    //  the wrong place for, so those just close.
-    function defaultAction(n) {
-        const list = n?.actions ?? [];
-        for (let i = 0; i < list.length; i++) {
-            if (String(list[i].identifier) === "default")
-                return list[i];
-        }
-        return list.length === 1 ? list[0] : null;
-    }
-
-    //  True if something was actually run.
-    function activate(n): bool {
-        const action = root.defaultAction(n);
-        if (!action)
-            return false;
-        action.invoke();
-        return true;
-    }
-
-    //  The same, by id - the centre keeps the number, not the object.
-    function activateId(id): bool {
-        const n = root.liveById(id);
-        return n ? root.activate(n) : false;
-    }
-
-    function liveById(id) {
-        const key = String(id);
-        const items = root.list?.values ?? [];
-        for (let i = 0; i < items.length; i++) {
-            if (String(items[i].id) === key)
-                return items[i];
-        }
-        return null;
-    }
-
-    //  Ids whose action still works, worked out once rather than once per
-    //  row: the centre can hold sixty of them.
-    readonly property var actionable: {
-        const out = ({});
-        const items = root.list?.values ?? [];
-        for (let i = 0; i < items.length; i++) {
-            if (root.defaultAction(items[i]))
-                out[String(items[i].id)] = true;
-        }
-        return out;
     }
 
     function toggleDnd(): void {
@@ -236,22 +133,11 @@ Singleton {
         root.unread = 0;
     }
 
-    //  Drop one row. If it was being held open for its action, that is
-    //  also the moment to let the sender know it is gone.
     function forget(key): void {
-        const next = [];
-        for (const e of root.history) {
-            if (e.key === key)
-                root.release(e.id);
-            else
-                next.push(e);
-        }
-        root.history = next;
+        root.history = root.history.filter(e => e.key !== key);
     }
 
     function clearHistory(): void {
-        for (const e of root.history)
-            root.release(e.id);
         root.history = [];
         root.unread = 0;
     }
@@ -291,7 +177,9 @@ Singleton {
 
         bodySupported: true
         bodyMarkupSupported: true
-        actionsSupported: true
+        //  Nothing in the shell invokes an action, so claiming support
+        //  would only make apps send buttons that do nothing.
+        actionsSupported: false
         actionIconsSupported: false
         imageSupported: true
         persistenceSupported: true
