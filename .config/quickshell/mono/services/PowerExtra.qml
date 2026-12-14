@@ -53,9 +53,14 @@ Singleton {
     onActiveChanged: if (root.active)
         root.refresh();
 
+    //  Two seconds, not five. The draw swings by watts as the machine
+    //  works, so a five-second-old figure sitting next to a live one
+    //  from anywhere else looks like a disagreement rather than what it
+    //  is - two different moments. This only runs while something is
+    //  watching the reading.
     Timer {
         running: root.active
-        interval: 5000
+        interval: 2000
         repeat: true
         triggeredOnStart: true
 
