@@ -210,7 +210,7 @@ Item {
             anchors.right: parent.right
             anchors.margins: 1
             title: "wifi"
-            detail: panel.wifiOn ? panel.shownNetworks.length + " of " + panel.networks.length : "radio off"
+            detail: panel.asking !== null ? String(panel.asking?.name ?? "") : panel.wifiOn ? panel.shownNetworks.length + " of " + panel.networks.length : "radio off"
             onBack: panel.close()
         }
 
@@ -242,7 +242,7 @@ Item {
 
                 x: 15
                 anchors.verticalCenter: parent.verticalCenter
-                text: panel.asking !== null ? "#" : ">"
+                text: panel.asking !== null ? "key >" : ">"
                 color: Theme.fgFaint
                 font.family: Config.fontMono
                 font.letterSpacing: 0
@@ -307,7 +307,7 @@ Item {
                         : "search"
                     color: Theme.fgFaint
                     font.pixelSize: Config.fontSmall
-                    visible: field.text === ""
+                    visible: field.text === "" && panel.asking !== null && !field.activeFocus
                 }
             }
         }
@@ -353,12 +353,13 @@ Item {
                 width: list.width
                 height: Config.launcherRowHeight
                 selected: row.index === panel.index
+                terminal: true
                 hovered: pick.containsMouse
 
                 MonoText {
                     id: tick
 
-                    x: 14
+                    x: row.contentInset
                     anchors.verticalCenter: parent.verticalCenter
                     text: row.here ? "[x]" : "[ ]"
                     color: row.ink
@@ -422,6 +423,15 @@ Item {
             }
         }
 
+        MonoFooter {
+            id: keyFooter
+            anchors.bottom: parent.bottom
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.margins: 1
+            hints: panel.asking !== null ? "enter: submit   esc: cancel" : "enter: connect   esc: back"
+        }
+
         MonoText {
             anchors.centerIn: list
             text: panel.wifiOn ? "looking for networks" : "the radio is off"
@@ -434,7 +444,7 @@ Item {
         Item {
             id: foot
 
-            anchors.bottom: parent.bottom
+            anchors.bottom: keyFooter.top
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.margins: 1

@@ -18,6 +18,7 @@ PanelWindow {
 
     property bool isOpen: false
     property string prompt: "search"
+    property string footerHints: "enter: copy   up/down: select   esc: close"
     property string emptyText: "nothing here"
     property var entries: []
     //  Width of the left column, when entries have a glyph.
@@ -99,7 +100,7 @@ PanelWindow {
         anchors.horizontalCenter: parent.horizontalCenter
         y: Math.round(parent.height * 0.18)
         width: Config.pickerWidth
-        height: header.height + (listBox.visible ? listBox.height + 1 : 0) + (empty.visible ? empty.height + 1 : 0)
+        height: pageHead.height + 1 + header.height + (listBox.visible ? listBox.height + 1 : 0) + (empty.visible ? empty.height + 1 : 0) + footer.height
 
         color: Theme.bg
         border.color: Theme.border
@@ -109,18 +110,38 @@ PanelWindow {
             anchors.fill: parent
         }
 
+        MonoHeader {
+            id: pageHead
+            width: parent.width
+            title: root.prompt
+            detail: String(root.results.length).padStart(2, "0")
+            backVisible: false
+        }
+        MonoDivider { anchors.top: pageHead.bottom; width: parent.width }
+
+        MonoFooter {
+            id: footer
+            anchors.bottom: parent.bottom
+            width: parent.width
+            hints: root.footerHints
+        }
+
         Item {
             id: header
+            anchors.top: pageHead.bottom
+            anchors.topMargin: 1
 
             width: parent.width
-            height: 44
+            height: 40
 
             MonoText {
                 id: promptLabel
 
                 x: 14
                 anchors.verticalCenter: parent.verticalCenter
-                text: root.prompt
+                text: ">"
+                font.family: Config.fontMono
+                font.letterSpacing: 0
                 color: Theme.fgFaint
             }
 
@@ -129,12 +150,12 @@ PanelWindow {
 
                 anchors.left: promptLabel.right
                 anchors.leftMargin: 10
-                anchors.right: countLabel.left
-                anchors.rightMargin: 10
+                anchors.right: parent.right
+                anchors.rightMargin: 14
                 anchors.verticalCenter: parent.verticalCenter
 
                 font.family: Config.fontFamily
-                font.pixelSize: Config.fontSize + 2
+                font.pixelSize: Config.fontSize
                 font.weight: Config.fontWeight
                 color: Theme.fg
                 selectionColor: Theme.fg
@@ -158,16 +179,7 @@ PanelWindow {
                 Keys.onBacktabPressed: root.move(-1)
             }
 
-            MonoText {
-                id: countLabel
 
-                anchors.right: parent.right
-                anchors.rightMargin: 14
-                anchors.verticalCenter: parent.verticalCenter
-                text: String(root.results.length)
-                color: Theme.fgFaint
-                font.pixelSize: Config.fontSmall
-            }
         }
 
         MonoDivider {
@@ -223,6 +235,7 @@ PanelWindow {
                     width: list.width
                     height: Config.pickerRowHeight
                     selected: row.index === root.selected
+                    terminal: true
 
                     MouseArea {
                         anchors.fill: parent
@@ -237,7 +250,7 @@ PanelWindow {
                     MonoText {
                         id: glyph
 
-                        x: 14
+                        x: row.contentInset
                         anchors.verticalCenter: parent.verticalCenter
                         width: visible ? root.glyphWidth : 0
                         text: row.modelData?.glyph ?? ""
@@ -250,9 +263,10 @@ PanelWindow {
                         id: rowLabel
 
                         anchors.left: glyph.visible ? glyph.right : parent.left
-                        anchors.leftMargin: glyph.visible ? 8 : 14
+                        anchors.leftMargin: glyph.visible ? 8 : row.contentInset
                         anchors.verticalCenter: parent.verticalCenter
-                        width: Math.min(implicitWidth, row.width - (glyph.visible ? root.glyphWidth + 40 : 40) - detail.width)
+                        anchors.right: detail.left
+                        anchors.rightMargin: 10
                         text: row.modelData?.label ?? ""
                         color: row.ink
                         elide: Text.ElideRight
@@ -264,6 +278,8 @@ PanelWindow {
                         anchors.right: parent.right
                         anchors.rightMargin: 14
                         anchors.verticalCenter: parent.verticalCenter
+                        width: Math.min(implicitWidth, row.width * 0.35)
+                        horizontalAlignment: Text.AlignRight
                         text: row.modelData?.detail ?? ""
                         color: row.detailInk
                         font.pixelSize: Config.fontSmall

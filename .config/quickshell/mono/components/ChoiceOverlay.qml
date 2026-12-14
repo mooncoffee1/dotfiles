@@ -53,9 +53,6 @@ Item {
             }
         }
         overlay.visible = true;
-        for (let i = 0; i < overlay.items.length; i++) {
-            if (overlay.items[i].current === true) { overlay.index = i; break; }
-        }
         if (overlay.searchable) search.forceActiveFocus();
         else choiceKeys.forceActiveFocus();
     }
@@ -193,14 +190,6 @@ Item {
                     }
                 }
 
-                MonoText {
-                    anchors.left: parent.left
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: "type to narrow"
-                    color: Theme.fgFaint
-                    font.pixelSize: Config.fontSmall
-                    visible: search.text === ""
-                }
             }
         }
 
@@ -223,7 +212,7 @@ Item {
             anchors.top: searchLine.bottom
             anchors.left: parent.left
             anchors.right: parent.right
-            anchors.bottom: parent.bottom
+            anchors.bottom: keyFooter.top
             anchors.margins: 1
             clip: true
             model: overlay.shown
@@ -244,12 +233,13 @@ Item {
                 width: list.width
                 height: Config.launcherRowHeight
                 selected: option.index === overlay.index
+                terminal: true
                 hovered: pick.containsMouse
 
                 MonoText {
                     id: tick
 
-                    x: 14
+                    x: option.contentInset
                     anchors.verticalCenter: parent.verticalCenter
                     text: (option.modelData.current ?? false) ? "[x]" : "[ ]"
                     color: option.ink
@@ -291,6 +281,15 @@ Item {
                     }
                 }
             }
+        }
+
+        MonoFooter {
+            id: keyFooter
+            anchors.bottom: parent.bottom
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.margins: 1
+            hints: "enter: set   esc: back"
         }
 
         MonoText {

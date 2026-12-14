@@ -178,7 +178,7 @@ Scope {
             anchors.horizontalCenter: parent.horizontalCenter
             y: Math.round(parent.height * 0.18)
             width: Config.launcherWidth
-            height: header.height + (listBox.visible ? listBox.height + 1 : 0)
+            height: pageHead.height + 1 + header.height + (listBox.visible ? listBox.height + 1 : 0) + (emptyState.visible ? emptyState.height + 1 : 0) + footer.height
 
             color: Theme.bg
             border.color: Theme.border
@@ -189,18 +189,38 @@ Scope {
                 anchors.fill: parent
             }
 
+            MonoHeader {
+                id: pageHead
+                width: parent.width
+                title: win.runMode ? "run" : "launcher"
+                detail: win.runMode ? "--" : String(win.results.length).padStart(2, "0")
+                backVisible: false
+            }
+            MonoDivider { anchors.top: pageHead.bottom; width: parent.width }
+
+            MonoFooter {
+                id: footer
+                anchors.bottom: parent.bottom
+                width: parent.width
+                hints: win.runMode ? "enter: run   esc: close" : "enter: open   up/down: select   esc: close"
+            }
+
             Item {
                 id: header
+                anchors.top: pageHead.bottom
+                anchors.topMargin: 1
 
                 width: parent.width
-                height: 44
+                height: 40
 
                 MonoText {
                     id: prompt
 
                     x: 14
                     anchors.verticalCenter: parent.verticalCenter
-                    text: win.runMode ? "run" : "search"
+                    text: ">"
+                    font.family: Config.fontMono
+                    font.letterSpacing: 0
                     color: Theme.fgFaint
                 }
 
@@ -209,12 +229,12 @@ Scope {
 
                     anchors.left: prompt.right
                     anchors.leftMargin: 10
-                    anchors.right: countLabel.left
-                    anchors.rightMargin: 10
+                    anchors.right: parent.right
+                    anchors.rightMargin: 14
                     anchors.verticalCenter: parent.verticalCenter
 
                     font.family: Config.fontFamily
-                    font.pixelSize: Config.fontSize + 2
+                    font.pixelSize: Config.fontSize
                     font.weight: Config.fontWeight
                     color: Theme.fg
                     selectionColor: Theme.fg
@@ -238,16 +258,7 @@ Scope {
                     Keys.onBacktabPressed: win.move(-1)
                 }
 
-                MonoText {
-                    id: countLabel
 
-                    anchors.right: parent.right
-                    anchors.rightMargin: 14
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: win.runMode ? "RUN" : String(win.results.length)
-                    color: Theme.fgFaint
-                    font.pixelSize: Config.fontSmall
-                }
             }
 
             MonoDivider {
@@ -255,7 +266,22 @@ Scope {
                 width: parent.width
                 height: 1
                 color: Theme.border
-                visible: listBox.visible
+                visible: listBox.visible || emptyState.visible
+            }
+
+            Item {
+                id: emptyState
+                anchors.top: header.bottom
+                anchors.topMargin: 1
+                width: parent.width
+                height: 56
+                visible: !win.runMode && win.results.length === 0
+                MonoText {
+                    anchors.centerIn: parent
+                    text: "nothing matches"
+                    color: Theme.fgDim
+                    font.pixelSize: Config.fontSmall
+                }
             }
 
             Item {
@@ -286,6 +312,7 @@ Scope {
                         width: list.width
                         height: Config.launcherRowHeight
                         selected: row.index === win.selected
+                        terminal: true
 
                             //  No hoverEnabled on purpose: selection is
                             //  the keyboard's alone. A filtered or
@@ -306,7 +333,9 @@ Scope {
                         MonoText {
                             id: nameLabel
 
-                            x: 14
+                            x: row.contentInset
+                            width: Math.min(implicitWidth, Math.max(0, row.width * 0.6 - x))
+                            elide: Text.ElideRight
                             anchors.verticalCenter: parent.verticalCenter
                             text: row.modelData?.name ?? ""
                             color: row.ink

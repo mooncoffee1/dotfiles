@@ -407,7 +407,7 @@ Scope {
                 anchors.horizontalCenter: parent.horizontalCenter
                 y: Math.round(parent.height * 0.12)
                 width: Math.min(Config.dotsWidth, parent.width - 48)
-                height: header.height + 1 + body.height + 1 + footer.height
+                height: header.height + 1 + body.height + footer.height
 
                 color: Theme.bg
                 border.color: Theme.border
@@ -517,6 +517,7 @@ Scope {
                             width: list.width
                             height: Config.dotsRowHeight
                             selected: row.index === list.currentIndex
+                            terminal: true
 
                             readonly property bool risky: String(row.modelData?.risk ?? "") !== ""
 
@@ -531,17 +532,19 @@ Scope {
                             }
 
                             MonoText {
-                                x: 14
+                                x: row.contentInset
                                 anchors.verticalCenter: parent.verticalCenter
                                 text: row.modelData?.tracked ? "[x]" : "[ ]"
+                                font.family: Config.fontMono
+                                font.letterSpacing: 0
                                 color: row.modelData?.tracked ? row.ink : row.detailInk
                                 font.pixelSize: Config.fontSmall
                             }
 
                             MonoText {
-                                x: 48
+                                x: 60
                                 anchors.verticalCenter: parent.verticalCenter
-                                width: 190
+                                width: 178
                                 elide: Text.ElideRight
                                 text: String(row.modelData?.name ?? "")
                                 color: row.modelData?.tracked ? row.ink : row.mutedInk
@@ -589,28 +592,11 @@ Scope {
                     }
                 }
 
-                MonoDivider {
-                    id: footerRule
-
+                MonoFooter {
+                    id: footer
                     anchors.top: body.bottom
                     width: parent.width
-                    height: 1
-                    color: Theme.border
-                }
-
-                Item {
-                    id: footer
-
-                    anchors.top: footerRule.bottom
-                    width: parent.width
-                    height: 36
-
-                    MonoText {
-                        x: 14
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: parent.width - 28
-                        elide: Text.ElideRight
-                        text: {
+                    hints: {
                             if (root.message !== "" && root.entries.length > 0)
                                 return root.message;
                             //  Whatever is missing, say that, not the legend.
@@ -623,9 +609,6 @@ Scope {
                             return "SPACE track   S sync   V verify   P pull /etc   "
                                 + "G github   R reload   ESC close";
                         }
-                        color: root.message !== "" ? Theme.fgDim : Theme.fgFaint
-                        font.pixelSize: Config.fontSmall
-                    }
                 }
             }
         }

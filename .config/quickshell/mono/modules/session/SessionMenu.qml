@@ -15,6 +15,42 @@ Scope {
 
     property bool isOpen: false
     property int selected: 0
+    property string pendingAction: ""
+    readonly property var menuEntries: root.pendingAction === "" ? root.entries : [
+        { "label": "no", "detail": "cancel", "action": "no" },
+        { "label": "yes", "detail": "confirm " + root.pendingAction, "action": "yes" }
+    ]
+
+    function move(delta: int): void {
+        const n = root.menuEntries.length;
+        root.selected = (root.selected + delta + n) % n;
+    }
+
+    function back(): void {
+        if (root.pendingAction !== "") {
+            root.pendingAction = "";
+            root.selected = 0;
+        } else root.close();
+    }
+
+    function choose(action: string): void {
+        if (root.pendingAction !== "") {
+            const pending = root.pendingAction;
+            root.pendingAction = "";
+            root.selected = 0;
+            if (action === "yes") root.run(pending);
+            return;
+        }
+        if (action === "logout" || action === "reboot" || action === "poweroff") {
+            root.selected = 0;
+            root.pendingAction = action;
+        } else root.run(action);
+    }
+
+    function accept(): void {
+        const entry = root.menuEntries[root.selected];
+        if (entry) root.choose(entry.action);
+    }
 
     //  shell.qml wires this to the lockscreen.
     signal lockRequested
@@ -108,6 +144,7 @@ Scope {
         color: "transparent"
 
         onVisibleChanged: {
+            root.pendingAction = "";
             root.selected = 0;
             if (win.visible)
                 keys.forceActiveFocus();
@@ -125,24 +162,24 @@ Scope {
             anchors.fill: parent
             focus: true
 
-            Keys.onEscapePressed: root.close()
-            Keys.onReturnPressed: root.run(root.entries[root.selected].action)
-            Keys.onEnterPressed: root.run(root.entries[root.selected].action)
-            Keys.onUpPressed: root.selected = (root.selected - 1 + root.entries.length) % root.entries.length
-            Keys.onDownPressed: root.selected = (root.selected + 1) % root.entries.length
+            Keys.onEscapePressed: root.back()
+            Keys.onReturnPressed: event => { if (!event.isAutoRepeat) root.accept(); event.accepted = true; }
+            Keys.onEnterPressed: event => { if (!event.isAutoRepeat) root.accept(); event.accepted = true; }
+            Keys.onUpPressed: root.move(-1)
+            Keys.onDownPressed: root.move(1)
 
             Keys.onPressed: event => {
                 if (event.key === Qt.Key_K) {
-                    root.selected = (root.selected - 1 + root.entries.length) % root.entries.length;
+                    root.move(-1);
                     event.accepted = true;
                 } else if (event.key === Qt.Key_J) {
-                    root.selected = (root.selected + 1) % root.entries.length;
+                    root.move(1);
                     event.accepted = true;
                 } else if (event.key >= Qt.Key_1 && event.key <= Qt.Key_9) {
                     const index = event.key - Qt.Key_1;
-                    if (index < root.entries.length) {
+                    if (!event.isAutoRepeat && root.pendingAction === "" && index < root.entries.length) {
                         root.selected = index;
-                        root.run(root.entries[index].action);
+                        root.choose(root.entries[index].action);
                     }
                     event.accepted = true;
                 }
@@ -150,7 +187,7 @@ Scope {
 
             Rectangle {
                 anchors.centerIn: parent
-                width: 320
+                width: 360
                 height: column.implicitHeight + 2
                 color: Theme.bg
                 border.width: 1
@@ -167,8 +204,15 @@ Scope {
                     y: 1
                     width: parent.width - 2
 
+                    MonoHeader {
+                        width: column.width
+                        title: root.pendingAction === "" ? "session" : "confirm action?"
+                        detail: root.pendingAction === "" ? String(root.entries.length).padStart(2, "0") : root.pendingAction
+                        backVisible: false
+                    }
+                    MonoDivider { width: column.width }
                     Repeater {
-                        model: root.entries
+                        model: root.menuEntries
 
                         MonoListRow {
                             id: row
@@ -177,26 +221,29 @@ Scope {
                             required property int index
 
                             width: column.width
-                            height: 44
+                            height: Config.launcherRowHeight
+                            terminal: true
                             selected: row.index === root.selected
 
                             MouseArea {
                                 anchors.fill: parent
 
                                 //  Keyboard owns the selection; see Launcher.
-                                onClicked: root.run(row.modelData.action)
+                                onClicked: root.choose(row.modelData.action)
                             }
 
                             MonoText {
-                                x: 16
+                                x: row.contentInset
                                 anchors.verticalCenter: parent.verticalCenter
-                                text: String(row.index + 1)
+                                text: root.pendingAction === "" ? String(row.index + 1) : (row.index === 0 ? "[ ]" : "[!]")
+                                font.family: Config.fontMono
+                                font.letterSpacing: 0
                                 color: row.detailInk
                                 font.pixelSize: Config.fontSmall
                             }
 
                             MonoText {
-                                x: 40
+                                x: 65
                                 anchors.verticalCenter: parent.verticalCenter
                                 text: row.modelData.label
                                 color: row.ink
@@ -211,6 +258,10 @@ Scope {
                                 font.pixelSize: Config.fontSmall
                             }
                         }
+                    }
+                    MonoFooter {
+                        width: column.width
+                        hints: root.pendingAction === "" ? "enter: select   esc: close" : "enter: confirm   esc: back"
                     }
                 }
             }

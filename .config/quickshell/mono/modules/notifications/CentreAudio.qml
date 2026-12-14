@@ -485,14 +485,6 @@ Item {
                     }
                 }
 
-                MonoText {
-                    anchors.left: parent.left
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: "search"
-                    color: Theme.fgFaint
-                    font.pixelSize: Config.fontSmall
-                    visible: field.text === ""
-                }
             }
         }
 
@@ -514,7 +506,7 @@ Item {
             anchors.top: searchLine.bottom
             anchors.left: parent.left
             anchors.right: parent.right
-            anchors.bottom: parent.bottom
+            anchors.bottom: keyFooter.top
             anchors.margins: 1
             clip: true
             model: panel.entries
@@ -544,6 +536,7 @@ Item {
                 height: panel.heightOf(row.kind)
 
                 selected: row.kind !== "head" && row.index === panel.index
+                terminal: row.kind !== "head"
                 hovered: row.kind !== "head" && touch.containsMouse
 
                 //  ---- a heading ------------------------------------
@@ -562,7 +555,7 @@ Item {
                 //  ---- a device: pick it, and set its level ----------
                 Column {
                     anchors.left: parent.left
-                    anchors.leftMargin: 15
+                    anchors.leftMargin: row.contentInset
                     anchors.right: parent.right
                     anchors.rightMargin: 15
                     anchors.verticalCenter: parent.verticalCenter
@@ -621,7 +614,7 @@ Item {
                 //  ---- a stream with its own level -------------------
                 Column {
                     anchors.left: parent.left
-                    anchors.leftMargin: 15
+                    anchors.leftMargin: row.contentInset
                     anchors.right: parent.right
                     anchors.rightMargin: 15
                     anchors.verticalCenter: parent.verticalCenter
@@ -675,6 +668,15 @@ Item {
                     acceptedButtons: Qt.NoButton
                 }
             }
+        }
+
+        MonoFooter {
+            id: keyFooter
+            anchors.bottom: parent.bottom
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.margins: 1
+            hints: "enter: select   esc: back"
         }
 
         MonoText {
