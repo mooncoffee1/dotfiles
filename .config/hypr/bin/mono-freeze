@@ -1,0 +1,90 @@
+#!/bin/sh
+#  mono :: screenshot freeze
+#
+#  Holds the screen still while you pick a region, with `still`:
+#      https://github.com/faergeek/still
+#
+#  still captures every output and only THEN runs the command it was
+#  given. That ordering is the whole point: the selector maps on top of a
+#  frame that is already up, instead of racing it and landing underneath
+#  about half the time, which is what went wrong with hyprpicker.
+#
+#  The command still runs here does nothing but tell the shell to arm,
+#  then wait for a flag file to go away. Whoever removes the flag ends
+#  the freeze: `off` on cancel, `shot` once the capture is done, or the
+#  sixty-second ceiling if the shell dies holding it.
+#
+#  If `still` is missing or refuses to start, the selector is armed
+#  straight away and the screenshot tool behaves exactly as it did
+#  before. Nothing here is required for a screenshot to work.
+#
+#    mono-freeze on                 freeze, then arm the selector
+#    mono-freeze off                let the screen go
+#    mono-freeze shot "X,Y WxH"     capture, then let the screen go
+
+set -u
+
+flag="${XDG_RUNTIME_DIR:-/tmp}/mono-freeze.hold"
+self=$(command -v mono-freeze || echo "$0")
+
+arm() {
+    qs -c mono ipc call screenshot armed >/dev/null 2>&1 || true
+}
+
+case "${1:-}" in
+on)
+    #  A second press while one is already held must not stack a second
+    #  freeze on top of the first.
+    if [ -e "$flag" ]; then
+        arm
+        exit 0
+    fi
+    if ! command -v still >/dev/null 2>&1; then
+        arm
+        exit 0
+    fi
+    : > "$flag"
+    if ! still -c "$self _hold"; then
+        rm -f "$flag"
+        arm
+    fi
+    ;;
+
+_hold)
+    arm
+    i=0
+    while [ -e "$flag" ] && [ "$i" -lt 1200 ]; do
+        i=$((i + 1))
+        sleep 0.05
+    done
+    rm -f "$flag"
+    ;;
+
+off)
+    rm -f "$flag"
+    ;;
+
+shot)
+    #  No wait here. The shell already held this back while the selector
+    #  came down - waiting a second time for the same thing is just a
+    #  frozen screen with nothing happening on it.
+    mono-shot geometry "${2:-}"
+
+    #  mono-shot may hand grim off to the background instead of waiting
+    #  for it, and letting go of the screen first means grim shoots the
+    #  live desktop. Watch for grim to actually finish rather than
+    #  guessing with a sleep: when mono-shot already waited, this falls
+    #  through on the first check and costs nothing.
+    i=0
+    while pgrep -x grim >/dev/null 2>&1 && [ "$i" -lt 40 ]; do
+        i=$((i + 1))
+        sleep 0.02
+    done
+    rm -f "$flag"
+    ;;
+
+*)
+    echo "usage: mono-freeze on|off|shot \"X,Y WxH\"" >&2
+    exit 2
+    ;;
+esac

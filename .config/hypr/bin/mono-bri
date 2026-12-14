@@ -1,0 +1,87 @@
+#!/usr/bin/env bash
+#  mono-bri - brightness, with the OSD following along
+#
+#    mono-bri up | down | set <0-100>
+#    mono-bri kbd-up | kbd-down          (keyboard backlight)
+#
+#  The brightness is changed first and the shell is told afterwards, so the
+#  keys keep working even if Quickshell is not running.
+
+set -u
+
+STEP="${MONO_BRI_STEP:-5}"
+
+if ! command -v brightnessctl >/dev/null 2>&1; then
+    echo "mono-bri: brightnessctl is not installed" >&2
+    exit 1
+fi
+
+poke_shell() {
+    qs -c mono ipc call brightness refresh >/dev/null 2>&1 || true
+}
+
+kbd_device() {
+    local path
+    for path in /sys/class/leds/*kbd_backlight*; do
+        [[ -e "$path/brightness" && -e "$path/max_brightness" ]] || continue
+        printf '%s\n' "${path##*/}"
+        return 0
+    done
+    brightnessctl -lm -c leds 2>/dev/null |
+        awk -F, '$2 == "leds" && $1 ~ /kbd_backlight/ { print $1; exit }'
+}
+
+kbd_set() {
+    local dev current maximum percent
+    dev="$(kbd_device)"
+    if [[ -z "$dev" ]]; then
+        echo "mono-bri: no keyboard backlight found" >&2
+        return 1
+    fi
+    brightnessctl -q -d "$dev" -c leds set "$1" || return 1
+    current="$(brightnessctl -d "$dev" -c leds get)" || return 1
+    maximum="$(brightnessctl -d "$dev" -c leds max)" || return 1
+    if [[ ! "$current" =~ ^[0-9]+$ || ! "$maximum" =~ ^[0-9]+$ ]] || (( maximum == 0 )); then
+        echo "mono-bri: invalid keyboard brightness: $current/$maximum" >&2
+        return 1
+    fi
+    percent=$(( (100 * current + maximum / 2) / maximum ))
+    # Report IPC failures instead of hiding them; hardware change already succeeded.
+    qs -c mono ipc call keyboardBacklight display "$percent" || {
+        echo "mono-bri: keyboard changed, but the shell OSD call failed" >&2
+        return 1
+    }
+}
+
+case "${1:-}" in
+    up)
+        #  -e4 gives a perceptually even curve, -n2 keeps it off the floor
+        brightnessctl -q -c backlight -e4 -n2 set "${STEP}%+"
+        poke_shell
+        ;;
+    down)
+        brightnessctl -q -c backlight -e4 -n2 set "${STEP}%-"
+        poke_shell
+        ;;
+    set)
+        if [ -z "${2:-}" ]; then
+            echo "mono-bri: set needs a value between 0 and 100" >&2
+            exit 1
+        fi
+        brightnessctl -q -c backlight set "${2}%"
+        poke_shell
+        ;;
+    kbd-up)
+        kbd_set "+1"
+        ;;
+    kbd-down)
+        kbd_set "1-"
+        ;;
+    get)
+        brightnessctl -m -c backlight info | cut -d, -f4
+        ;;
+    *)
+        echo "usage: mono-bri up|down|set <0-100>|kbd-up|kbd-down|get" >&2
+        exit 2
+        ;;
+esac

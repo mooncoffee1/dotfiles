@@ -1,6 +1,6 @@
 --  mono :: autostart
 --
---  The heavy lifting lives in ~/.local/bin/mono-session so that it can do
+--  The heavy lifting lives in ~/.config/hypr/bin/mono-session so that it can do
 --  proper fallbacks (polkit agent, portal environment, optional helpers).
 --  Edit that script to add or remove things that start with the session.
 
@@ -9,7 +9,7 @@
 local settings = require("settings")
 
 hl.on("hyprland.start", function()
-    hl.exec_cmd('"$HOME"/.local/bin/mono-session')
+    hl.exec_cmd('"$HOME"/.config/hypr/bin/mono-session')
     if settings.start_hypridle then
         hl.exec_cmd("pgrep -u $(id -u) -x hypridle >/dev/null || hypridle")
     end

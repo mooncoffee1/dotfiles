@@ -38,7 +38,7 @@ Scope {
         root.purpose = kind;
         root.pending = "";
         if (kind === "shot")
-            Quickshell.execDetached(["mono-freeze", "on"]);
+            Quickshell.execDetached([Quickshell.env("HOME") + "/.config/hypr/bin/mono-freeze", "on"]);
         else
             root.active = true;
     }
@@ -54,7 +54,7 @@ Scope {
         root.pending = "";
         root.purpose = "shot";
         if (wasShot)
-            Quickshell.execDetached(["mono-freeze", "off"]);
+            Quickshell.execDetached([Quickshell.env("HOME") + "/.config/hypr/bin/mono-freeze", "off"]);
     }
 
     function confirm(geometry: string): void {
@@ -73,7 +73,7 @@ Scope {
     }
 
     function shootFullScreen(): void {
-        Quickshell.execDetached(["mono-shot", "screen"]);
+        Quickshell.execDetached([Quickshell.env("HOME") + "/.config/hypr/bin/mono-shot", "screen"]);
     }
 
     Timer {
@@ -96,7 +96,7 @@ Scope {
                 //  go, so grim gets the held frame and not whatever
                 //  moved while the overlay was coming down. It calls
                 //  mono-shot to do the capture.
-                Quickshell.execDetached(["mono-freeze", "shot", root.pending]);
+                Quickshell.execDetached([Quickshell.env("HOME") + "/.config/hypr/bin/mono-freeze", "shot", root.pending]);
             }
             root.purpose = "shot";
             root.pending = "";

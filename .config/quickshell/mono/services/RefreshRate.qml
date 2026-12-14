@@ -9,7 +9,7 @@ Singleton {
     id: root
     property int rate: 0
     property bool pending: false
-    readonly property string helper: Quickshell.env("HOME") + "/.local/bin/mono-hz"
+    readonly property string helper: Quickshell.env("HOME") + "/.config/hypr/bin/mono-hz"
     //  Re-probe after a toggle. Hyprland emits no event for a mode change
     //  made through the helper, so the reading never moved and the button
     //  said 120 hz whatever it had just switched to.

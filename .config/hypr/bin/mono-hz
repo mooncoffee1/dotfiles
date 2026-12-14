@@ -1,0 +1,82 @@
+#!/usr/bin/env python3
+"""Toggle the internal panel's existing resolution between 60 and 120 Hz.
+Only invoked by a key, click, or shell startup; no background polling.
+"""
+import fcntl
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+
+
+def ipc(*args):
+    return subprocess.check_output(["hyprctl", *args], text=True, timeout=4).strip()
+
+
+def internal():
+    monitors = json.loads(ipc("-j", "monitors"))
+    return next((m for m in monitors if m.get("name", "").startswith("eDP-")), None)
+
+
+def mode_for(monitor, target):
+    res = f'{monitor["width"]}x{monitor["height"]}'
+    choices = []
+    for mode in monitor.get("availableModes", []):
+        match = re.fullmatch(r'(\d+x\d+)@(\d+(?:\.\d+)?)(?:Hz)?', mode)
+        if match and match[1] == res and abs(float(match[2]) - target) < 2:
+            choices.append((abs(float(match[2]) - target), f'{res}@{match[2]}'))
+    if not choices:
+        raise RuntimeError(f"No supported {res} @ {target} Hz mode")
+    return min(choices)[1]
+
+
+def toggle():
+    m = internal()
+    if not m:
+        raise RuntimeError("No active internal eDP display")
+    target = 60 if float(m['refreshRate']) > 90 else 120
+    mode = mode_for(m, target)
+    # Hyprland 0.57 Lua API. Preserve existing resolution, scale, position and transform.
+    output = json.dumps(m['name'])
+    position = json.dumps(f'{m["x"]}x{m["y"]}')
+    expr = f'hl.monitor({{ output = {output}, mode = {json.dumps(mode)}, position = {position}, scale = {float(m["scale"])}, transform = {int(m.get("transform", 0))} }})'
+    reply = ipc('eval', expr)
+    if reply != 'ok':
+        raise RuntimeError(reply or "Monitor update failed")
+    # Wait briefly for the compositor to actually apply the mode; never report a guessed rate.
+    for _ in range(12):
+        now = internal()
+        if now and abs(float(now['refreshRate']) - target) < 2:
+            hz = round(float(now['refreshRate']))
+            result = subprocess.run(['qs', '-c', 'mono', 'ipc', 'call', 'refreshRate', 'display', str(hz)], check=False, timeout=4)
+            if result.returncode:
+                print('mono-hz: refresh rate changed, but OSD call failed', file=sys.stderr)
+            print(hz)
+            return
+        time.sleep(.1)
+    raise RuntimeError(f"Display did not switch to {target} Hz")
+
+
+def main():
+    action = sys.argv[1] if len(sys.argv) > 1 else 'toggle'
+    if action == 'get':
+        m = internal()
+        print(round(float(m['refreshRate'])) if m else 0)
+    elif action == 'toggle':
+        with open(os.path.join(os.environ['XDG_RUNTIME_DIR'], 'mono-hz.lock'), 'w') as lock:
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                return
+            toggle()
+    else:
+        raise RuntimeError('Usage: mono-hz [get|toggle]')
+
+if __name__ == '__main__':
+    try:
+        main()
+    except (OSError, ValueError, KeyError, RuntimeError, subprocess.SubprocessError) as e:
+        print(f'mono-hz: {e}', file=sys.stderr)
+        sys.exit(1)

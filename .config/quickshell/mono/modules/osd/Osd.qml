@@ -54,7 +54,7 @@ Scope {
     // Hardware/firmware changes only, not ordinary brightnessctl writes.
     Process {
         id: keyboardHardwareWatcher
-        command: [Quickshell.env("HOME") + "/.local/bin/mono-kbd-watch"]
+        command: [Quickshell.env("HOME") + "/.config/hypr/bin/mono-kbd-watch"]
         running: true
         stdout: SplitParser {
             onRead: line => {

@@ -1,0 +1,57 @@
+#!/usr/bin/env python3
+#  mono :: reserved names
+#
+#  QML will not let you declare a function, property or signal whose name
+#  is a JavaScript reserved word. It does not warn - it refuses the whole
+#  file with "Illegal method name", and then every singleton that imports
+#  it fails too, and the failure is reported against whichever file the
+#  chain happened to start from. A shell that would not load pointed at
+#  Workspaces.qml when the problem was one function called eval().
+#
+#  Balance, self-calls, duplicates, dead files and dangling Config
+#  references all passed that file. This is the check that would not have.
+
+import sys, pathlib, re
+
+RESERVED = {
+    "arguments", "await", "break", "case", "catch", "class", "const",
+    "continue", "debugger", "default", "delete", "do", "else", "enum",
+    "eval", "export", "extends", "false", "finally", "for", "function",
+    "if", "implements", "import", "in", "instanceof", "interface", "let",
+    "new", "null", "package", "private", "protected", "public", "return",
+    "static", "super", "switch", "this", "throw", "true", "try", "typeof",
+    "var", "void", "while", "with", "yield",
+}
+
+PATTERNS = [
+    (re.compile(r'\bfunction\s+(\w+)\s*\('), "function"),
+    (re.compile(r'\b(?:readonly\s+)?property\s+[\w<>.]+\s+(\w+)'), "property"),
+    (re.compile(r'\bsignal\s+(\w+)'), "signal"),
+]
+
+def check(path):
+    src = pathlib.Path(path).read_text(encoding="utf-8")
+    bad = []
+    for pattern, kind in PATTERNS:
+        for m in pattern.finditer(src):
+            if m.group(1) in RESERVED:
+                bad.append((src[:m.start()].count("\n") + 1, kind, m.group(1)))
+    return sorted(bad)
+
+def main(argv):
+    failed = 0
+    for path in argv:
+        bad = check(path)
+        if not bad:
+            print("ok   %s" % path)
+            continue
+        failed += 1
+        for line, kind, name in bad:
+            print("BAD  %s:%d  %s %s is a reserved word" % (path, line, kind, name))
+    if failed:
+        print("FAILED - %d file(s) use a reserved word as a name" % failed)
+        return 1
+    return 0
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

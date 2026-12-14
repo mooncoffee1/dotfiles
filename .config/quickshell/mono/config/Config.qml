@@ -285,7 +285,7 @@ Singleton {
     //  ---- dotfiles --------------------------------------------------------
     //  The picker is a front end for the `mono-dots` CLI, which is where the
     //  git work happens. Everything here is about the panel.
-    readonly property string dotsBin: "mono-dots"
+    readonly property string dotsBin: Quickshell.env("HOME") + "/.config/hypr/bin/mono-dots"
     readonly property int dotsWidth: 560
     readonly property int dotsMaxHeight: 440
     readonly property int dotsRowHeight: 26

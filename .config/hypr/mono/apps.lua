@@ -11,7 +11,7 @@ M.apps = require("settings")
 --  shell. Keybinds run through /bin/sh, so the mono-* scripts are called by
 --  full path: a session started from a TTY may not have ~/.local/bin on
 --  PATH yet. Change `bin` if you keep them somewhere else.
-local bin = '"$HOME"/.local/bin/'
+local bin = '"$HOME"/.config/hypr/bin/'
 
 M.cmd = {
     edit_config  = "code ~/.config/hypr/",
