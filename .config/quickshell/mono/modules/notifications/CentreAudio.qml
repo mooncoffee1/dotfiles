@@ -124,22 +124,26 @@ Item {
             }
             if (rows.length === 0)
                 return;
-            out.push({ "kind": "head", "label": label, "node": null, "which": "" });
+            out.push({ "kind": "head", "label": label, "node": null, "which": "", "key": "" });
             for (const row of rows)
                 out.push(row);
         };
 
         section("output", panel.sinks, n => ({
-            "kind": "device", "label": panel.deviceName(n), "node": n, "which": "output"
+            "kind": "device", "label": panel.deviceName(n), "node": n,
+            "which": "output", "key": panel.nameOf(n)
         }));
         section("input", panel.sources, n => ({
-            "kind": "device", "label": panel.deviceName(n), "node": n, "which": "input"
+            "kind": "device", "label": panel.deviceName(n), "node": n,
+            "which": "input", "key": panel.nameOf(n)
         }));
         section("playing", panel.playback, n => ({
-            "kind": "stream", "label": panel.streamName(n), "node": n, "which": "output"
+            "kind": "stream", "label": panel.streamName(n), "node": n,
+            "which": "output", "key": ""
         }));
         section("recording", panel.capture, n => ({
-            "kind": "stream", "label": panel.streamName(n), "node": n, "which": "input"
+            "kind": "stream", "label": panel.streamName(n), "node": n,
+            "which": "input", "key": ""
         }));
         return out;
     }
@@ -228,12 +232,16 @@ Item {
             return;
         }
 
-        //  Keeps Quickshell's own idea of the default in step. The
-        //  command below is what actually moves anything.
-        if (e.which === "output")
+        //  Keeps Quickshell's own idea of the default in step, and
+        //  marks the row at once so the panel answers the click rather
+        //  than sitting there until pipewire comes round.
+        if (e.which === "output") {
             Pipewire.preferredDefaultAudioSink = e.node;
-        else
+            panel.pickedSink = name;
+        } else {
             Pipewire.preferredDefaultAudioSource = e.node;
+            panel.pickedSource = name;
+        }
 
         const id = Number(e.node?.id);
         switcher.command = ["sh", "-c", panel.script, "sh",
@@ -284,6 +292,9 @@ Item {
         onExited: code => {
             const why = String(switchErr.text).trim();
             if (code !== 0) {
+                //  It did not take, so stop claiming it did.
+                panel.pickedSink = "";
+                panel.pickedSource = "";
                 panel.note = why !== "" ? why : "could not switch (exit " + code + ")";
             } else {
                 //  Saying how many streams moved is the difference between
@@ -298,23 +309,36 @@ Item {
         }
     }
 
-    //  By name, not by identity. The default comes back as a different
+    //  By name, not by identity: the default comes back as a different
     //  wrapper around the same node, so comparing the objects says "not
-    //  this one" about the device you are actually listening to - which
-    //  is why the marker never moved and why the check below kept
-    //  deciding the switch had failed when it had not.
+    //  this one" about the device you are actually listening to.
     function nameOf(n): string {
         return String(n?.name ?? "").trim();
     }
 
-    function isDefault(e): bool {
-        if (!e || e.kind !== "device")
-            return false;
-        const now = e.which === "output"
-            ? Pipewire.defaultAudioSink : Pipewire.defaultAudioSource;
-        const mine = panel.nameOf(e.node);
-        return mine !== "" && mine === panel.nameOf(now);
+    //  Read as properties rather than inside the function below. A
+    //  binding that reaches Pipewire through a call is at the mercy of
+    //  dependency capture; these two are plainly dependencies, so every
+    //  row re-evaluates the moment the default moves.
+    readonly property string liveSink: panel.nameOf(Pipewire.defaultAudioSink)
+    readonly property string liveSource: panel.nameOf(Pipewire.defaultAudioSource)
+
+    //  What was just clicked, shown straight away rather than waiting
+    //  for pipewire to agree. Cleared when it does agree, or when the
+    //  switch turns out to have failed.
+    property string pickedSink: ""
+    property string pickedSource: ""
+
+    onLiveSinkChanged: {
+        if (panel.liveSink !== "" && panel.liveSink === panel.pickedSink)
+            panel.pickedSink = "";
     }
+
+    onLiveSourceChanged: {
+        if (panel.liveSource !== "" && panel.liveSource === panel.pickedSource)
+            panel.pickedSource = "";
+    }
+
 
     Rectangle {
         anchors.fill: parent
@@ -480,7 +504,11 @@ Item {
                 readonly property var node: row.modelData.node
                 readonly property bool muted: row.node?.audio?.muted ?? false
                 readonly property real level: row.node?.audio?.volume ?? 0
-                readonly property bool here: panel.isDefault(row.modelData)
+                readonly property string key: String(row.modelData.key ?? "")
+                readonly property bool here: row.kind === "device" && row.key !== ""
+                    && row.key === (row.modelData.which === "output"
+                        ? (panel.pickedSink !== "" ? panel.pickedSink : panel.liveSink)
+                        : (panel.pickedSource !== "" ? panel.pickedSource : panel.liveSource))
 
                 width: list.width
                 height: panel.heightOf(row.kind)
@@ -519,10 +547,22 @@ Item {
                 }
 
                 MonoText {
-                    anchors.left: tick.right
-                    anchors.leftMargin: 10
+                    id: inUse
+
                     anchors.right: parent.right
                     anchors.rightMargin: 14
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: row.kind === "device" && row.here
+                    text: "in use"
+                    color: Theme.good
+                    font.pixelSize: Config.fontSmall
+                }
+
+                MonoText {
+                    anchors.left: tick.right
+                    anchors.leftMargin: 10
+                    anchors.right: inUse.visible ? inUse.left : parent.right
+                    anchors.rightMargin: inUse.visible ? 10 : 14
                     anchors.verticalCenter: parent.verticalCenter
                     visible: row.kind === "device"
                     elide: Text.ElideRight
