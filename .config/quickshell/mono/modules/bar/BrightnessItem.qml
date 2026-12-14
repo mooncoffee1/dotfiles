@@ -23,10 +23,10 @@ BarItem {
     onScrolled: delta => Brightness.add(delta > 0 ? Config.brightnessStep : -Config.brightnessStep)
 
     MonoText {
-        text: "BRI " + Brightness.percent
+        text: "BRI " + Brightness.percent + (NightLight.active ? "~" : "")
         //  The one warm colour in the shell, and it earns it: this is the
         //  only way to see at a glance that the screen is being tinted.
-        color: NightLight.active ? "#d6b58d" : Theme.fg
+        color: NightLight.active ? Theme.fgDim : Theme.fg
     }
 
     BarPopup {
@@ -51,7 +51,7 @@ BarItem {
                 label: Brightness.percent + "%"
                 widest: "100%"
                 fill: NightLight.active && Config.meterColorCoded
-                    ? "#d6b58d"
+                    ? Theme.fgDim
                     : Theme.fg
             }
 
@@ -63,7 +63,7 @@ BarItem {
                 font.pixelSize: Config.fontSmall
             }
 
-            Rectangle { width: parent.width; height: 1; color: Theme.border }
+            MonoDivider { width: parent.width; height: 1; color: Theme.border }
 
             MonoText {
                 text: "click night light  ·  scroll level"

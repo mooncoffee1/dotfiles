@@ -103,7 +103,7 @@ BarItem {
                 visible: Notifs.hasHistory
             }
 
-            Rectangle { width: parent.width; height: 1; color: Theme.border }
+            MonoDivider { width: parent.width; height: 1; color: Theme.border }
 
             MonoText {
                 text: "click the centre  ·  right do not disturb"

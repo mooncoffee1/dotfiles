@@ -204,7 +204,7 @@ Scope {
                     color: Theme.fgFaint
                 }
 
-                TextInput {
+                MonoInput {
                     id: input
 
                     anchors.left: prompt.right
@@ -250,7 +250,7 @@ Scope {
                 }
             }
 
-            Rectangle {
+            MonoDivider {
                 anchors.top: header.bottom
                 width: parent.width
                 height: 1
@@ -277,7 +277,7 @@ Scope {
                     boundsBehavior: Flickable.StopAtBounds
                     highlightMoveDuration: 0
 
-                    delegate: Rectangle {
+                    delegate: MonoListRow {
                         id: row
 
                         required property var modelData
@@ -285,7 +285,7 @@ Scope {
 
                         width: list.width
                         height: Config.launcherRowHeight
-                        color: row.index === win.selected ? Theme.fg : "transparent"
+                        selected: row.index === win.selected
 
                             //  No hoverEnabled on purpose: selection is
                             //  the keyboard's alone. A filtered or
@@ -309,7 +309,7 @@ Scope {
                             x: 14
                             anchors.verticalCenter: parent.verticalCenter
                             text: row.modelData?.name ?? ""
-                            color: row.index === win.selected ? Theme.bg : Theme.fg
+                            color: row.ink
                         }
 
                         MonoText {
@@ -319,7 +319,7 @@ Scope {
                             anchors.rightMargin: 14
                             anchors.verticalCenter: parent.verticalCenter
                             text: row.modelData?.genericName ?? ""
-                            color: row.index === win.selected ? Theme.bg : Theme.fgFaint
+                            color: row.detailInk
                             font.pixelSize: Config.fontSmall
                             elide: Text.ElideRight
                             horizontalAlignment: Text.AlignRight

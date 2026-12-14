@@ -42,7 +42,7 @@ Item {
 
                 width: parent.width - 60
                 elide: Text.ElideRight
-                text: (entry.modelData?.appName ?? "").toLowerCase()
+                text: (entry.critical ? "[!] " : "") + (entry.modelData?.appName ?? "").toLowerCase()
                 color: entry.critical ? Theme.urgent : Theme.fgFaint
                 font.pixelSize: Config.fontSmall
                 font.letterSpacing: 1
@@ -79,7 +79,7 @@ Item {
         }
     }
 
-    Rectangle {
+    MonoDivider {
         anchors.bottom: parent.bottom
         width: parent.width
         height: 1

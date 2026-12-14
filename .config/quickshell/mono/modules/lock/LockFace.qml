@@ -70,7 +70,7 @@ Item {
                 visible: root.controller.busy
             }
 
-            TextInput {
+            MonoInput {
                 id: input
 
                 anchors.fill: parent

@@ -14,6 +14,7 @@ Item {
     id: overlay
 
     property string title: ""
+    property bool searchable: true
 
     //  [{ "label": …, "detail": …, "current": bool, "value": … }]
     property var items: []
@@ -52,7 +53,11 @@ Item {
             }
         }
         overlay.visible = true;
-        search.forceActiveFocus();
+        for (let i = 0; i < overlay.items.length; i++) {
+            if (overlay.items[i].current === true) { overlay.index = i; break; }
+        }
+        if (overlay.searchable) search.forceActiveFocus();
+        else choiceKeys.forceActiveFocus();
     }
 
     function close(): void {
@@ -76,10 +81,21 @@ Item {
 
     onFilterChanged: overlay.index = 0
 
+    // Fixed menus don't need a search field to hold keyboard focus.
+    Item {
+        id: choiceKeys
+        visible: !overlay.searchable
+        Keys.onEscapePressed: overlay.close()
+        Keys.onUpPressed: overlay.move(-1)
+        Keys.onDownPressed: overlay.move(1)
+        Keys.onReturnPressed: overlay.take()
+        Keys.onEnterPressed: overlay.take()
+    }
+
     Rectangle {
         anchors.fill: parent
         color: Theme.bg
-        opacity: 0.9
+        opacity: 1
 
         MouseArea {
             anchors.fill: parent
@@ -90,41 +106,24 @@ Item {
     Rectangle {
         id: card
 
-        anchors.centerIn: parent
-        width: Math.min(parent.width - 32, 520)
-        height: Math.min(parent.height - 48, 44 + 1 + 40 + 1 + Math.max(1, overlay.shown.length) * 32 + 2)
+        anchors.fill: parent
+        anchors.margins: 12
         color: Theme.bg
         border.width: 1
         border.color: Theme.border
 
-        Item {
+        MonoHeader {
             id: head
-
             anchors.top: parent.top
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.margins: 1
-            height: 42
-
-            MonoText {
-                x: 15
-                anchors.verticalCenter: parent.verticalCenter
-                text: overlay.title
-                color: Theme.fgDim
-                font.letterSpacing: 1
-            }
-
-            MonoText {
-                anchors.right: parent.right
-                anchors.rightMargin: 15
-                anchors.verticalCenter: parent.verticalCenter
-                text: overlay.shown.length + " of " + overlay.items.length
-                color: Theme.fgFaint
-                font.pixelSize: Config.fontSmall
-            }
+            title: overlay.title
+            detail: String(overlay.shown.length)
+            onBack: overlay.close()
         }
 
-        Rectangle {
+        MonoDivider {
             id: headLine
 
             anchors.top: head.bottom
@@ -145,7 +144,9 @@ Item {
             anchors.right: parent.right
             anchors.leftMargin: 1
             anchors.rightMargin: 1
-            height: 38
+            height: overlay.searchable ? 40 : 0
+            opacity: overlay.searchable ? 1 : 0
+            clip: true
 
             MonoText {
                 id: caret
@@ -158,7 +159,7 @@ Item {
                 font.letterSpacing: 0
             }
 
-            TextInput {
+            MonoInput {
                 id: search
 
                 anchors.left: caret.right
@@ -172,6 +173,7 @@ Item {
                 selectByMouse: true
                 clip: true
 
+                readOnly: !overlay.searchable
                 onTextChanged: overlay.filter = search.text
 
                 Keys.onEscapePressed: overlay.close()
@@ -186,7 +188,7 @@ Item {
                     function onVisibleChanged() {
                         if (overlay.visible) {
                             search.text = "";
-                            search.forceActiveFocus();
+                            if (overlay.searchable) search.forceActiveFocus();
                         }
                     }
                 }
@@ -210,7 +212,7 @@ Item {
             anchors.right: parent.right
             anchors.leftMargin: 1
             anchors.rightMargin: 1
-            height: 1
+            height: overlay.searchable ? 1 : 0
             color: Theme.border
         }
 
@@ -233,24 +235,24 @@ Item {
             //  of what is visible.
             onCurrentIndexChanged: list.positionViewAtIndex(list.currentIndex, ListView.Contain)
 
-            delegate: Rectangle {
+            delegate: MonoListRow {
                 id: option
 
                 required property var modelData
                 required property int index
 
                 width: list.width
-                height: 32
-                color: option.index === overlay.index ? Theme.surface
-                    : (pick.containsMouse ? Theme.surface : "transparent")
+                height: Config.launcherRowHeight
+                selected: option.index === overlay.index
+                hovered: pick.containsMouse
 
                 MonoText {
                     id: tick
 
                     x: 14
                     anchors.verticalCenter: parent.verticalCenter
-                    text: (option.modelData.current ?? false) ? ">" : " "
-                    color: Theme.fg
+                    text: (option.modelData.current ?? false) ? "[x]" : "[ ]"
+                    color: option.ink
                     font.family: Config.fontMono
                     font.letterSpacing: 0
                 }
@@ -263,7 +265,7 @@ Item {
                     anchors.verticalCenter: parent.verticalCenter
                     elide: Text.ElideRight
                     text: String(option.modelData.label ?? "")
-                    color: (option.modelData.current ?? false) ? Theme.fg : Theme.fgDim
+                    color: option.ink
                 }
 
                 MonoText {
@@ -273,7 +275,7 @@ Item {
                     anchors.rightMargin: 14
                     anchors.verticalCenter: parent.verticalCenter
                     text: String(option.modelData.detail ?? "")
-                    color: Theme.fgFaint
+                    color: option.detailInk
                     font.pixelSize: Config.fontSmall
                 }
 

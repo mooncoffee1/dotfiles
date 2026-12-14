@@ -76,8 +76,7 @@ Rectangle {
                 //  lower rows carry the green the card already uses for
                 //  "playing". Enough to lift it off the black, not
                 //  enough to stop being a monochrome shell.
-                color: !root.running ? Theme.fgDim
-                    : index >= root.rows - 2 ? Theme.good : Theme.fg
+                color: root.running ? Theme.fg : Theme.fgDim
                 font.family: Config.fontMono
                 font.pixelSize: Config.fontSmall
                 font.letterSpacing: 0

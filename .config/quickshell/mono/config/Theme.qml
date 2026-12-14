@@ -22,18 +22,18 @@ Singleton {
             "bg": "#000000",
             "bgAlt": "#0a0a0a",
             "surface": "#161616",
-            "border": "#242424",
+            "border": "#353535",
             "borderActive": "#e8e8e8",
             "fg": "#e8e8e8",
-            "fgDim": "#8a8a8a",
-            "fgFaint": "#4a4a4a",
+            "fgDim": "#a0a0a0",
+            "fgFaint": "#808080",
             "accent": "#ffffff",
             "urgent": "#ffffff",
-            "urgentBg": "#3a0f0f",
+            "urgentBg": "#252525",
             //  Without these, a scheme that omits them resolves good and
             //  bad to the string "undefined", which is not a colour.
-            "good": "#7bb87b",
-            "bad": "#d46a6a"
+            "good": "#d8d8d8",
+            "bad": "#ffffff"
         })
 
     property var scheme: root.fallback
@@ -52,21 +52,31 @@ Singleton {
     readonly property color urgentBg: root.value("urgentBg")
     //  Only used where a reading genuinely needs a good/bad signal, like
     //  the battery meter. The rest of the shell stays monochrome.
-    readonly property color good: root.value("good")
-    readonly property color bad: root.value("bad")
+    readonly property color good: root.fg
+    readonly property color bad: root.urgent
 
     function value(key: string): string {
         const s = root.scheme;
         if (s && s[key] !== undefined && s[key] !== null && s[key] !== "")
-            return String(s[key]);
+            return key === "name" ? String(s[key]) : root.gray(String(s[key]), key);
         return String(root.fallback[key]);
+    }
+
+    // Preserve light/dark theme choice, but never leak hue into Mono.
+    function gray(value: string, key: string): string {
+        const m = /^#([0-9a-f]{6})$/i.exec(value);
+        if (!m) return String(root.fallback[key]);
+        const n = parseInt(m[1], 16);
+        const g = Math.round(0.2126 * ((n >> 16) & 255) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255));
+        const h = g.toString(16).padStart(2, "0");
+        return "#" + h + h + h;
     }
 
     function load(): void {
         try {
             const parsed = JSON.parse(colorsFile.text());
             if (parsed && typeof parsed === "object")
-                root.scheme = parsed;
+                root.scheme = parsed.name === "void" ? Object.assign({}, parsed, {bg: "#000000", bgAlt: "#0a0a0a", surface: "#161616", border: "#353535", fg: "#d8d8d8", fgDim: "#a0a0a0", fgFaint: "#808080", borderActive: "#e8e8e8", urgentBg: "#252525"}) : parsed;
             else
                 root.scheme = root.fallback;
         } catch (e) {

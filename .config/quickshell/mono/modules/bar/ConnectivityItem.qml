@@ -123,7 +123,7 @@ BarItem {
 
             //  Same rule as the rest of the popups: one line, full width,
             //  so the eye has a place to stop between the two halves.
-            Rectangle { width: parent.width; height: 1; color: Theme.border }
+            MonoDivider { width: parent.width; height: 1; color: Theme.border }
 
             MonoText {
                 text: root.btOn ? "bluetooth" : "bluetooth  ·  off"
@@ -182,7 +182,7 @@ BarItem {
                 }
             }
 
-            Rectangle { width: parent.width; height: 1; color: Theme.border }
+            MonoDivider { width: parent.width; height: 1; color: Theme.border }
 
             MonoText {
                 text: "click networks  ·  right bluetooth"

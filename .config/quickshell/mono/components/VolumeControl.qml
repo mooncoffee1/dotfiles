@@ -14,6 +14,7 @@ Item {
     property string label: ""
     property string widest: "100%"
     property color fill: Theme.fg
+    property bool inverted: false
     property real step: 0.05
 
     signal adjusted(real value)
@@ -30,7 +31,10 @@ Item {
         value: root.value
         label: root.label
         widest: root.widest
-        fill: root.fill
+        fill: root.inverted ? Theme.bg : root.fill
+        ink: root.inverted ? Theme.bg : Theme.fg
+        track: root.inverted ? Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, 0.48) : Theme.fgFaint
+        brackets: root.inverted ? Theme.bg : Theme.fgFaint
     }
 
     MouseArea {

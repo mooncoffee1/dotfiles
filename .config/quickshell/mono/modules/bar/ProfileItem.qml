@@ -66,7 +66,7 @@ BarItem {
                 color: Theme.fg
             }
 
-            Rectangle {
+            MonoDivider {
                 width: popupBody.width
                 height: 1
                 color: Theme.border

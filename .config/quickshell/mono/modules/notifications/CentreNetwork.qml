@@ -186,7 +186,7 @@ Item {
     Rectangle {
         anchors.fill: parent
         color: Theme.bg
-        opacity: 0.9
+        opacity: 1
 
         MouseArea {
             anchors.fill: parent
@@ -197,44 +197,24 @@ Item {
     Rectangle {
         id: card
 
-        anchors.centerIn: parent
-        width: Math.min(parent.width - 32, 520)
-        height: Math.min(parent.height - 48,
-            44 + 1 + 40 + 1 + Math.max(1, panel.shownNetworks.length) * 32 + 2
-                + (panel.note !== "" ? 25 : 0))
+        anchors.fill: parent
+        anchors.margins: 12
         color: Theme.bg
         border.width: 1
         border.color: Theme.border
 
-        Item {
+        MonoHeader {
             id: head
-
             anchors.top: parent.top
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.margins: 1
-            height: 42
-
-            MonoText {
-                x: 15
-                anchors.verticalCenter: parent.verticalCenter
-                text: "wifi"
-                color: Theme.fgDim
-                font.letterSpacing: 1
-            }
-
-            MonoText {
-                anchors.right: parent.right
-                anchors.rightMargin: 15
-                anchors.verticalCenter: parent.verticalCenter
-                text: panel.wifiOn ? panel.shownNetworks.length + " of " + panel.networks.length
-                    : "radio off"
-                color: Theme.fgFaint
-                font.pixelSize: Config.fontSmall
-            }
+            title: "wifi"
+            detail: panel.wifiOn ? panel.shownNetworks.length + " of " + panel.networks.length : "radio off"
+            onBack: panel.close()
         }
 
-        Rectangle {
+        MonoDivider {
             id: headLine
 
             anchors.top: head.bottom
@@ -255,7 +235,7 @@ Item {
             anchors.right: parent.right
             anchors.leftMargin: 1
             anchors.rightMargin: 1
-            height: 38
+            height: 40
 
             MonoText {
                 id: caret
@@ -268,7 +248,7 @@ Item {
                 font.letterSpacing: 0
             }
 
-            TextInput {
+            MonoInput {
                 id: field
 
                 anchors.left: caret.right
@@ -324,7 +304,7 @@ Item {
                     text: panel.asking !== null
                         ? (panel.replacing ? "new key for " : "key for ")
                             + String(panel.asking?.name ?? "")
-                        : "type to narrow  ·  right-click a row to forget it"
+                        : "search"
                     color: Theme.fgFaint
                     font.pixelSize: Config.fontSmall
                     visible: field.text === ""
@@ -332,7 +312,7 @@ Item {
             }
         }
 
-        Rectangle {
+        MonoDivider {
             id: searchLine
 
             anchors.top: searchRow.bottom
@@ -361,7 +341,7 @@ Item {
 
             onCurrentIndexChanged: list.positionViewAtIndex(list.currentIndex, ListView.Contain)
 
-            delegate: Rectangle {
+            delegate: MonoListRow {
                 id: row
 
                 required property var modelData
@@ -371,17 +351,17 @@ Item {
                 readonly property bool known: row.modelData?.known ?? false
 
                 width: list.width
-                height: 32
-                color: row.index === panel.index || pick.containsMouse
-                    ? Theme.surface : "transparent"
+                height: Config.launcherRowHeight
+                selected: row.index === panel.index
+                hovered: pick.containsMouse
 
                 MonoText {
                     id: tick
 
                     x: 14
                     anchors.verticalCenter: parent.verticalCenter
-                    text: row.here ? ">" : " "
-                    color: Theme.fg
+                    text: row.here ? "[x]" : "[ ]"
+                    color: row.ink
                     font.family: Config.fontMono
                     font.letterSpacing: 0
                 }
@@ -395,7 +375,7 @@ Item {
                     elide: Text.ElideRight
                     text: String(row.modelData?.name ?? "")
                         + (panel.isOpenNetwork(row.modelData) ? "" : "  #")
-                    color: row.here ? Theme.fg : Theme.fgDim
+                    color: row.ink
                 }
 
                 MonoText {
@@ -405,7 +385,7 @@ Item {
                     anchors.rightMargin: 10
                     anchors.verticalCenter: parent.verticalCenter
                     text: panel.stateOf(row.modelData)
-                    color: row.here ? Theme.good : Theme.fgFaint
+                    color: row.detailInk
                     font.pixelSize: Config.fontSmall
                 }
 
@@ -417,7 +397,9 @@ Item {
                     anchors.verticalCenter: parent.verticalCenter
                     width: 56
                     value: panel.strengthOf(row.modelData)
-                    fill: row.here ? Theme.fg : Theme.fgDim
+                    fill: row.ink
+                    track: row.selected ? Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, 0.48) : Theme.fgFaint
+                    brackets: row.detailInk
                 }
 
                 MouseArea {
@@ -459,7 +441,7 @@ Item {
             height: panel.note !== "" ? 25 : 0
             visible: panel.note !== ""
 
-            Rectangle {
+            MonoDivider {
                 anchors.top: parent.top
                 anchors.left: parent.left
                 anchors.right: parent.right

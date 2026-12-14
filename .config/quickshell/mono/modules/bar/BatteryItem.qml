@@ -28,12 +28,12 @@ BarItem {
         if (!Config.batteryColorCoded)
             return Theme.fg;
         if (Battery.charging)
-            return Theme.good;
+            return Theme.fg;
         if (root.warning)
             return Theme.bad;
         if (Battery.percent <= 35)
             return Theme.fgDim;
-        return Theme.good;
+        return Theme.fg;
     }
 
     //  Running down and low enough to care about. Charging never warns:
@@ -56,7 +56,7 @@ BarItem {
 
 
     MonoText {
-        text: "BAT " + (Battery.charging ? "+" : "") + Battery.percent
+        text: "BAT " + (Battery.charging ? "+" : root.warning || Battery.critical ? "!" : "") + Battery.percent
         color: {
             //  Critical inverts the whole item, so the text takes the
             //  background colour to stay legible against it.
@@ -85,29 +85,6 @@ BarItem {
         if (root.hoveredLong) {
             SysInfo.unwatch();
             PowerExtra.unwatch();
-        }
-    }
-
-    component InfoRow: Item {
-        property string key: ""
-        property string value: ""
-
-        width: parent ? parent.width : 0
-        implicitHeight: 15
-        height: implicitHeight
-
-        MonoText {
-            anchors.left: parent.left
-            text: parent.key
-            color: Theme.fgFaint
-            font.pixelSize: Config.fontSmall
-        }
-
-        MonoText {
-            anchors.right: parent.right
-            text: parent.value
-            color: Theme.fgDim
-            font.pixelSize: Config.fontSmall
         }
     }
 
@@ -149,7 +126,7 @@ BarItem {
                 font.pixelSize: Config.fontSmall
             }
 
-            Rectangle { width: parent.width; height: 1; color: Theme.border }
+            MonoDivider { width: parent.width; height: 1; color: Theme.border }
 
             InfoRow {
                 //  sysfs power_now is a magnitude, not a signed flow: it
@@ -173,7 +150,7 @@ BarItem {
 
 
 
-            Rectangle { width: parent.width; height: 1; color: Theme.border }
+            MonoDivider { width: parent.width; height: 1; color: Theme.border }
 
             InfoRow {
                 key: "cpu temperature"

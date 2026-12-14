@@ -67,7 +67,7 @@ BarItem {
                 font.pixelSize: Config.fontSmall
             }
 
-            Rectangle {
+            MonoDivider {
                 width: popupBody.width
                 height: 1
                 color: Theme.border

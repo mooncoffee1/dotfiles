@@ -391,7 +391,7 @@ Item {
     Rectangle {
         anchors.fill: parent
         color: Theme.bg
-        opacity: 0.9
+        opacity: 1
 
         MouseArea {
             anchors.fill: parent
@@ -402,42 +402,24 @@ Item {
     Rectangle {
         id: card
 
-        anchors.centerIn: parent
-        width: Math.min(parent.width - 32, 520)
-        height: Math.min(parent.height - 48, 44 + 1 + 40 + 1 + panel.listHeight + 2)
+        anchors.fill: parent
+        anchors.margins: 12
         color: Theme.bg
         border.width: 1
         border.color: Theme.border
 
-        Item {
+        MonoHeader {
             id: head
-
             anchors.top: parent.top
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.margins: 1
-            height: 42
-
-            MonoText {
-                x: 15
-                anchors.verticalCenter: parent.verticalCenter
-                text: "sound"
-                color: Theme.fgDim
-                font.letterSpacing: 1
-            }
-
-            MonoText {
-                anchors.right: parent.right
-                anchors.rightMargin: 15
-                anchors.verticalCenter: parent.verticalCenter
-                text: panel.note !== "" ? panel.note
-                    : panel.playback.length + panel.capture.length + " streaming"
-                color: panel.note !== "" ? Theme.fgDim : Theme.fgFaint
-                font.pixelSize: Config.fontSmall
-            }
+            title: "sound"
+            detail: panel.note !== "" ? panel.note : panel.playback.length + panel.capture.length + " streaming"
+            onBack: panel.close()
         }
 
-        Rectangle {
+        MonoDivider {
             id: headLine
 
             anchors.top: head.bottom
@@ -457,7 +439,7 @@ Item {
             anchors.right: parent.right
             anchors.leftMargin: 1
             anchors.rightMargin: 1
-            height: 38
+            height: 40
 
             MonoText {
                 id: caret
@@ -470,7 +452,7 @@ Item {
                 font.letterSpacing: 0
             }
 
-            TextInput {
+            MonoInput {
                 id: field
 
                 anchors.left: caret.right
@@ -506,7 +488,7 @@ Item {
                 MonoText {
                     anchors.left: parent.left
                     anchors.verticalCenter: parent.verticalCenter
-                    text: "type to narrow  ·  click a bar to set it  ·  right-click mutes"
+                    text: "search"
                     color: Theme.fgFaint
                     font.pixelSize: Config.fontSmall
                     visible: field.text === ""
@@ -514,7 +496,7 @@ Item {
             }
         }
 
-        Rectangle {
+        MonoDivider {
             id: searchLine
 
             anchors.top: searchRow.bottom
@@ -542,7 +524,7 @@ Item {
 
             onCurrentIndexChanged: list.positionViewAtIndex(list.currentIndex, ListView.Contain)
 
-            delegate: Item {
+            delegate: MonoListRow {
                 id: row
 
                 required property var modelData
@@ -561,12 +543,8 @@ Item {
                 width: list.width
                 height: panel.heightOf(row.kind)
 
-                Rectangle {
-                    anchors.fill: parent
-                    visible: row.kind !== "head"
-                    color: row.index === panel.index || touch.containsMouse
-                        ? Theme.surface : "transparent"
-                }
+                selected: row.kind !== "head" && row.index === panel.index
+                hovered: row.kind !== "head" && touch.containsMouse
 
                 //  ---- a heading ------------------------------------
                 MonoText {
@@ -603,7 +581,7 @@ Item {
                             anchors.rightMargin: 10
                             elide: Text.ElideRight
                             text: String(row.modelData.label ?? "")
-                            color: row.here ? Theme.fg : Theme.fgDim
+                            color: row.ink
                         }
 
                         MonoText {
@@ -612,8 +590,8 @@ Item {
                             anchors.right: parent.right
                             anchors.verticalCenter: parent.verticalCenter
                             visible: row.here
-                            text: "in use"
-                            color: Theme.good
+                            text: "[x] in use"
+                            color: row.detailInk
                             font.pixelSize: Config.fontSmall
                         }
 
@@ -633,6 +611,7 @@ Item {
                         value: row.level
                         label: row.muted ? "mute" : Math.round(row.level * 100) + "%"
                         fill: panel.volumeColour(row.level, row.muted)
+                        inverted: row.selected
 
                         onAdjusted: v => panel.setVolume(row.node, v)
                         onToggled: panel.toggleMute(row.node)
@@ -659,7 +638,7 @@ Item {
                             width: parent.width * 0.55
                             elide: Text.ElideRight
                             text: String(row.modelData.label ?? "")
-                            color: row.muted ? Theme.fgFaint : Theme.fg
+                            color: row.muted ? row.detailInk : row.ink
                         }
 
                         MonoText {
@@ -668,7 +647,7 @@ Item {
                             horizontalAlignment: Text.AlignRight
                             elide: Text.ElideRight
                             text: panel.streamDetail(row.node)
-                            color: Theme.fgFaint
+                            color: row.detailInk
                             font.pixelSize: Config.fontSmall
                         }
                     }
@@ -678,6 +657,7 @@ Item {
                         value: row.level
                         label: row.muted ? "mute" : Math.round(row.level * 100) + "%"
                         fill: panel.volumeColour(row.level, row.muted)
+                        inverted: row.selected
 
                         onAdjusted: v => panel.setVolume(row.node, v)
                         onToggled: panel.toggleMute(row.node)

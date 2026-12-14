@@ -37,8 +37,18 @@ Scope {
     //  Folded or not, remembered between sessions.
     property bool calendarOpen: Prefs.bool("centreCalendar", false)
     property int monthOffset: 0
+    property int quickIndex: -1
 
     readonly property int pad: 16
+
+    function activateQuick(details: bool): void {
+        const index = root.quickIndex;
+        if (index < 0) return;
+        if (index === 0) { if (details) netPanel.open(); else centre.toggleWifi(); }
+        else if (index === 1) { if (details) btPanel.open(); else centre.toggleBt(); }
+        else if (index === 2) { if (details) centre.pickCaffeine(); else Caffeine.toggle(); }
+        else if (index === 3) { if (details) audioPanel.open("output"); else Audio.toggleMute(); }
+    }
 
     function toggle(): void {
         if (root.isOpen) root.close();
@@ -52,10 +62,11 @@ Scope {
             if (screen.name === name) { root.targetScreen = screen; break; }
         }
         root.monthOffset = 0;
+        root.quickIndex = -1;
         root.isOpen = true;
         Notifs.markRead();
         Qt.callLater(() => {
-            if (root.isOpen) { grab.active = true; keyTarget.forceActiveFocus(); }
+            if (root.isOpen) { grab.active = true; if (!netPanel.shown && !btPanel.shown && !audioPanel.shown && !chooser.visible) keyTarget.forceActiveFocus(); }
         });
     }
 
@@ -66,6 +77,7 @@ Scope {
         netPanel.close();
         btPanel.close();
         audioPanel.close();
+        chooser.close();
         root.isOpen = false;
         grab.active = false;
     }
@@ -79,6 +91,9 @@ Scope {
         //  signal handlers, and the refusal is silent - the connection
         //  simply never forms and the bar click goes nowhere.
         function onRequested(card) {
+            if (root.isOpen) {
+                netPanel.close(); btPanel.close(); audioPanel.close(); chooser.close();
+            }
             root.open();
             if (card === "wifi")
                 netPanel.open();
@@ -125,8 +140,15 @@ Scope {
             anchors.fill: parent
             focus: true
 
+            Keys.onDownPressed: root.quickIndex = (root.quickIndex + 1) % 4
+            Keys.onUpPressed: root.quickIndex = root.quickIndex < 0 ? 3 : (root.quickIndex + 3) % 4
+            Keys.onReturnPressed: root.activateQuick(false)
+            Keys.onEnterPressed: root.activateQuick(false)
+            Keys.onRightPressed: root.activateQuick(true)
             Keys.onEscapePressed: {
-                if (netPanel.shown)
+                if (chooser.visible)
+                    chooser.close();
+                else if (netPanel.shown)
                     netPanel.close();
                 else if (btPanel.shown)
                     btPanel.close();
@@ -205,18 +227,7 @@ Scope {
                     font.letterSpacing: 0
                 }
 
-                //  Drawn long and cut to fit, so it ends before the
-                //  buttons rather than running underneath them.
-                MonoText {
-                    width: win.width - root.pad - actions.width - 26
-                    clip: true
-                    text: "=".repeat(200)
-                    color: Theme.fgFaint
-                    font.family: Config.fontMono
-                    font.pixelSize: Config.fontSmall
-                    font.letterSpacing: 0
-                    opacity: 0.6
-                }
+
             }
 
             Row {
@@ -228,7 +239,7 @@ Scope {
                 spacing: 6
 
                 Action {
-                    label: "dnd"
+                    label: Notifs.dnd ? "dnd [x]" : "dnd [ ]"
                     lit: Notifs.dnd
                     onActivated: Notifs.toggleDnd()
                 }
@@ -236,7 +247,7 @@ Scope {
             }
         }
 
-        Rectangle {
+        MonoDivider {
             id: headerLine
 
             anchors.top: header.bottom
@@ -261,12 +272,11 @@ Scope {
             //  ---- what is playing ------------------------------------
             Rectangle {
                 width: parent.width
-                implicitHeight: body.height + 22
+                implicitHeight: body.height + 8
                 height: implicitHeight
                 visible: centre.player !== null
                 color: "transparent"
-                border.width: 1
-                border.color: Theme.border
+                border.width: 0
 
                 //  An Item rather than a Row: a positioner refuses to let
                 //  its children anchor, and these two want centring
@@ -274,9 +284,9 @@ Scope {
                 Item {
                     id: body
 
-                    x: 11
+                    x: 0
                     anchors.verticalCenter: parent.verticalCenter
-                    width: parent.width - 22
+                    width: parent.width
                     height: Math.max(vis.height, info.height)
 
                     CentreVisualizer {
@@ -284,7 +294,7 @@ Scope {
 
                         anchors.left: parent.left
                         anchors.verticalCenter: parent.verticalCenter
-                        running: root.isOpen && centre.playing
+                        running: root.isOpen && centre.playing && !netPanel.shown && !btPanel.shown && !audioPanel.shown && !chooser.visible
                     }
 
                     Column {
@@ -316,8 +326,8 @@ Scope {
 
                                 anchors.right: parent.right
                                 anchors.verticalCenter: parent.verticalCenter
-                                text: centre.playing ? "playing" : "paused"
-                                color: centre.playing ? Theme.good : Theme.fgFaint
+                                text: centre.playing ? "playing >" : "paused ||"
+                                color: centre.playing ? Theme.fg : Theme.fgDim
                                 font.pixelSize: Config.fontSmall
                             }
                         }
@@ -382,8 +392,8 @@ Scope {
                             Action { label: "|<"; onActivated: centre.player?.previous() }
 
                             Action {
-                                label: centre.playing ? "||" : ">"
-                                lit: centre.playing
+                                label: centre.playing ? "||" : "|>"
+                                primary: true
                                 onActivated: centre.player?.togglePlaying()
                             }
 
@@ -395,54 +405,64 @@ Scope {
             }
 
             //  ---- four switches --------------------------------------
-            Grid {
+            SectionHead { text: "quick settings"; trailing: "04" }
+
+            Column {
                 width: parent.width
-                columns: 2
-                spacing: 8
+                spacing: 2
 
                 CentreTile {
-                    width: (fixedTop.width - 8) / 2
+                    width: parent.width
                     caption: "network"
+                    keyboardSelected: root.quickIndex === 0
+                    pointerSelectionAllowed: root.quickIndex < 0
                     state_: centre.ssid !== "" ? centre.ssid : "on"
                     on: centre.wifiOn
                     hint: "click on/off · right networks"
 
-                    onClicked: centre.toggleWifi()
+                    onClicked: { root.quickIndex = -1; centre.toggleWifi(); }
                     onRightClicked: netPanel.open()
                 }
 
                 CentreTile {
-                    width: (fixedTop.width - 8) / 2
+                    width: parent.width
                     caption: "bluetooth"
+                    keyboardSelected: root.quickIndex === 1
+                    pointerSelectionAllowed: root.quickIndex < 0
                     state_: centre.btDevices + " linked"
                     on: centre.btOn
                     hint: "click on/off · right devices"
 
-                    onClicked: centre.toggleBt()
+                    onClicked: { root.quickIndex = -1; centre.toggleBt(); }
                     onRightClicked: btPanel.open()
                 }
 
                 CentreTile {
-                    width: (fixedTop.width - 8) / 2
+                    width: parent.width
                     caption: "caffeine"
+                    keyboardSelected: root.quickIndex === 2
+                    pointerSelectionAllowed: root.quickIndex < 0
                     state_: Caffeine.until > 0 ? Caffeine.minutesLeft + " min left" : "no sleep"
                     on: Caffeine.active
-                    tone: Theme.good
+                    symbol: Caffeine.active ? "~uD" : "uD"
                     hint: "click hold · right timed"
 
-                    onClicked: Caffeine.toggle()
+                    onClicked: { root.quickIndex = -1; Caffeine.toggle(); }
                     onRightClicked: centre.pickCaffeine()
                 }
 
                 CentreTile {
-                    width: (fixedTop.width - 8) / 2
+                    width: parent.width
                     caption: "sound"
+                    keyboardSelected: root.quickIndex === 3
+                    pointerSelectionAllowed: root.quickIndex < 0
+                    symbol: Audio.muted ? ">.." : ">))"
                     state_: Audio.muted ? "muted" : Audio.percent + "%"
                     on: !Audio.muted && Audio.ready
                     warn: Audio.muted
                     hint: "click mute · right mixer"
 
-                    onClicked: Audio.toggleMute()
+                    onClicked: { root.quickIndex = -1; Audio.toggleMute(); }
                     onRightClicked: audioPanel.open("output")
                 }
             }
@@ -451,7 +471,7 @@ Scope {
         //  ---- what arrived ------------------------------------------------
         //  The panel holds three things that have nothing to do with
         //  each other, so each gets a line of its own to sit behind.
-        Rectangle {
+        MonoDivider {
             id: feedRule
 
             anchors.top: fixedTop.bottom
@@ -479,7 +499,7 @@ Scope {
                 anchors.rightMargin: 10
                 anchors.verticalCenter: parent.verticalCenter
                 text: "notifications"
-                trailing: Notifs.hasHistory ? String(Notifs.history.length) : ""
+                trailing: String(Notifs.history.length).padStart(2, "0")
             }
 
             //  Next to the thing it clears rather than up in the header,
@@ -568,7 +588,7 @@ Scope {
             target: feed
         }
 
-        Rectangle {
+        MonoDivider {
             id: calendarRule
 
             anchors.bottom: calendar.top
@@ -594,7 +614,7 @@ Scope {
             SectionHead {
                 width: parent.width
                 text: "calendar"
-                trailing: root.calendarOpen ? "hide" : "show"
+                trailing: root.calendarOpen ? "[-] hide" : "[+] show"
                 trailingColor: fold.containsMouse ? Theme.fg : Theme.fgFaint
 
                 MouseArea {
@@ -667,6 +687,7 @@ Scope {
 
         ChoiceOverlay {
             id: chooser
+            searchable: false
 
             anchors.fill: parent
 

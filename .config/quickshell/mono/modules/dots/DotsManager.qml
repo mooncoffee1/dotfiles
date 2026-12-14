@@ -466,7 +466,7 @@ Scope {
                     }
                 }
 
-                Rectangle {
+                MonoDivider {
                     id: headerRule
 
                     anchors.top: header.bottom
@@ -508,7 +508,7 @@ Scope {
                         preferredHighlightBegin: Config.dotsRowHeight
                         preferredHighlightEnd: body.height - Config.dotsRowHeight
 
-                        delegate: Rectangle {
+                        delegate: MonoListRow {
                             id: row
 
                             required property var modelData
@@ -516,7 +516,7 @@ Scope {
 
                             width: list.width
                             height: Config.dotsRowHeight
-                            color: row.index === list.currentIndex ? Theme.surface : "transparent"
+                            selected: row.index === list.currentIndex
 
                             readonly property bool risky: String(row.modelData?.risk ?? "") !== ""
 
@@ -534,7 +534,7 @@ Scope {
                                 x: 14
                                 anchors.verticalCenter: parent.verticalCenter
                                 text: row.modelData?.tracked ? "[x]" : "[ ]"
-                                color: row.modelData?.tracked ? Theme.fg : Theme.fgFaint
+                                color: row.modelData?.tracked ? row.ink : row.detailInk
                                 font.pixelSize: Config.fontSmall
                             }
 
@@ -544,7 +544,7 @@ Scope {
                                 width: 190
                                 elide: Text.ElideRight
                                 text: String(row.modelData?.name ?? "")
-                                color: row.modelData?.tracked ? Theme.fg : Theme.fgDim
+                                color: row.modelData?.tracked ? row.ink : row.mutedInk
                                 font.pixelSize: Config.fontSmall
                             }
 
@@ -554,7 +554,7 @@ Scope {
                                 horizontalAlignment: Text.AlignRight
                                 width: 54
                                 text: root.human(row.modelData?.bytes)
-                                color: Theme.fgFaint
+                                color: row.detailInk
                                 font.pixelSize: Config.fontSmall
                             }
 
@@ -564,7 +564,7 @@ Scope {
                                 horizontalAlignment: Text.AlignRight
                                 width: 54
                                 text: String(row.modelData?.files ?? 0)
-                                color: Theme.fgFaint
+                                color: row.detailInk
                                 font.pixelSize: Config.fontSmall
                             }
 
@@ -582,14 +582,14 @@ Scope {
                                         return "regenerated";
                                     return "";
                                 }
-                                color: row.risky ? Theme.fg : Theme.fgFaint
+                                color: row.risky ? row.ink : row.detailInk
                                 font.pixelSize: Config.fontSmall
                             }
                         }
                     }
                 }
 
-                Rectangle {
+                MonoDivider {
                     id: footerRule
 
                     anchors.top: body.bottom

@@ -39,7 +39,7 @@ PanelWindow {
     }
 
     //  Hairline on the inner edge of the bar.
-    Rectangle {
+    MonoDivider {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.top: Config.barTop ? undefined : parent.top

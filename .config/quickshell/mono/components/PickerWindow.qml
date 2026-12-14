@@ -124,7 +124,7 @@ PanelWindow {
                 color: Theme.fgFaint
             }
 
-            TextInput {
+            MonoInput {
                 id: input
 
                 anchors.left: promptLabel.right
@@ -170,7 +170,7 @@ PanelWindow {
             }
         }
 
-        Rectangle {
+        MonoDivider {
             anchors.top: header.bottom
             width: parent.width
             height: 1
@@ -214,7 +214,7 @@ PanelWindow {
                 boundsBehavior: Flickable.StopAtBounds
                 highlightMoveDuration: 0
 
-                delegate: Rectangle {
+                delegate: MonoListRow {
                     id: row
 
                     required property var modelData
@@ -222,7 +222,7 @@ PanelWindow {
 
                     width: list.width
                     height: Config.pickerRowHeight
-                    color: row.index === root.selected ? Theme.fg : "transparent"
+                    selected: row.index === root.selected
 
                     MouseArea {
                         anchors.fill: parent
@@ -241,7 +241,7 @@ PanelWindow {
                         anchors.verticalCenter: parent.verticalCenter
                         width: visible ? root.glyphWidth : 0
                         text: row.modelData?.glyph ?? ""
-                        color: row.index === root.selected ? Theme.bg : Theme.fg
+                        color: row.ink
                         font.pixelSize: Config.fontSize + 4
                         visible: (row.modelData?.glyph ?? "") !== ""
                     }
@@ -254,7 +254,7 @@ PanelWindow {
                         anchors.verticalCenter: parent.verticalCenter
                         width: Math.min(implicitWidth, row.width - (glyph.visible ? root.glyphWidth + 40 : 40) - detail.width)
                         text: row.modelData?.label ?? ""
-                        color: row.index === root.selected ? Theme.bg : Theme.fg
+                        color: row.ink
                         elide: Text.ElideRight
                     }
 
@@ -265,7 +265,7 @@ PanelWindow {
                         anchors.rightMargin: 14
                         anchors.verticalCenter: parent.verticalCenter
                         text: row.modelData?.detail ?? ""
-                        color: row.index === root.selected ? Theme.bg : Theme.fgFaint
+                        color: row.detailInk
                         font.pixelSize: Config.fontSmall
                         elide: Text.ElideRight
                     }

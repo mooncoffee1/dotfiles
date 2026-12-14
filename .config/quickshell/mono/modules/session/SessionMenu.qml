@@ -170,7 +170,7 @@ Scope {
                     Repeater {
                         model: root.entries
 
-                        Rectangle {
+                        MonoListRow {
                             id: row
 
                             required property var modelData
@@ -178,7 +178,7 @@ Scope {
 
                             width: column.width
                             height: 44
-                            color: row.index === root.selected ? Theme.fg : "transparent"
+                            selected: row.index === root.selected
 
                             MouseArea {
                                 anchors.fill: parent
@@ -191,7 +191,7 @@ Scope {
                                 x: 16
                                 anchors.verticalCenter: parent.verticalCenter
                                 text: String(row.index + 1)
-                                color: row.index === root.selected ? Theme.bg : Theme.fgFaint
+                                color: row.detailInk
                                 font.pixelSize: Config.fontSmall
                             }
 
@@ -199,7 +199,7 @@ Scope {
                                 x: 40
                                 anchors.verticalCenter: parent.verticalCenter
                                 text: row.modelData.label
-                                color: row.index === root.selected ? Theme.bg : Theme.fg
+                                color: row.ink
                             }
 
                             MonoText {
@@ -207,7 +207,7 @@ Scope {
                                 anchors.rightMargin: 16
                                 anchors.verticalCenter: parent.verticalCenter
                                 text: row.modelData.detail
-                                color: row.index === root.selected ? Theme.bg : Theme.fgFaint
+                                color: row.detailInk
                                 font.pixelSize: Config.fontSmall
                             }
                         }

@@ -230,7 +230,7 @@ Scope {
                     color: Theme.fgFaint
                 }
 
-                TextInput {
+                MonoInput {
                     id: input
 
                     anchors.left: promptLabel.right
@@ -281,7 +281,7 @@ Scope {
                 }
             }
 
-            Rectangle {
+            MonoDivider {
                 anchors.top: header.bottom
                 width: parent.width
                 height: 1

@@ -249,7 +249,7 @@ PopupWindow {
                         height: row.sep ? Config.trayMenuSepHeight
                                         : Config.trayMenuRowHeight
 
-                        Rectangle {
+                        MonoDivider {
                             visible: row.sep
                             anchors.verticalCenter: parent.verticalCenter
                             width: parent.width
@@ -265,7 +265,7 @@ PopupWindow {
                             visible: !row.sep
                             anchors.fill: parent
                             color: hover.hovered && row.usable
-                                ? Theme.surface
+                                ? Theme.fg
                                 : "transparent"
 
                             Behavior on color {
@@ -295,7 +295,7 @@ PopupWindow {
                             anchors.verticalCenter: parent.verticalCenter
                             elide: Text.ElideRight
                             text: root.label(row.modelData)
-                            color: row.usable ? Theme.fg : Theme.fgFaint
+                            color: hover.hovered && row.usable ? Theme.bg : row.usable ? Theme.fg : Theme.fgFaint
                         }
 
                         MonoText {
@@ -303,8 +303,8 @@ PopupWindow {
                             anchors.right: parent.right
                             anchors.rightMargin: Config.trayMenuPadding
                             anchors.verticalCenter: parent.verticalCenter
-                            text: "\u203a"
-                            color: hover.hovered ? Theme.fgDim : Theme.fgFaint
+                            text: ">"
+                            color: hover.hovered && row.usable ? Theme.bg : Theme.fgFaint
                         }
                     }
                 }

@@ -76,7 +76,7 @@ Row {
             onScrolled: delta => root.step(delta > 0)
 
             MonoText {
-                text: item.modelData?.name || String(item.modelData?.id ?? "")
+                text: (item.needsAttention ? "!" : "") + (item.modelData?.name || String(item.modelData?.id ?? ""))
                 color: item.active ? Theme.bg : (item.needsAttention ? Config.workspaceAttentionColor : Theme.fgDim)
                 font.weight: item.needsAttention ? Font.Bold : Config.fontWeight
             }

@@ -251,7 +251,7 @@ Scope {
                     width: parent.width - 40
                     spacing: 12
                     MonoText { text: "authentication"; color: Theme.fgDim; font.pixelSize: Config.fontSmall }
-                    Rectangle { width: parent.width; height: 1; color: Theme.border }
+                    MonoDivider { width: parent.width; height: 1; color: Theme.border }
                     MonoText { text: "authentication required"; font.pixelSize: Config.fontSize + 5; width: parent.width; wrapMode: Text.Wrap }
                     MonoText {
                         width: parent.width
@@ -297,13 +297,13 @@ Scope {
                         //  request made before the prompt arrives is dropped
                         //  on the floor. Ask again at the moment we appear.
                         onVisibleChanged: if (visible) Qt.callLater(root.restorePromptFocus)
-                        TextInput {
+                        MonoInput {
                             id: response
                             //  Focused item within the FocusScope above.
                             focus: true
                             anchors.fill: parent; anchors.margins: 10
                             verticalAlignment: TextInput.AlignVCenter
-                            color: Theme.fg; selectionColor: Theme.fgDim; selectedTextColor: Theme.bg
+                            color: Theme.fg; selectionColor: Theme.fg; selectedTextColor: Theme.bg
                             font.family: Config.fontFamily; font.pixelSize: Config.fontSize
                             enabled: root.responseRequired && !root.submitting
                             echoMode: root.responseRequired && root.flow.responseVisible ? TextInput.Normal : TextInput.Password
@@ -331,22 +331,20 @@ Scope {
                         width: parent.width; wrapMode: Text.Wrap
                         visible: text.length > 0
                         text: root.flow && root.flow.supplementaryMessage ? root.flow.supplementaryMessage : root.failure
-                        color: root.failure || (root.flow && root.flow.supplementaryIsError) ? "#e05252" : Theme.fgDim
+                        color: root.failure || (root.flow && root.flow.supplementaryIsError) ? Theme.urgent : Theme.fgDim
                     }
                     Row {
                         width: parent.width; spacing: 8
-                        Rectangle {
-                            width: (parent.width - 8) / 2; height: 36
-                            color: cancelMouse.containsMouse ? Theme.surface : Theme.bg
-                            border.width: 1; border.color: Theme.border
-                            MonoText { anchors.centerIn: parent; text: "cancel"; color: Theme.fgDim }
-                            MouseArea { id: cancelMouse; anchors.fill: parent; hoverEnabled: true; onClicked: root.cancel() }
+                        Action {
+                            width: (parent.width - 8) / 2; height: 30
+                            label: "cancel"; onActivated: root.cancel()
                         }
-                        Rectangle {
-                            width: (parent.width - 8) / 2; height: 36
-                            color: root.responseRequired && !root.submitting ? Theme.fg : Theme.surface
-                            MonoText { anchors.centerIn: parent; text: root.submitting ? "waiting…" : "authenticate"; color: root.responseRequired && !root.submitting ? Theme.bg : Theme.fgDim }
-                            MouseArea { anchors.fill: parent; enabled: root.responseRequired && !root.submitting; onClicked: root.submit() }
+                        Action {
+                            width: (parent.width - 8) / 2; height: 30
+                            label: root.submitting ? "waiting..." : "authenticate"
+                            dim: !root.responseRequired || root.submitting
+                            primary: !dim
+                            onActivated: root.submit()
                         }
                     }
                     MonoText { text: "ESC — Cancel  /  ENTER — Authenticate"; color: Theme.fgFaint; font.pixelSize: Config.fontSmall }

@@ -124,7 +124,7 @@ Singleton {
     readonly property int osdHeight: 62
     readonly property int osdMargin: 80
     readonly property int osdTimeout: 1600
-    readonly property color workspaceAttentionColor: "#e05252"
+    readonly property color workspaceAttentionColor: Theme.urgent
 
     //  ---- lockscreen -------------------------------------------------
     //  Idle and DPMS are managed externally by hypridle.
@@ -185,7 +185,7 @@ Singleton {
     //  ---- pickers and screenshots --------------------------------------
     readonly property int pickerWidth: 620
     readonly property int pickerMaxHeight: 420
-    readonly property int pickerRowHeight: 32
+    readonly property int pickerRowHeight: root.launcherRowHeight
     //  Where screenshots land is decided by the `mono-shot` helper, not
     //  from here. There used to be a screenshotDir here that nothing read,
     //  so editing it did nothing - worse than no setting at all. Edit

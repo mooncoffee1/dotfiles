@@ -16,6 +16,10 @@ Rectangle {
     property string label: ""
     property bool lit: false
     property bool dim: false
+    property bool primary: false
+    readonly property bool hovered: press.containsMouse
+    readonly property bool inverted: !button.dim && (button.primary || press.containsMouse)
+    property bool parentInverted: false
 
     //  What "on" looks like. Everything is Theme.fg unless the state
     //  itself means something - a performance profile that costs battery
@@ -29,20 +33,19 @@ Rectangle {
     width: implicitWidth
     height: implicitHeight
 
-    opacity: button.dim ? 0.4 : 1
-    color: button.lit ? button.accent
-        : (press.containsMouse && !button.dim ? Theme.surface : "transparent")
+    opacity: button.dim ? 0.65 : 1
+    color: button.inverted ? (button.parentInverted ? Theme.bg : Theme.fg) : "transparent"
     border.width: 1
-    border.color: button.lit ? button.accent : Theme.border
+    border.color: button.parentInverted ? Theme.bg : button.inverted || button.lit ? Theme.fg : Theme.border
 
     MonoText {
         id: caption
 
         anchors.centerIn: parent
         text: button.label
-        color: button.lit ? Theme.bg : Theme.fgDim
+        color: button.parentInverted ? (button.inverted ? Theme.fg : Theme.bg) : button.inverted ? Theme.bg : button.lit ? Theme.fg : Theme.fgDim
         font.pixelSize: Config.fontSmall
-        font.letterSpacing: 1
+        font.letterSpacing: Config.fontSpacing
     }
 
     MouseArea {

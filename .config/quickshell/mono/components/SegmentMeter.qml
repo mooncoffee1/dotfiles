@@ -35,6 +35,8 @@ Item {
 
     property color fill: Theme.fg
     property color track: Theme.fgFaint
+    property color ink: Theme.fg
+    property color brackets: Theme.fgFaint
     property int gap: 8
 
     //  Covers the frame or two before the fonts have loaded and
@@ -129,7 +131,7 @@ Item {
             visible: root.label !== ""
             width: root.labelWidth
             text: root.label
-            color: Theme.fg
+            color: root.ink
         }
 
         //  The two fonts have different line heights and a Row top-aligns,
@@ -140,7 +142,7 @@ Item {
 
             MonoText {
                 text: "["
-                color: Theme.fgFaint
+                color: root.brackets
                 font.family: Config.fontMono
                 font.letterSpacing: 0
             }
@@ -161,7 +163,7 @@ Item {
 
             MonoText {
                 text: "]"
-                color: Theme.fgFaint
+                color: root.brackets
                 font.family: Config.fontMono
                 font.letterSpacing: 0
             }

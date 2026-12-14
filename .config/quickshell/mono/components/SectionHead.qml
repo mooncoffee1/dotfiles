@@ -12,7 +12,7 @@ Item {
     id: head
 
     property string text: ""
-    property string mark: "·"
+    property string mark: "."
     property color textColor: Theme.fgDim
 
     //  Something to put at the right end: a count, a state, a reading.
@@ -31,7 +31,7 @@ Item {
         text: head.text
         color: head.textColor
         font.pixelSize: Config.fontSmall
-        font.letterSpacing: 1
+        font.letterSpacing: Config.fontSpacing
     }
 
     MonoText {
@@ -61,6 +61,6 @@ Item {
         font.family: Config.fontMono
         font.pixelSize: Config.fontSmall
         font.letterSpacing: 2
-        opacity: 0.6
+        opacity: 0.55
     }
 }
