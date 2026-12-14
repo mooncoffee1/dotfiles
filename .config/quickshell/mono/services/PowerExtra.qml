@@ -39,7 +39,37 @@ Singleton {
     property int cycleCount: -1
     property real energyFullWh: 0
     property real energyDesignWh: 0
+    //  The smoothed draw, which is the only one worth showing. The raw
+    //  value from the EC is an instantaneous sample and it swings by a
+    //  factor of two between one read and the next - 7 W and 14 W two
+    //  seconds apart on the same idle machine. A single sample is a coin
+    //  flip, so this is the mean of the last few.
     property real powerW: 0
+
+    //  The latest raw reading, kept for anything that genuinely wants
+    //  the instant rather than the trend.
+    property real powerNowW: 0
+
+    property var powerSamples: []
+
+    function pushPower(w: real): void {
+        if (!(w > 0)) {
+            root.powerNowW = 0;
+            return;
+        }
+        root.powerNowW = w;
+        const s = root.powerSamples.slice();
+        s.push(w);
+        //  Five samples at two seconds is a ten-second mean: long enough
+        //  to settle, short enough to follow the machine waking up.
+        while (s.length > 5)
+            s.shift();
+        root.powerSamples = s;
+        let total = 0;
+        for (let i = 0; i < s.length; i++)
+            total += s[i];
+        root.powerW = total / s.length;
+    }
     readonly property real healthPercent: root.energyDesignWh > 0
         ? (root.energyFullWh / root.energyDesignWh) * 100
         : 0
@@ -50,8 +80,14 @@ Singleton {
 
     //  Read immediately when someone starts watching, rather than showing
     //  a zero until the first five-second tick.
-    onActiveChanged: if (root.active)
-        root.refresh();
+    //  Starting fresh each time something opens: averaging across the
+    //  minutes nobody was watching would mix in a different machine.
+    onActiveChanged: {
+        if (root.active) {
+            root.powerSamples = [];
+            root.refresh();
+        }
+    }
 
     //  Two seconds, not five. The draw swings by watts as the machine
     //  works, so a five-second-old figure sitting next to a live one
@@ -156,7 +192,7 @@ Singleton {
         //  Same again for the draw: watts directly, or amps times volts.
         const watts = micro("power_now");
         const amps = micro("current_now");
-        root.powerW = watts > 0 ? watts
-            : (amps > 0 && micro("voltage_now") > 0 ? amps * micro("voltage_now") : 0);
+        root.pushPower(watts > 0 ? watts
+            : (amps > 0 && micro("voltage_now") > 0 ? amps * micro("voltage_now") : 0));
     }
 }
