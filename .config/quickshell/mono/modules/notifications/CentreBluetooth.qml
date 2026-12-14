@@ -72,6 +72,10 @@ Item {
     onShownChanged: panel.setScan(panel.shown)
     onAdapterChanged: panel.setScan(panel.shown)
     onFilterChanged: panel.index = 0
+    //  A shell reload destroys this card without closing it, and the
+    //  radio carries on scanning for a card that no longer exists. So
+    //  the state is cleared on the way in as well as on the way out.
+    Component.onCompleted: panel.setScan(false)
     Component.onDestruction: panel.setScan(false)
 
     function setScan(on: bool): void {

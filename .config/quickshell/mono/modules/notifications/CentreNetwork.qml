@@ -81,6 +81,10 @@ Item {
     onShownChanged: panel.setScanner(panel.shown)
     onWifiChanged: panel.setScanner(panel.shown)
     onFilterChanged: panel.index = 0
+    //  A shell reload destroys this card without closing it, and the
+    //  radio carries on scanning for a card that no longer exists. So
+    //  the state is cleared on the way in as well as on the way out.
+    Component.onCompleted: panel.setScanner(false)
     Component.onDestruction: panel.setScanner(false)
 
     function setScanner(on: bool): void {

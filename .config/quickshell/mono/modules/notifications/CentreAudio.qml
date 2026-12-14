@@ -51,8 +51,20 @@ Item {
         return out;
     }
 
-    readonly property var sinks: panel.shown ? panel.nodesOf("Audio/Sink") : []
-    readonly property var sources: panel.shown ? panel.nodesOf("Audio/Source") : []
+    //  Four HDMI outputs on a laptop with nothing in the port are four
+    //  ways to mute yourself by accident. PipeWire lists them anyway -
+    //  the card is there, the port just has nothing in it - so the ones
+    //  whose active port reports "not available" are left out.
+    property var unavailable: ({})
+
+    function usable(n): bool {
+        return panel.unavailable[panel.nameOf(n)] !== true;
+    }
+
+    readonly property var sinks: panel.shown
+        ? panel.nodesOf("Audio/Sink").filter(n => panel.usable(n)) : []
+    readonly property var sources: panel.shown
+        ? panel.nodesOf("Audio/Source").filter(n => panel.usable(n)) : []
     readonly property var playback: panel.shown ? panel.nodesOf("Stream/Output/Audio") : []
     readonly property var capture: panel.shown ? panel.nodesOf("Stream/Input/Audio") : []
 
@@ -149,9 +161,7 @@ Item {
     }
 
     function heightOf(kind: string): int {
-        if (kind === "head")
-            return 26;
-        return kind === "stream" ? 50 : 32;
+        return kind === "head" ? 26 : 50;
     }
 
     readonly property int listHeight: {
@@ -172,6 +182,7 @@ Item {
     function open(section: string): void {
         panel.filter = "";
         panel.shown = true;
+        ports.running = true;
         //  The list is built from properties that only populate once the
         //  tracker has bound, so the jump waits a beat for it.
         settle.section = section;
@@ -249,6 +260,43 @@ Item {
             name,
             Number.isFinite(id) && id > 0 ? String(id) : ""];
         switcher.running = true;
+    }
+
+    //  Which ports are actually plugged in. Read once when the card
+    //  opens: a port appears or disappears when a cable moves, not while
+    //  you are looking at the list.
+    readonly property string portScript:
+        "{ pactl list sinks 2>/dev/null; pactl list sources 2>/dev/null; } | awk '"
+        + "/^(Sink|Source) #/ { name = \"\"; inports = 0; next } "
+        + "/^[ \t]+Name:[ \t]/ { name = $2; next } "
+        + "/^[ \t]+Ports:/ { inports = 1; next } "
+        + "/^[ \t]+Active Port:[ \t]/ { "
+        + "key = name \"\t\" $3; "
+        + "if ((key in avail) && avail[key] == \"no\") print name; "
+        + "inports = 0; next } "
+        + "inports && /:/ { p = $1; sub(/:$/, \"\", p); "
+        + "avail[name \"\t\" p] = (index($0, \"not available\") ? \"no\" : \"yes\") }"
+        + "'"
+
+    Process {
+        id: ports
+
+        command: ["sh", "-c", panel.portScript]
+
+        stdout: StdioCollector {
+            id: portsOut
+
+            onStreamFinished: {
+                const out = ({});
+                const lines = String(portsOut.text).split("\n");
+                for (let i = 0; i < lines.length; i++) {
+                    const name = lines[i].trim();
+                    if (name !== "")
+                        out[name] = true;
+                }
+                panel.unavailable = out;
+            }
+        }
     }
 
     Timer {
@@ -533,41 +581,62 @@ Item {
                     font.letterSpacing: 2
                 }
 
-                //  ---- a device you can make the default -------------
-                MonoText {
-                    id: tick
-
-                    x: 14
-                    anchors.verticalCenter: parent.verticalCenter
-                    visible: row.kind === "device"
-                    text: row.here ? ">" : " "
-                    color: Theme.fg
-                    font.family: Config.fontMono
-                    font.letterSpacing: 0
-                }
-
-                MonoText {
-                    id: inUse
-
+                //  ---- a device: pick it, and set its level ----------
+                Column {
+                    anchors.left: parent.left
+                    anchors.leftMargin: 15
                     anchors.right: parent.right
-                    anchors.rightMargin: 14
-                    anchors.verticalCenter: parent.verticalCenter
-                    visible: row.kind === "device" && row.here
-                    text: "in use"
-                    color: Theme.good
-                    font.pixelSize: Config.fontSmall
-                }
-
-                MonoText {
-                    anchors.left: tick.right
-                    anchors.leftMargin: 10
-                    anchors.right: inUse.visible ? inUse.left : parent.right
-                    anchors.rightMargin: inUse.visible ? 10 : 14
+                    anchors.rightMargin: 15
                     anchors.verticalCenter: parent.verticalCenter
                     visible: row.kind === "device"
-                    elide: Text.ElideRight
-                    text: String(row.modelData.label ?? "")
-                    color: row.here ? Theme.fg : Theme.fgDim
+                    spacing: 3
+
+                    Item {
+                        width: parent.width
+                        height: devName.implicitHeight
+
+                        MonoText {
+                            id: devName
+
+                            anchors.left: parent.left
+                            anchors.right: devUse.visible ? devUse.left : parent.right
+                            anchors.rightMargin: 10
+                            elide: Text.ElideRight
+                            text: String(row.modelData.label ?? "")
+                            color: row.here ? Theme.fg : Theme.fgDim
+                        }
+
+                        MonoText {
+                            id: devUse
+
+                            anchors.right: parent.right
+                            anchors.verticalCenter: parent.verticalCenter
+                            visible: row.here
+                            text: "in use"
+                            color: Theme.good
+                            font.pixelSize: Config.fontSmall
+                        }
+
+                        //  Only this line selects the device. The bar
+                        //  below has its own clicks and must keep them.
+                        MouseArea {
+                            anchors.fill: parent
+                            onClicked: {
+                                panel.index = row.index;
+                                panel.makeDefault(row.modelData);
+                            }
+                        }
+                    }
+
+                    VolumeControl {
+                        width: parent.width
+                        value: row.level
+                        label: row.muted ? "mute" : Math.round(row.level * 100) + "%"
+                        fill: panel.volumeColour(row.level, row.muted)
+
+                        onAdjusted: v => panel.setVolume(row.node, v)
+                        onToggled: panel.toggleMute(row.node)
+                    }
                 }
 
                 //  ---- a stream with its own level -------------------
@@ -615,21 +684,15 @@ Item {
                     }
                 }
 
+                //  Hover only. Every row now has something inside it
+                //  that wants clicks of its own - a bar, a name - and a
+                //  MouseArea drawn over the top would take them all.
                 MouseArea {
                     id: touch
 
                     anchors.fill: parent
                     hoverEnabled: true
-                    acceptedButtons: Qt.LeftButton | Qt.RightButton
-                    //  The stream rows carry their own bar, which handles
-                    //  its own clicks; this only picks the row out.
-                    enabled: row.kind === "device"
-
-                    onClicked: mouse => {
-                        panel.index = row.index;
-                        if (mouse.button !== Qt.RightButton)
-                            panel.makeDefault(row.modelData);
-                    }
+                    acceptedButtons: Qt.NoButton
                 }
             }
         }

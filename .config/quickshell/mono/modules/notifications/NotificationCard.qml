@@ -55,8 +55,13 @@ Rectangle {
     implicitHeight: body.implicitHeight + 24 + (progressTrack.visible ? 2 : 0)
     height: implicitHeight
 
-    color: root.critical ? Theme.urgentBg : Theme.bg
-    border.color: root.critical ? Theme.urgent : Theme.border
+    //  A critical notice reads exactly like any other - same black,
+    //  same type, same weight - and says so with its border alone. The
+    //  red is Theme.bad rather than Theme.urgent because a scheme is
+    //  free to make urgent white, and a white border would be no signal
+    //  at all next to the ordinary grey one.
+    color: Theme.bg
+    border.color: root.critical ? Theme.bad : Theme.border
     border.width: 1
 
 
@@ -106,7 +111,7 @@ Rectangle {
         MonoText {
             width: parent.width
             text: root.modelData?.summary ?? ""
-            color: root.critical ? Theme.urgent : Theme.fg
+            color: Theme.fg
             wrapMode: Text.Wrap
             maximumLineCount: 2
             elide: Text.ElideRight
