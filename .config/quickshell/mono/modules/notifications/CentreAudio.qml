@@ -27,9 +27,6 @@ Item {
     property string filter: ""
     property int index: 0
 
-    //  The device a click asked for, held until it is confirmed.
-    property var want: null
-    property string wantKind: "output"
     property string note: ""
 
     visible: panel.shown
@@ -217,53 +214,33 @@ Item {
             panel.toggleMute(e.node);
     }
 
+    //  Setting the default only decides where the NEXT stream goes.
+    //  Everything already playing stays where it was, which is why the
+    //  music carried on out of the old device and the switch looked like
+    //  it had done nothing. So whatever is playing is moved as well.
     function makeDefault(e): void {
         if (!e || !e.node)
             return;
-        panel.note = "";
-        panel.want = e.node;
-        panel.wantKind = e.which;
+        const name = panel.nameOf(e.node);
+        if (name === "") {
+            panel.note = "that device has no name to switch to";
+            clearNote.restart();
+            return;
+        }
+
+        //  Keeps Quickshell's own idea of the default in step. The
+        //  command below is what actually moves anything.
         if (e.which === "output")
             Pipewire.preferredDefaultAudioSink = e.node;
         else
             Pipewire.preferredDefaultAudioSource = e.node;
-        confirm.restart();
-    }
 
-    //  Writing the preferred default is the clean way and usually the
-    //  only one needed - but it is a request, not a command, and when
-    //  session management owns the default it is quietly ignored. So the
-    //  switch is checked half a second later and, if it did not take,
-    //  made the way every pipewire install can be told to make it.
-    Timer {
-        id: confirm
-
-        interval: 500
-
-        onTriggered: {
-            if (!panel.want)
-                return;
-            const now = panel.wantKind === "output"
-                ? Pipewire.defaultAudioSink : Pipewire.defaultAudioSource;
-            const name = panel.nameOf(panel.want);
-            if (name !== "" && name === panel.nameOf(now)) {
-                panel.want = null;
-                return;
-            }
-            if (name === "") {
-                panel.note = "that device has no name to switch to";
-                panel.want = null;
-                return;
-            }
-            const id = Number(panel.want?.id);
-            switcher.command = ["sh", "-c", panel.script,
-                "sh",
-                panel.wantKind === "output" ? "set-default-sink" : "set-default-source",
-                name,
-                Number.isFinite(id) && id > 0 ? String(id) : ""];
-            panel.want = null;
-            switcher.running = true;
-        }
+        const id = Number(e.node?.id);
+        switcher.command = ["sh", "-c", panel.script, "sh",
+            e.which === "output" ? "sink" : "source",
+            name,
+            Number.isFinite(id) && id > 0 ? String(id) : ""];
+        switcher.running = true;
     }
 
     Timer {
@@ -276,14 +253,29 @@ Item {
 
     //  Run through sh so a missing tool is an exit code and a sentence
     //  rather than a process that never starts and a card that says
-    //  nothing. wpctl is tried second because it wants a node id, which
-    //  not every build exposes.
-    readonly property string script: "if command -v pactl >/dev/null 2>&1; then exec pactl \"$1\" \"$2\"; fi; "
+    //  nothing. $1 is sink or source, $2 the device name, $3 its node id
+    //  for the wpctl fallback, which can only set the default.
+    readonly property string script:
+        "if command -v pactl >/dev/null 2>&1; then "
+        + "pactl \"set-default-$1\" \"$2\" || exit $?; "
+        + "n=0; "
+        + "if [ \"$1\" = sink ]; then "
+        + "for i in $(pactl list short sink-inputs | cut -f1); do "
+        + "pactl move-sink-input \"$i\" \"$2\" >/dev/null 2>&1 && n=$((n+1)); done; "
+        + "else "
+        + "for i in $(pactl list short source-outputs | cut -f1); do "
+        + "pactl move-source-output \"$i\" \"$2\" >/dev/null 2>&1 && n=$((n+1)); done; "
+        + "fi; "
+        + "echo \"moved=$n\"; exit 0; fi; "
         + "if [ -n \"$3\" ] && command -v wpctl >/dev/null 2>&1; then exec wpctl set-default \"$3\"; fi; "
         + "echo 'neither pactl nor wpctl is installed' >&2; exit 127"
 
     Process {
         id: switcher
+
+        stdout: StdioCollector {
+            id: switchOut
+        }
 
         stderr: StdioCollector {
             id: switchErr
@@ -291,8 +283,17 @@ Item {
 
         onExited: code => {
             const why = String(switchErr.text).trim();
-            panel.note = code === 0 ? "switched"
-                : why !== "" ? why : "could not switch (exit " + code + ")";
+            if (code !== 0) {
+                panel.note = why !== "" ? why : "could not switch (exit " + code + ")";
+            } else {
+                //  Saying how many streams moved is the difference between
+                //  "it worked" and "it says it worked".
+                const m = String(switchOut.text).match(/moved=(\d+)/);
+                const n = m ? Number(m[1]) : 0;
+                panel.note = n > 0
+                    ? "switched, " + n + (n === 1 ? " stream moved" : " streams moved")
+                    : "switched - nothing was playing";
+            }
             clearNote.restart();
         }
     }
