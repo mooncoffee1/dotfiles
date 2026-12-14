@@ -5,6 +5,7 @@
 
 import QtQuick
 import Quickshell
+import Quickshell.Io
 import qs.config
 import qs.components
 import qs.services
@@ -16,6 +17,19 @@ Item {
     required property var controller
 
     readonly property string user: Quickshell.env("USER") ?? ""
+    property string host: Quickshell.env("HOSTNAME") ?? ""
+    readonly property string identity: root.host !== "" ? root.user + "@" + root.host : root.user
+
+    FileView {
+        id: hostFile
+        path: "/etc/hostname"
+        blockLoading: true
+        printErrors: false
+        onLoaded: {
+            const value = hostFile.text().trim();
+            if (value !== "") root.host = value;
+        }
+    }
 
     SystemClock {
         id: clock
@@ -30,8 +44,8 @@ Item {
 
     Column {
         anchors.centerIn: parent
-        width: 360
-        spacing: 0
+        width: 300
+        spacing: 8
 
         MonoText {
             anchors.horizontalCenter: parent.horizontalCenter
@@ -45,10 +59,13 @@ Item {
         MonoText {
             anchors.horizontalCenter: parent.horizontalCenter
             text: Qt.formatDateTime(clock.date, "dddd dd MMMM").toLowerCase()
-            color: Theme.fgDim
+            color: Theme.fgFaint
             font.pixelSize: Config.fontSize
-            bottomPadding: 40
+            font.weight: Font.Normal
+            font.letterSpacing: 0
         }
+
+        Item { width: 1; height: 24 }
 
         //  Password box
         Rectangle {
@@ -57,16 +74,18 @@ Item {
             anchors.horizontalCenter: parent.horizontalCenter
             width: 300
             height: 38
-            color: Theme.surface
-            border.color: root.controller.busy ? Theme.fgDim : (root.controller.errorText !== "" ? Theme.urgent : Theme.border)
+            color: Theme.bg
+            border.color: root.controller.errorText !== "" ? Theme.urgent : (input.activeFocus ? Theme.fgDim : Theme.border)
             border.width: 1
 
             MonoText {
                 anchors.centerIn: parent
-                text: "checking"
+                text: "[....] checking"
                 color: Theme.fgDim
                 font.pixelSize: Config.fontSmall
-                font.letterSpacing: 2
+                font.family: "monospace"
+                font.weight: Font.Normal
+                font.letterSpacing: 0
                 visible: root.controller.busy
             }
 
@@ -80,13 +99,15 @@ Item {
                 verticalAlignment: TextInput.AlignVCenter
                 font.family: Config.fontFamily
                 font.pixelSize: Config.fontSize + 2
+                font.weight: Font.Normal
+                font.letterSpacing: 0
                 color: Theme.fg
                 echoMode: TextInput.Password
                 passwordCharacter: "*"
                 passwordMaskDelay: 0
                 clip: true
                 focus: true
-                enabled: !root.controller.busy
+                enabled: !root.controller.busy && !root.controller.leaving
                 opacity: root.controller.busy ? 0 : 1
 
                 onTextChanged: root.controller.password = input.text
@@ -124,12 +145,37 @@ Item {
         //  Error / hint line
         MonoText {
             anchors.horizontalCenter: parent.horizontalCenter
-            topPadding: 14
-            text: root.controller.errorText !== "" ? root.controller.errorText : root.user
+            width: parent.width
+            height: 28
+            horizontalAlignment: Text.AlignHCenter
+            wrapMode: Text.Wrap
+            text: root.controller.errorText !== "" ? "[!] " + root.controller.errorText.toLowerCase() : root.identity
             color: root.controller.errorText !== "" ? Theme.urgent : Theme.fgFaint
             font.pixelSize: Config.fontSmall
-            font.letterSpacing: 1
+            font.weight: Font.Normal
+            font.letterSpacing: 0
         }
+    }
+
+    Rectangle {
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        anchors.leftMargin: 20
+        anchors.rightMargin: 20
+        anchors.bottomMargin: 44
+        height: 1
+        color: Theme.border
+    }
+
+    MonoText {
+        anchors.left: parent.left
+        anchors.bottom: parent.bottom
+        anchors.leftMargin: 20
+        anchors.bottomMargin: 16
+        text: "locked"
+        color: Theme.fgFaint
+        font.pixelSize: Config.fontSmall
     }
 
     //  Battery, bottom right - handy to see while the lid is open and locked.
@@ -149,7 +195,7 @@ Item {
     //  woken twice a second for nothing.
     Timer {
         interval: 500
-        running: !input.activeFocus && !root.controller.busy
+        running: !input.activeFocus && !root.controller.busy && !root.controller.leaving
         repeat: true
         onTriggered: input.forceActiveFocus()
     }
