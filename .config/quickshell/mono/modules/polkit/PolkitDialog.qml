@@ -301,7 +301,8 @@ Scope {
                             id: response
                             //  Focused item within the FocusScope above.
                             focus: true
-                            anchors.fill: parent; anchors.margins: 10
+                            anchors.fill: parent; anchors.leftMargin: 10; anchors.rightMargin: 10
+                            anchors.topMargin: 5; anchors.bottomMargin: 5
                             verticalAlignment: TextInput.AlignVCenter
                             color: Theme.fg; selectionColor: Theme.fg; selectedTextColor: Theme.bg
                             font.family: Config.fontFamily; font.pixelSize: Config.fontSize

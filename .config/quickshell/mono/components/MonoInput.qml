@@ -9,5 +9,7 @@ TextInput {
     color: Theme.fg
     selectionColor: Theme.fg
     selectedTextColor: Theme.bg
+    // Reserve space below the text line for the detached underscore.
+    bottomPadding: Config.cursorOffset + Config.cursorThickness
     cursorDelegate: TextCursor { active: root.activeFocus }
 }

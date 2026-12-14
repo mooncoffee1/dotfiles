@@ -1,6 +1,6 @@
 //  mono :: media
 //
-//  "o/ o/" - a pair of notes - sitting with the window title rather than
+//  "o/``/o" - a pair of connected notes - sitting with the window title rather than
 //  in the status cluster. Bright while playing, faint while paused. The
 //  track itself is on the hover popup, so a long title can never push the
 //  clock off centre and the bar keeps a constant width while music plays.
@@ -140,7 +140,8 @@ BarItem {
     //  Constant text, so this never resizes and never shoves the window
     //  title sideways. letterSpacing zeroed so the two notes sit together.
     MonoText {
-        text: "o/ o/"
+        text: "o/``/o"
+        font.family: Config.fontMono
         color: root.playing ? Theme.fg : Theme.fgFaint
         font.letterSpacing: 0
     }

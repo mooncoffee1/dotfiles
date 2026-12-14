@@ -1,13 +1,13 @@
 //  mono :: text cursor
 //
-//  An underscore sitting on the baseline rather than a vertical bar through
+//  An underscore sitting just below the text line rather than a vertical bar through
 //  the line. Every TextInput in the shell uses this as its cursorDelegate,
 //  so the caret is one shape in one place: change Config.cursorWidth or
 //  cursorThickness and every input follows.
 //
 //  TextInput positions the delegate and gives it the line height. Only the
-//  width is ours, which is why the bar is anchored to the bottom rather
-//  than filling.
+//  width is ours; the bar sits below the line with a one-pixel gap.
+//  MonoInput reserves bottom padding to keep it inside the clipped field.
 //
 //  Qt instantiates the delegate once and then leaves it alone: it does NOT
 //  hide it when the field loses focus, and with a custom delegate the
@@ -44,8 +44,8 @@ Item {
     Rectangle {
         id: bar
 
-        anchors.bottom: parent.bottom
-        anchors.bottomMargin: Config.cursorOffset
+        anchors.top: parent.bottom
+        anchors.topMargin: Config.cursorOffset
         width: parent.width
         height: Config.cursorThickness
         color: root.color

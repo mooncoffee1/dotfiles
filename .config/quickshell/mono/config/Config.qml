@@ -272,7 +272,7 @@ Singleton {
     readonly property bool cursorBlink: true
     readonly property int cursorWidth: 9
     readonly property int cursorThickness: 2
-    readonly property int cursorOffset: 2
+    readonly property int cursorOffset: 1
     readonly property int cursorBlinkMs: 500
 
     //  ---- media ---------------------------------------------------------

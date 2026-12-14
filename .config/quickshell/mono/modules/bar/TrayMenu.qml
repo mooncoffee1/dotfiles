@@ -45,12 +45,30 @@ PopupWindow {
     //  a genuinely empty menu still appears.
     property bool ready: false
 
-    onEntriesChanged: if (root.entries.length > 0) root.ready = true
+    // Allow an initial burst of DBusMenu changes to settle before mapping.
+    // Keep the visible window mapped during subsequent menu updates.
+    onEntriesChanged: {
+        if (root.isOpen && !root.ready && root.entries.length > 0)
+            menuQuiet.restart();
+    }
+
+    function reveal(): void {
+        menuQuiet.stop();
+        menuDeadline.stop();
+        if (!root.isOpen) return;
+        root.ready = true;
+        root.updateLeaveTimer();
+    }
 
     Timer {
-        id: settle
-        interval: 140
-        onTriggered: root.ready = true
+        id: menuQuiet
+        interval: 70
+        onTriggered: root.reveal()
+    }
+    Timer {
+        id: menuDeadline
+        interval: 250
+        onTriggered: root.reveal()
     }
 
     property var trayItem: null
@@ -113,17 +131,21 @@ PopupWindow {
     function open(item, anchor: Item): void {
         if (!item?.hasMenu || !item.menu)
             return;
+        root.ready = false;
+        menuQuiet.stop();
+        menuDeadline.stop();
+        leave.stop();
         root.anchorItem = anchor;
         root.trayItem = item;
-        root.ready = false;
         root.stack = [item.menu];
-        leave.stop();
-        settle.restart();
+        menuDeadline.restart();
+        if (root.entries.length > 0) menuQuiet.restart();
     }
 
     function close(): void {
         leave.stop();
-        settle.stop();
+        menuQuiet.stop();
+        menuDeadline.stop();
         root.ready = false;
         root.trayItem = null;
         root.anchorItem = null;
@@ -168,13 +190,13 @@ PopupWindow {
 
     readonly property bool anchorHovered: root.anchorItem?.hovered ?? false
 
-    onCardHoveredChanged: root.settle()
-    onAnchorHoveredChanged: root.settle()
+    onCardHoveredChanged: root.updateLeaveTimer()
+    onAnchorHoveredChanged: root.updateLeaveTimer()
 
-    function settle(): void {
+    function updateLeaveTimer(): void {
         if (root.cardHovered || root.anchorHovered)
             leave.stop();
-        else if (root.trayItem !== null)
+        else if (root.isOpen && root.ready)
             leave.restart();
     }
 
@@ -204,7 +226,14 @@ PopupWindow {
     implicitWidth: Config.trayMenuWidth
     //  Height is safe to measure: a row's height is a constant, so it
     //  cannot depend on the height being computed from it.
-    implicitHeight: Math.min(body.implicitHeight + Config.popupPadding * 2 + 2,
+    // Derive size directly from the same row model, not a deferred Column polish.
+    readonly property int menuHeight: {
+        let h = 0;
+        for (const entry of root.entries)
+            h += entry.isSeparator ? Config.trayMenuSepHeight : Config.trayMenuRowHeight;
+        return h || Config.trayMenuRowHeight;
+    }
+    implicitHeight: Math.min(root.menuHeight + Config.popupPadding * 2 + 2,
                              Config.trayMenuMaxHeight)
 
     Rectangle {
@@ -268,9 +297,6 @@ PopupWindow {
                                 ? Theme.fg
                                 : "transparent"
 
-                            Behavior on color {
-                                ColorAnimation { duration: 90 }
-                            }
                         }
 
                         HoverHandler { id: hover }

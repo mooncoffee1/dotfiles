@@ -28,14 +28,13 @@ Row {
     //  Scope, not an Item, so the Row does not try to lay it out.
     TrayMenu {
         id: trayMenu
-        onIsOpenChanged: if (!trayMenu.isOpen) root.menuOpened = false
     }
 
     //  A tray menu is a window of its own, so opening one takes the pointer
     //  out of the bar - which would fold the tray up from under the menu
     //  that is still open. Cleared when the pointer comes back, so
     //  auto-collapse picks up again after you are done with the menu.
-    property bool menuOpened: false
+    readonly property bool menuOpened: trayMenu.isOpen
 
     height: Config.barHeight
     spacing: 2
@@ -43,7 +42,7 @@ Row {
 
     function toggle(): void {
         root.expanded = !root.expanded;
-        root.menuOpened = false;
+        if (!root.expanded) trayMenu.close();
     }
 
     //  Nothing left to unfold: go back to the configured resting state
@@ -58,7 +57,6 @@ Row {
 
         onHoveredChanged: {
             if (groupHover.hovered) {
-                root.menuOpened = false;
                 collapse.stop();
             } else if (Config.trayAutoCollapse && root.expanded && !root.menuOpened) {
                 collapse.restart();
@@ -135,6 +133,13 @@ Row {
                     required property var modelData
 
                     padding: Config.trayPadding
+                    property bool suppressTooltip: false
+                    Connections {
+                        target: item
+                        function onHoveredChanged(): void {
+                            if (!item.hovered) item.suppressTooltip = false;
+                        }
+                    }
 
                     //  Left click opens the app's own menu, which is what you
                     //  usually want from a tray icon. Right click activates it.
@@ -163,6 +168,7 @@ Row {
                     function showMenu(x: real, y: real): void {
                         if (!item.modelData.hasMenu)
                             return;
+                        item.suppressTooltip = true;
                         //  Same icon again closes it, the way a toggle
                         //  should - otherwise the only way out is to move
                         //  the pointer off and wait.
@@ -170,7 +176,6 @@ Row {
                             trayMenu.close();
                             return;
                         }
-                        root.menuOpened = true;
                         trayMenu.open(item.modelData, item);
                     }
 
@@ -182,7 +187,7 @@ Row {
                     //  hanging off the same icon at once is just clutter.
                     BarPopup {
                         anchorItem: item
-                        shown: item.hoveredLong && trayMenu.trayItem !== item.modelData
+                        shown: item.hoveredLong && !trayMenu.isOpen && !item.suppressTooltip
 
                         Column {
                             spacing: 4
