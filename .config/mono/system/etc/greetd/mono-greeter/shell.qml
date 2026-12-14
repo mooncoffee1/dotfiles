@@ -8,7 +8,8 @@
 //  Sessions: /etc/greetd/mono-greeter/sessions.json
 //
 //  Keys:  enter - log in        tab - change user / move to password
-//         f1    - next session   esc - clear password
+//         f1    - next session   f2  - power menu
+//         esc   - clear password / go back; shift-tab - previous field
 //
 //  With a remembered user the username is a line rather than a field, and
 //  focus goes straight to the password.
@@ -42,8 +43,7 @@ ShellRoot {
     property int sessionIndex: 0
 
     //  A remembered user is shown as a line, not an editable field, so the
-    //  password is where focus lands and where it stays. Tab from the
-    //  password field, or click the name, to change user.
+    //  password is where focus lands. Tab or Shift+Tab changes user.
     property bool switchingUser: false
     readonly property bool editingUser: root.switchingUser || String(root.initialUser).trim() === ""
 
@@ -73,59 +73,42 @@ ShellRoot {
 
     property string initialSession: ""
 
-    property var colors: ({
-            "bg": "#000000",
-            "surface": "#161616",
-            "border": "#242424",
-            "fg": "#e8e8e8",
-            "fgDim": "#8a8a8a",
-            "fgFaint": "#4a4a4a",
-            "urgent": "#ffffff"
-        })
+    readonly property var voidColors: ({
+        "bg": "#000000", "surface": "#161616", "border": "#353535",
+        "fg": "#d8d8d8", "fgDim": "#a0a0a0", "fgFaint": "#808080",
+        "urgent": "#ffffff"
+    })
+    property var colors: root.voidColors
 
     function color(key: string): string {
-        const c = root.colors;
-        if (c && c[key])
-            return String(c[key]);
-        return "#808080";
+        // Match the shell's grayscale conversion for any custom palette.
+        const raw = String(root.colors[key] ?? root.voidColors[key] ?? "#808080");
+        const m = /^#([0-9a-f]{6})$/i.exec(raw);
+        if (!m) return String(root.voidColors[key] ?? "#808080");
+        const n = parseInt(m[1], 16);
+        const g = Math.round(0.2126 * ((n >> 16) & 255) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255));
+        const h = g.toString(16).padStart(2, "0");
+        return "#" + h + h + h;
     }
 
-    //  ---- power off --------------------------------------------------
-    //  Two presses. A greeter is exactly the screen a stray click lands on,
-    //  and there is no undo for this one.
-    property bool powerArmed: false
     property string powerError: ""
+    property string powerVerb: ""
+    readonly property bool powerBusy: powerCommand.running
 
-    function powerOff(): void {
-        if (!root.powerArmed) {
-            root.powerArmed = true;
-            powerDisarm.restart();
+    function requestPower(verb: string): void {
+        if (root.busy || root.leaving || root.powerBusy)
             return;
-        }
-        powerDisarm.stop();
-        root.powerArmed = false;
+        if (["suspend", "reboot", "poweroff"].indexOf(verb) < 0)
+            return;
         root.powerError = "";
-        poweroff.running = true;
-    }
-
-    Timer {
-        id: powerDisarm
-
-        interval: 4000
-
-        onTriggered: root.powerArmed = false
+        root.powerVerb = verb;
+        powerCommand.running = true;
     }
 
     Process {
-        id: poweroff
-
-        command: ["systemctl", "poweroff"]
-
-        stderr: SplitParser { onRead: line => root.powerError = line }
-
-        //  polkit can refuse this from a greeter session depending on how
-        //  the seat is set up, and a button that silently does nothing is
-        //  the worst of the options - so say so on the screen.
+        id: powerCommand
+        command: ["systemctl", root.powerVerb]
+        stderr: SplitParser { onRead: line => root.powerError = String(line).trim() }
         onExited: (code, status) => {
             if (code !== 0 && root.powerError === "")
                 root.powerError = "not permitted";
@@ -133,7 +116,7 @@ ShellRoot {
     }
 
     function nextSession(): void {
-        if (root.sessions.length > 1)
+        if (!root.busy && !root.leaving && root.sessions.length > 1)
             root.sessionIndex = (root.sessionIndex + 1) % root.sessions.length;
     }
 
@@ -212,7 +195,7 @@ ShellRoot {
         try {
             const parsed = JSON.parse(colorsFile.text());
             if (parsed && typeof parsed === "object")
-                root.colors = parsed;
+                root.colors = parsed.name === "void" ? Object.assign({}, parsed, root.voidColors) : parsed;
         } catch (e) {
         }
     }
@@ -379,7 +362,9 @@ ShellRoot {
             color: root.color("bg")
 
             function initialFocus(): void {
-                if (root.editingUser)
+                if (win.powerOpen)
+                    powerMenu.forceActiveFocus();
+                else if (root.editingUser)
                     userField.forceActiveFocus();
                 else
                     passwordField.forceActiveFocus();
@@ -398,8 +383,14 @@ ShellRoot {
             //  for the rest of the session once Tab had been pressed.
             function endSwitchUser(): void {
                 const typed = userField.text.trim();
-                if (typed !== "")
-                    root.initialUser = typed;
+                if (typed === "") {
+                    root.errorText = "enter a username";
+                    userField.forceActiveFocus();
+                    return;
+                }
+                root.errorText = "";
+                if (typed !== root.initialUser) passwordField.text = "";
+                root.initialUser = typed;
                 root.switchingUser = false;
                 Qt.callLater(passwordField.forceActiveFocus);
             }
@@ -407,7 +398,7 @@ ShellRoot {
             function cancelSwitchUser(): void {
                 userField.text = root.initialUser;
                 root.switchingUser = false;
-                Qt.callLater(passwordField.forceActiveFocus);
+                Qt.callLater(win.initialFocus);
             }
 
             //  The username actually submitted. Read through this rather
@@ -421,12 +412,12 @@ ShellRoot {
                 target: root
                 function onConfigReadyChanged() { Qt.callLater(win.initialFocus); }
                 function onBusyChanged() {
-                    if (!root.busy) Qt.callLater(win.initialFocus);
+                    if (!root.busy && !root.leaving) Qt.callLater(win.initialFocus);
                 }
             }
 
             function submit(): void {
-                if (root.busy || !Greetd.available)
+                if (root.busy || root.leaving || root.powerBusy || win.powerOpen || !Greetd.available)
                     return;
                 if (win.activeUser === "") {
                     root.errorText = "enter a username";
@@ -438,6 +429,75 @@ ShellRoot {
                 root.password = passwordField.text;
                 root.submittedUser = win.activeUser;
                 Greetd.createSession(root.submittedUser);
+            }
+
+            property bool powerOpen: false
+            property int powerIndex: 0
+            property bool confirmPower: false
+            readonly property var powerRows: [
+                { symbol: "<-", label: "back", verb: "" },
+                { symbol: "~", label: "suspend", verb: "suspend" },
+                { symbol: "@>", label: "reboot", verb: "reboot" },
+                { symbol: "[x]", label: "shutdown", verb: "poweroff" }
+            ]
+
+            function openPower(): void {
+                if (root.busy || root.leaving || root.powerBusy) return;
+                root.powerError = "";
+                win.powerIndex = 0;
+                win.confirmPower = false;
+                win.powerOpen = true;
+                Qt.callLater(powerMenu.forceActiveFocus);
+            }
+
+            function closePower(): void {
+                win.confirmPower = false;
+                win.powerOpen = false;
+                root.powerError = "";
+                Qt.callLater(win.initialFocus);
+            }
+
+            function powerEnter(): void {
+                if (root.powerBusy) return;
+                const entry = win.powerRows[win.powerIndex];
+                if (!entry.verb) {
+                    win.closePower();
+                } else if (entry.verb === "suspend" || win.confirmPower) {
+                    win.confirmPower = false;
+                    root.requestPower(entry.verb);
+                } else {
+                    win.confirmPower = true;
+                }
+            }
+
+            // Key handling before the native TextInput, while preserving
+            // ordinary text editing, selection, and caret navigation.
+            function fieldKey(event, isUser): void {
+                if (event.key === Qt.Key_F1 || event.key === Qt.Key_F2 ||
+                    event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab ||
+                    event.key === Qt.Key_Return || event.key === Qt.Key_Enter ||
+                    event.key === Qt.Key_Escape) {
+                    event.accepted = true;
+                    if (event.isAutoRepeat || root.busy || root.leaving) return;
+                    switch (event.key) {
+                    case Qt.Key_F1: root.nextSession(); break;
+                    case Qt.Key_F2: win.openPower(); break;
+                    case Qt.Key_Tab:
+                    case Qt.Key_Backtab:
+                        if (isUser) win.endSwitchUser();
+                        else win.beginSwitchUser();
+                        break;
+                    case Qt.Key_Return:
+                    case Qt.Key_Enter:
+                        if (isUser) win.endSwitchUser();
+                        else win.submit();
+                        break;
+                    case Qt.Key_Escape:
+                        if (isUser) win.cancelSwitchUser();
+                        else passwordField.text = "";
+                        break;
+                    }
+                }
             }
 
             SystemClock {
@@ -477,8 +537,8 @@ ShellRoot {
                     Rectangle {
                         id: bar
 
-                        anchors.bottom: parent.bottom
-                        anchors.bottomMargin: 2
+                        anchors.top: parent.bottom
+                        anchors.topMargin: 1
                         width: parent.width
                         height: 2
                         color: root.color("fg")
@@ -494,296 +554,293 @@ ShellRoot {
                 }
             }
 
-            Column {
-                anchors.centerIn: parent
-                width: 300
-                spacing: 8
-
+            // Logo-free face, matching LockFace.qml. Keep the original
+            // fade/slide handover and all authentication code above.
+            Item {
+                anchors.fill: parent
                 opacity: win.settled && !root.leaving ? 1 : 0
-
                 transform: Translate {
-                    y: win.settled && !root.leaving ? 0
-                        : root.leaving ? root.slide : -root.slide
-
+                    y: win.settled && !root.leaving ? 0 : root.leaving ? root.slide : -root.slide
                     Behavior on y {
-                        NumberAnimation {
-                            duration: root.slideMs
-                            easing.type: Easing.OutCubic
-                        }
+                        NumberAnimation { duration: root.slideMs; easing.type: Easing.OutCubic }
                     }
                 }
+                Behavior on opacity { NumberAnimation { duration: root.slideMs } }
 
-                Behavior on opacity {
-                    NumberAnimation {
-                        duration: root.slideMs
-                    }
-                }
-
-                Text {
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    text: Qt.formatDateTime(clock.date, "HH:mm")
-                    color: root.color("fg")
-                    font.family: "Inter"
-                    font.pixelSize: 72
-                    font.weight: Font.Light
-                    font.letterSpacing: 2
-                }
-
-                Text {
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    text: Qt.formatDateTime(clock.date, "dddd dd MMMM").toLowerCase()
-                    color: root.color("fgDim")
-                    font.family: "Inter"
-                    font.pixelSize: 12
-                }
-
-                //  spacer
-                Item {
-                    width: 1
-                    height: 24
-                }
-
-                //  remembered user, shown instead of the field
-                Item {
-                    width: parent.width
-                    height: 34
-                    visible: !root.editingUser
+                Column {
+                    anchors.centerIn: parent
+                    width: 300
+                    spacing: 8
+                    visible: !win.powerOpen
 
                     Text {
-                        x: 12
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: "user"
-                        color: root.color("fgFaint")
-                        font.family: "Inter"
-                        font.pixelSize: 11
-                    }
-
-                    Text {
-                        anchors.right: parent.right
-                        anchors.rightMargin: 12
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: root.initialUser
-                        color: switchMouse.containsMouse ? root.color("fg") : root.color("fgDim")
-                        font.family: "Inter"
-                        font.pixelSize: 13
-                    }
-
-                    MouseArea {
-                        id: switchMouse
-
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        onClicked: win.beginSwitchUser()
-                    }
-                }
-
-                //  user field
-                Rectangle {
-                    visible: root.editingUser
-                    width: parent.width
-                    height: 34
-                    color: root.color("surface")
-                    border.width: 1
-                    border.color: userField.activeFocus ? root.color("fgDim") : root.color("border")
-
-                    Text {
-                        id: userLabel
-
-                        x: 12
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: "user"
-                        color: root.color("fgFaint")
-                        font.family: "Inter"
-                        font.pixelSize: 11
-                    }
-
-                    TextInput {
-                        id: userField
-
-                        anchors.left: userLabel.right
-                        anchors.leftMargin: 12
-                        anchors.right: parent.right
-                        anchors.rightMargin: 12
-                        anchors.verticalCenter: parent.verticalCenter
-
-                        text: root.initialUser
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        text: Qt.formatDateTime(clock.date, "HH:mm")
                         color: root.color("fg")
                         font.family: "Inter"
-                        font.pixelSize: 13
-                        clip: true
-                        enabled: !root.busy
-
-                        Keys.onReturnPressed: win.endSwitchUser()
-                        Keys.onEnterPressed: win.endSwitchUser()
-                        Keys.onTabPressed: win.endSwitchUser()
-                        Keys.onEscapePressed: win.cancelSwitchUser()
-                        Keys.onPressed: event => {
-                            if (event.key === Qt.Key_F1) {
-                                root.nextSession();
-                                event.accepted = true;
-                            } else if (event.key === Qt.Key_F2) {
-                                root.powerOff();
-                                event.accepted = true;
-                            }
-                        }
-
-                        cursorDelegate: underscoreCursor
-                    }
-                }
-
-                //  password field
-                Rectangle {
-                    width: parent.width
-                    height: 34
-                    color: root.color("surface")
-                    border.width: 1
-                    border.color: {
-                        if (root.errorText !== "")
-                            return root.color("urgent");
-                        return passwordField.activeFocus ? root.color("fgDim") : root.color("border");
-                    }
-
-                    Text {
-                        anchors.centerIn: parent
-                        text: "checking"
-                        color: root.color("fgDim")
-                        font.family: "Inter"
-                        font.pixelSize: 11
+                        font.pixelSize: 72
+                        font.weight: Font.Light
                         font.letterSpacing: 2
-                        visible: root.busy
                     }
-
-                    TextInput {
-                        id: passwordField
-
-                        anchors.fill: parent
-                        anchors.leftMargin: 12
-                        anchors.rightMargin: 12
-
-                        verticalAlignment: TextInput.AlignVCenter
-                        color: root.color("fg")
+                    Text {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        text: Qt.formatDateTime(clock.date, "dddd dd MMMM").toLowerCase()
+                        color: root.color("fgFaint")
                         font.family: "Inter"
-                        font.pixelSize: 13
-                        echoMode: TextInput.Password
-                        passwordCharacter: "*"
-                        passwordMaskDelay: 0
-                        clip: true
-                        focus: true
-                        enabled: !root.busy
-                        opacity: root.busy ? 0 : 1
+                        font.pixelSize: 12
+                    }
+                    Item { width: 1; height: 24 }
 
-                        Keys.onReturnPressed: win.submit()
-                        Keys.onEnterPressed: win.submit()
-                        Keys.onEscapePressed: passwordField.text = ""
-                        Keys.onTabPressed: win.beginSwitchUser()
-                        Keys.onPressed: event => {
-                            if (event.key === Qt.Key_F1) {
-                                root.nextSession();
-                                event.accepted = true;
-                            } else if (event.key === Qt.Key_F2) {
-                                root.powerOff();
-                                event.accepted = true;
-                            }
+                    Rectangle {
+                        width: parent.width
+                        height: 38
+                        color: root.color("bg")
+                        border.width: root.editingUser ? 1 : 0
+                        border.color: userField.activeFocus ? root.color("fgDim") : root.color("border")
+                        Text {
+                            id: userLabel
+                            x: 12
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: "user"
+                            color: root.color("fgFaint")
+                            font.family: "Inter"
+                            font.pixelSize: 11
                         }
+                        Text {
+                            anchors.right: parent.right
+                            anchors.rightMargin: 12
+                            anchors.verticalCenter: parent.verticalCenter
+                            visible: !root.editingUser
+                            text: root.initialUser
+                            color: root.color("fg")
+                            font.family: "Inter"
+                            font.pixelSize: 13
+                            textFormat: Text.PlainText
+                        }
+                        TextInput {
+                            id: userField
+                            anchors.fill: parent
+                            anchors.leftMargin: userLabel.x + userLabel.width + 12
+                            anchors.rightMargin: 12
+                            verticalAlignment: TextInput.AlignVCenter
+                            horizontalAlignment: TextInput.AlignRight
+                            rightPadding: 10
+                            bottomPadding: 3
+                            visible: root.editingUser
+                            text: root.initialUser
+                            color: root.color("fg")
+                            selectionColor: root.color("fg")
+                            selectedTextColor: root.color("bg")
+                            font.family: "Inter"
+                            font.pixelSize: 13
+                            clip: true
+                            enabled: !root.busy && !root.leaving
+                            Keys.priority: Keys.BeforeItem
+                            Keys.onPressed: event => win.fieldKey(event, true)
+                            cursorDelegate: underscoreCursor
+                        }
+                    }
 
-                        cursorDelegate: underscoreCursor
-
-                        //  Cleared after a failed attempt.
-                        Connections {
-                            target: root
-
-                            function onPasswordChanged() {
-                                if (root.password === "" && !root.busy && passwordField.text !== "")
-                                    passwordField.text = "";
+                    Rectangle {
+                        width: parent.width
+                        height: 38
+                        color: root.color("bg")
+                        border.width: 1
+                        border.color: root.errorText !== "" ? root.color("urgent")
+                            : passwordField.activeFocus ? root.color("fgDim") : root.color("border")
+                        Text {
+                            anchors.centerIn: parent
+                            text: "[....] checking"
+                            color: root.color("fgDim")
+                            font.family: "monospace"
+                            font.pixelSize: 11
+                            visible: root.busy
+                        }
+                        TextInput {
+                            id: passwordField
+                            anchors.fill: parent
+                            anchors.leftMargin: 12
+                            anchors.rightMargin: 12
+                            verticalAlignment: TextInput.AlignVCenter
+                            bottomPadding: 3
+                            color: root.color("fg")
+                            selectionColor: root.color("fg")
+                            selectedTextColor: root.color("bg")
+                            font.family: "Inter"
+                            font.pixelSize: 14
+                            echoMode: TextInput.Password
+                            passwordCharacter: "*"
+                            passwordMaskDelay: 0
+                            clip: true
+                            enabled: !root.busy && !root.leaving
+                            opacity: root.busy ? 0 : 1
+                            Keys.priority: Keys.BeforeItem
+                            Keys.onPressed: event => win.fieldKey(event, false)
+                            cursorDelegate: underscoreCursor
+                            Connections {
+                                target: root
+                                function onPasswordChanged() {
+                                    if (root.password === "" && !root.busy && passwordField.text !== "")
+                                        passwordField.text = "";
+                                }
                             }
                         }
                     }
+
+                    Item {
+                        width: parent.width
+                        height: 26
+                        Text {
+                            x: 12
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: "session"
+                            color: root.color("fgFaint")
+                            font.family: "Inter"
+                            font.pixelSize: 11
+                        }
+                        Text {
+                            anchors.right: parent.right
+                            anchors.rightMargin: 12
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: root.session ? "< " + root.session.name + " >" : "--"
+                            color: root.color("fg")
+                            font.family: "Inter"
+                            font.pixelSize: 12
+                            textFormat: Text.PlainText
+                        }
+                    }
+                    Text {
+                        width: parent.width
+                        height: 28
+                        horizontalAlignment: Text.AlignHCenter
+                        wrapMode: Text.Wrap
+                        text: root.errorText !== "" ? "[!] " + root.errorText
+                            : Greetd.available ? "" : "[!] greetd not available"
+                        color: root.color("urgent")
+                        font.family: "Inter"
+                        font.pixelSize: 11
+                        textFormat: Text.PlainText
+                    }
                 }
 
+                // A keyboard-only menu, with the same inverted row as Mono's launcher.
+                FocusScope {
+                    id: powerMenu
+                    anchors.centerIn: parent
+                    width: 300
+                    height: powerColumn.implicitHeight
+                    visible: win.powerOpen
+                    Keys.priority: Keys.BeforeItem
+                    Keys.onPressed: event => {
+                        const key = event.key;
+                        event.accepted = true;
+                        if (key === Qt.Key_Escape || key === Qt.Key_F2) {
+                            if (event.isAutoRepeat) return;
+                            if (win.confirmPower) win.confirmPower = false;
+                            else if (!root.powerBusy) win.closePower();
+                            return;
+                        }
+                        if (root.powerBusy) return;
+                        if (key === Qt.Key_Up || key === Qt.Key_Down || key === Qt.Key_Tab || key === Qt.Key_Backtab) {
+                            const backwards = key === Qt.Key_Up || key === Qt.Key_Backtab ||
+                                (key === Qt.Key_Tab && (event.modifiers & Qt.ShiftModifier));
+                            win.powerIndex = (win.powerIndex + (backwards ? 3 : 1)) % 4;
+                            win.confirmPower = false;
+                            root.powerError = "";
+                        } else if (key === Qt.Key_Return || key === Qt.Key_Enter) {
+                            if (!event.isAutoRepeat) win.powerEnter();
+                        }
+                    }
+                    Rectangle {
+                        anchors.fill: parent
+                        color: root.color("bg")
+                        border.color: root.color("border")
+                        border.width: 1
+                    }
+                    Column {
+                        id: powerColumn
+                        width: parent.width
+                        Item {
+                            width: parent.width; height: 44
+                            Text {
+                                x: 14; anchors.verticalCenter: parent.verticalCenter
+                                text: "power"; color: root.color("fgDim")
+                                font.family: "Inter"; font.pixelSize: 12
+                            }
+                            Text {
+                                anchors.right: parent.right; anchors.rightMargin: 14
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: "04"; color: root.color("fgFaint")
+                                font.family: "Inter"; font.pixelSize: 11
+                            }
+                        }
+                        Rectangle { width: parent.width; height: 1; color: root.color("border") }
+                        Repeater {
+                            model: win.powerRows
+                            delegate: Rectangle {
+                                required property var modelData
+                                required property int index
+                                width: powerColumn.width - 2; x: 1; height: 30
+                                color: index === win.powerIndex ? root.color("fg") : root.color("bg")
+                                Text {
+                                    x: 13; anchors.verticalCenter: parent.verticalCenter
+                                    text: modelData.symbol
+                                    font.family: "monospace"; font.pixelSize: 12
+                                    color: index === win.powerIndex ? root.color("bg") : root.color("fgFaint")
+                                }
+                                Text {
+                                    x: 50; anchors.verticalCenter: parent.verticalCenter
+                                    text: modelData.label
+                                    font.family: "Inter"; font.pixelSize: 12
+                                    color: index === win.powerIndex ? root.color("bg") : root.color("fg")
+                                }
+                            }
+                        }
+                        Rectangle { width: parent.width; height: 1; color: root.color("border") }
+                        Text {
+                            width: parent.width
+                            padding: 12
+                            wrapMode: Text.Wrap
+                            text: root.powerBusy ? "[....] working" : root.powerError !== "" ? "[!] " + root.powerError
+                                : win.confirmPower ? "[!] enter again to " + win.powerRows[win.powerIndex].label + " / esc cancel"
+                                : "up/down: select   enter: confirm   esc: back"
+                            color: root.powerError !== "" || win.confirmPower ? root.color("urgent") : root.color("fgFaint")
+                            font.family: "Inter"; font.pixelSize: 11
+                            textFormat: Text.PlainText
+                        }
+                    }
+                }
+            }
+
+            // No mouse-driven actions. The compositor already hides the pointer;
+            // this topmost area also blocks clicks and scrolls from reaching inputs.
+            Rectangle {
+                anchors.left: parent.left; anchors.right: parent.right
+                anchors.bottom: footer.top; anchors.leftMargin: 20; anchors.rightMargin: 20
+                height: 1; color: root.color("border")
+            }
+            Item {
+                id: footer
+                anchors.left: parent.left; anchors.right: parent.right
+                anchors.bottom: parent.bottom
+                height: 44
                 Text {
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    topPadding: 8
-                    text: {
-                        if (root.errorText !== "")
-                            return root.errorText;
-                        return Greetd.available ? "" : "greetd not available";
-                    }
-                    color: root.color("urgent")
-                    font.family: "Inter"
-                    font.pixelSize: 11
-                    visible: text !== ""
+                    anchors.centerIn: parent
+                    text: win.powerOpen ? "up/down: select     enter: confirm     esc: back"
+                        : "tab: " + (root.editingUser ? "password" : "user") + "     f1: session     f2: power     enter: login"
+                    color: root.color("fgFaint")
+                    font.family: "Inter"; font.pixelSize: 11
+                    textFormat: Text.PlainText
                 }
             }
-
-            //  session picker, bottom left
-            Text {
-                id: sessionLabel
-
-                anchors.left: parent.left
-                anchors.bottom: parent.bottom
-                anchors.leftMargin: 20
-                anchors.bottomMargin: 16
-                text: root.session ? "session: " + root.session.name : ""
-                color: sessionMouse.containsMouse ? root.color("fg") : root.color("fgFaint")
-                font.family: "Inter"
-                font.pixelSize: 11
-
-                MouseArea {
-                    id: sessionMouse
-
-                    anchors.fill: parent
-                    anchors.margins: -6
-                    hoverEnabled: true
-
-                    onClicked: root.nextSession()
-                }
-            }
-
-            //  power off status, bottom centre
-            //
-            //  Nothing to click: this screen is driven entirely from the
-            //  keyboard, so f2 arms it and f2 again does it. This text is
-            //  only here to say which of those two states you are in.
-            Text {
-                anchors.horizontalCenter: parent.horizontalCenter
-                anchors.bottom: parent.bottom
-                anchors.bottomMargin: 16
-                visible: root.powerArmed || root.powerError !== ""
-                text: root.powerError !== ""
-                    ? "power off: " + root.powerError
-                    : "press f2 again to power off"
-                color: root.powerError !== "" ? root.color("urgent") : root.color("fg")
-                font.family: "Inter"
-                font.pixelSize: 11
-            }
-
-            //  hint, bottom right
-            Text {
-                anchors.right: parent.right
-                anchors.bottom: parent.bottom
-                anchors.rightMargin: 20
-                anchors.bottomMargin: 16
-                text: root.editingUser
-                    ? "f1 session   tab password   f2 power   enter log in"
-                    : "f1 session   tab change user   f2 power   enter log in"
-                color: root.color("fgFaint")
-                font.family: "Inter"
-                font.pixelSize: 11
-            }
-
-            //  Hides the pointer over the greeter. Nothing here is
-            //  clickable, and a cursor sitting on a login screen just
-            //  invites you to look for something to click.
-            //
-            //  NoButton so it cannot swallow anything, and last so it is
-            //  on top and the shape actually applies.
             MouseArea {
                 anchors.fill: parent
-                acceptedButtons: Qt.NoButton
+                acceptedButtons: Qt.AllButtons
                 hoverEnabled: true
                 cursorShape: Qt.BlankCursor
+                onPressed: mouse => mouse.accepted = true
+                onWheel: wheel => wheel.accepted = true
             }
-
             Component.onCompleted: Qt.callLater(win.initialFocus)
         }
     }
