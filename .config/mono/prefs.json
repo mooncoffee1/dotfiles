@@ -5,5 +5,5 @@
   "fontSmall": 11,
   "barTop": true,
   "barShowMedia": true,
-  "centreCalendar": false
+  "centreCalendar": true
 }
