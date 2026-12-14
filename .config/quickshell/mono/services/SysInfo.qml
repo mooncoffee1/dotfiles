@@ -41,7 +41,6 @@ Singleton {
     readonly property int memUsedKb: Math.max(0, root.memTotalKb - root.memAvailableKb)
     readonly property real memRatio: root.memTotalKb > 0
         ? root.memUsedKb / root.memTotalKb : 0
-    readonly property int memPercent: Math.round(root.memRatio * 100)
 
     property real load1: 0
     property real load5: 0
@@ -67,17 +66,6 @@ Singleton {
         return (gb >= 10 ? Math.round(gb) : Math.round(gb * 10) / 10) + "G";
     }
 
-    readonly property string uptimeText: {
-        const s = root.uptimeSec;
-        if (s <= 0)
-            return "";
-        const d = Math.floor(s / 86400);
-        const h = Math.floor((s % 86400) / 3600);
-        const m = Math.floor((s % 3600) / 60);
-        if (d > 0)
-            return d + "d " + h + "h";
-        return h > 0 ? h + "h " + m + "m" : m + "m";
-    }
 
     function poll(): void {
         //  sysfs and procfs do not emit inotify, so watchChanges would never

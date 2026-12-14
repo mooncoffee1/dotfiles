@@ -75,7 +75,10 @@ Scope {
     Connections {
         target: Centre
 
-        function onRequested(card: string) {
+        //  No type annotation on the parameter: Qt refuses them in
+        //  signal handlers, and the refusal is silent - the connection
+        //  simply never forms and the bar click goes nowhere.
+        function onRequested(card) {
             root.open();
             if (card === "wifi")
                 netPanel.open();

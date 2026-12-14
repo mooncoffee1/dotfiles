@@ -82,7 +82,6 @@ Item {
     //  is arithmetic rather than measurement - but it has to live here,
     //  because only this file knows what those widths are.
     readonly property real barX: root.label === "" ? 0 : root.labelWidth + root.gap
-    readonly property real barWidth: (root.segments + 2) * cell.advanceWidth
 
     //  The value a click at `x` is asking for. The opening bracket is
     //  skipped: clicking it means zero, not "one segment in".

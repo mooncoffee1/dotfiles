@@ -26,6 +26,11 @@ Item {
     property string filter: ""
     property int index: 0
 
+    //  The device a click asked for, held until it is confirmed.
+    property var want: null
+    property string wantKind: "output"
+    property string note: ""
+
     visible: panel.shown
     z: 10
 
@@ -212,10 +217,57 @@ Item {
     }
 
     function makeDefault(e): void {
+        if (!e || !e.node)
+            return;
+        panel.note = "";
+        panel.want = e.node;
+        panel.wantKind = e.which;
         if (e.which === "output")
             Pipewire.preferredDefaultAudioSink = e.node;
         else
             Pipewire.preferredDefaultAudioSource = e.node;
+        confirm.restart();
+    }
+
+    //  Writing the preferred default is the clean way and usually the
+    //  only one needed - but it is a request, not a command, and when
+    //  session management owns the default it is quietly ignored. So the
+    //  switch is checked half a second later and, if it did not take,
+    //  made the way every pipewire install can be told to make it.
+    Timer {
+        id: confirm
+
+        interval: 500
+
+        onTriggered: {
+            if (!panel.want)
+                return;
+            const now = panel.wantKind === "output"
+                ? Pipewire.defaultAudioSink : Pipewire.defaultAudioSource;
+            if (now === panel.want) {
+                panel.want = null;
+                return;
+            }
+            const name = String(panel.want?.name ?? "").trim();
+            if (name === "") {
+                panel.note = "that device has no name to switch to";
+            } else {
+                Quickshell.execDetached(["pactl",
+                    panel.wantKind === "output" ? "set-default-sink" : "set-default-source",
+                    name]);
+                panel.note = "asked pactl to switch";
+                clearNote.restart();
+            }
+            panel.want = null;
+        }
+    }
+
+    Timer {
+        id: clearNote
+
+        interval: 2500
+
+        onTriggered: panel.note = ""
     }
 
     function isDefault(e): bool {
@@ -268,8 +320,9 @@ Item {
                 anchors.right: parent.right
                 anchors.rightMargin: 15
                 anchors.verticalCenter: parent.verticalCenter
-                text: panel.playback.length + panel.capture.length + " streaming"
-                color: Theme.fgFaint
+                text: panel.note !== "" ? panel.note
+                    : panel.playback.length + panel.capture.length + " streaming"
+                color: panel.note !== "" ? Theme.fgDim : Theme.fgFaint
                 font.pixelSize: Config.fontSmall
             }
         }

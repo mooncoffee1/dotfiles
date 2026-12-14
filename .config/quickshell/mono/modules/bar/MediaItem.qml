@@ -209,6 +209,8 @@ BarItem {
                 font.pixelSize: Config.fontSmall
             }
 
+            Rectangle { width: parent.width; height: 1; color: Theme.border }
+
             MonoText {
                 text: "click play/pause  ·  right-click next  ·  scroll track"
                 color: Theme.fgFaint

@@ -42,7 +42,6 @@ Singleton {
     readonly property bool isSaver: root.current === PowerProfile.PowerSaver
 
     readonly property string label: root.labelFor(root.current)
-    readonly property string shortLabel: root.shortLabelFor(root.current)
 
     function cycle(reverse: bool): void {
         if (!available) return;

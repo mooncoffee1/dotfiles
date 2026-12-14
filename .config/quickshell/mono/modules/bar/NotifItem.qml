@@ -103,8 +103,10 @@ BarItem {
                 visible: Notifs.hasHistory
             }
 
+            Rectangle { width: parent.width; height: 1; color: Theme.border }
+
             MonoText {
-                text: "click the centre  ·  right settings  ·  middle dnd"
+                text: "click the centre  ·  right do not disturb"
                 color: Theme.fgFaint
                 font.pixelSize: Config.fontSmall
             }

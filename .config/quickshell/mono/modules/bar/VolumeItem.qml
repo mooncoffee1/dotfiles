@@ -4,7 +4,6 @@
 //  the detail - no panel, nothing to click inside.
 
 import QtQuick
-import Quickshell.Services.Pipewire
 import qs.config
 import qs.components
 import qs.services
@@ -61,6 +60,8 @@ BarItem {
                 color: Theme.fgFaint
                 font.pixelSize: Config.fontSmall
             }
+
+            Rectangle { width: parent.width; height: 1; color: Theme.border }
 
             MonoText {
                 text: "click mute  ·  right mixer  ·  scroll level"

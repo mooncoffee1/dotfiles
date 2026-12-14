@@ -105,11 +105,6 @@ Singleton {
             root.start("");
     }
 
-    function reveal(): void {
-        if (root.lastFile === "")
-            return;
-        Quickshell.execDetached(["xdg-open", root.directory]);
-    }
 
     Timer {
         id: tick

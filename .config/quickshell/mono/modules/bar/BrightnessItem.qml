@@ -63,6 +63,8 @@ BarItem {
                 font.pixelSize: Config.fontSmall
             }
 
+            Rectangle { width: parent.width; height: 1; color: Theme.border }
+
             MonoText {
                 text: "click night light  ·  scroll level"
                 color: Theme.fgFaint
