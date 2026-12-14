@@ -166,11 +166,16 @@ hl.layer_rule({
 
 hl.layer_rule({
     name = "mono-color-picker",
-    match = { namespace = "mono-colorpicker" },
+    match = { namespace = "^mono-colorpicker$" },
     no_anim = false,
-    animation = "fade"
+    animation  = "slide top",
 })
 
+hl.layer_rule({
+    name = "hyprpicker",
+    match = { namespace = "^hyprpicker$" },
+    no_anim = true,
+})
 --------------------------------------------------------------- smart gaps --
 
 hl.workspace_rule({
