@@ -14,7 +14,6 @@ import qs.services
 BarItem {
     id: root
 
-    padding: 4
     visible: Profiles.available
 
     onClicked: Profiles.cycle(false)

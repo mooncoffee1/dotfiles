@@ -61,7 +61,7 @@ Singleton {
     readonly property bool kdeConnectShortcut: false
     readonly property int trayIconSize: 12
 
-    readonly property int trayPadding: 4
+    readonly property int trayPadding: root.barItemPadding
     //  The state the tray rests in: true for folded behind the chevron.
     readonly property bool trayCollapsed: true
     //  Fold back up on its own once the pointer leaves the group. Held off
@@ -70,14 +70,15 @@ Singleton {
     readonly property int trayCollapseDelay: 2500
     readonly property int barHeight: Prefs.int("barHeight", 28)
     readonly property int barPadding: 10
-    readonly property int barItemPadding: 7
+    readonly property int barItemPadding: 6
+    readonly property int barItemGap: 2
     //  true: bar at the top of the screen, false: at the bottom
     readonly property bool barTop: Prefs.bool("barTop", true)
     readonly property bool barSeparator: Prefs.bool("barSeparator", true)
     readonly property bool barShowTitle: Prefs.bool("barShowTitle", true)
     readonly property int barTitleWidth: Prefs.int("barTitleWidth", 420)
     //  Gap between workspaces, window title and media in the left section.
-    readonly property int barLeftSpacing: 8
+    readonly property int barLeftSpacing: root.barItemGap
     //  Show the application name instead of the window title. The full
     //  title moves to the hover popup. false restores the old behaviour.
     readonly property bool barTitleAppOnly: Prefs.bool("barTitleAppOnly", true)

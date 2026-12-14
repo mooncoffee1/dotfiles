@@ -13,7 +13,6 @@ import qs.services
 BarItem {
     id: root
 
-    padding: 4
 
     onClicked: Caffeine.toggle()
 

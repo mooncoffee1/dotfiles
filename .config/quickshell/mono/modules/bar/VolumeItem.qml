@@ -15,12 +15,9 @@ BarItem {
     onRightClicked: Centre.show("output")
     onScrolled: delta => Audio.addVolume(delta > 0 ? 0.02 : -0.02)
 
-    MonoText {
-        font.family: Config.fontMono
-        font.letterSpacing: 0
-        text: !Audio.ready || Audio.muted
-            ? Audio.sinkLabel.padEnd(3, " ") + "  --"
-            : Audio.sinkLabel.padEnd(3, " ") + " " + Config.fixedNumber(Math.round(Audio.volume * 100), 3)
+    BarLabel {
+        reserve: "VOL 100"
+        text: Audio.sinkLabel + " " + (!Audio.ready || Audio.muted ? "--" : String(Math.round(Audio.volume * 100)))
         color: Audio.muted ? Theme.fgFaint : Theme.fg
     }
 

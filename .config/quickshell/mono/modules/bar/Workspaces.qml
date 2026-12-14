@@ -17,7 +17,7 @@ Row {
     property string screenName: ""
 
     height: Config.barHeight
-    spacing: 2
+    spacing: Config.barItemGap
 
     readonly property var list: {
         const all = Hyprland.workspaces?.values ?? [];
@@ -44,7 +44,6 @@ Row {
 
             required property var modelData
 
-            padding: 8
             active: item.modelData?.focused ?? false
             readonly property bool needsAttention: !item.active && ((item.modelData?.urgent ?? false) || (Attention.pending[item.modelData?.id] ?? false))
 

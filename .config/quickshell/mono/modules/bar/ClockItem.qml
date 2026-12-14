@@ -11,7 +11,6 @@ import qs.components
 BarItem {
     id: root
 
-    padding: 10
 
     onClicked: Quickshell.execDetached(["wl-copy", "--", Qt.formatDateTime(clock.date, "yyyy-MM-dd HH:mm")])
 

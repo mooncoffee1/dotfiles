@@ -55,10 +55,9 @@ BarItem {
     //  arriving notification could.
 
 
-    MonoText {
-        font.family: Config.fontMono
-        font.letterSpacing: 0
-        text: "BAT " + (Battery.charging ? "+" : root.warning || Battery.critical ? "!" : " ") + Config.fixedNumber(Battery.percent, 3)
+    BarLabel {
+        reserve: "BAT +100"
+        text: "BAT " + (Battery.charging ? "+" : root.warning || Battery.critical ? "!" : "") + Battery.percent
         color: {
             //  Critical inverts the whole item, so the text takes the
             //  background colour to stay legible against it.

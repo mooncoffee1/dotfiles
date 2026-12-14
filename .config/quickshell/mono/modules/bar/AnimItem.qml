@@ -16,7 +16,6 @@ import qs.services
 BarItem {
     id: root
 
-    padding: 4
 
     //  Hidden in the good case. It sits in the left section after the
     //  media item, so appearing claims room the window title would

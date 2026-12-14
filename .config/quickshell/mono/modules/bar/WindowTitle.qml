@@ -85,7 +85,7 @@ BarItem {
     property int titleLimit: Config.barTitleWidth
 
     hoverEnabled: Config.barTitleAppOnly
-    padding: 4
+
 
     MonoText {
         text: root.label

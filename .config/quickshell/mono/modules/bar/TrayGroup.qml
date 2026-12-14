@@ -41,7 +41,7 @@ Row {
     }
 
     height: Config.barHeight
-    spacing: 2
+    spacing: Config.barItemGap
     visible: root.count > 0
 
     function toggle(): void {
@@ -82,7 +82,6 @@ Row {
     BarItem {
         id: chevron
 
-        padding: Config.trayPadding + 1
 
         onClicked: root.toggle()
 
@@ -124,7 +123,7 @@ Row {
             id: items
 
             height: Config.barHeight
-            spacing: 2
+            spacing: Config.barItemGap
 
             Repeater {
                 model: root.expanded ? SystemTray.items : null
@@ -134,7 +133,6 @@ Row {
 
                     required property var modelData
 
-                    padding: Config.trayPadding
                     property bool suppressTooltip: false
                     Component.onDestruction: if (trayMenu && trayMenu.anchorItem === item) trayMenu.close()
                     Connections {

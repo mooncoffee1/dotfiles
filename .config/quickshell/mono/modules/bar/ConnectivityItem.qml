@@ -13,7 +13,6 @@ import qs.services
 BarItem {
     id: root
 
-    padding: 4
 
     readonly property bool nmAvailable: Networking.backend === NetworkBackendType.NetworkManager
     readonly property var wifi: Array.from(Networking.devices?.values ?? []).find(d => d.type === DeviceType.Wifi) || null
@@ -76,10 +75,9 @@ BarItem {
     onClicked: Centre.show("wifi")
     onRightClicked: Centre.show("bluetooth")
 
-    MonoText {
-        font.family: Config.fontMono
-        font.letterSpacing: 0
-        text: root.connected ? "NET " : root.wifiOn || root.btOn ? "NET~" : "NET-"
+    BarLabel {
+        reserve: "NET~"
+        text: root.connected ? "NET" : root.wifiOn || root.btOn ? "NET~" : "NET-"
         color: root.connected || root.btOn ? Theme.fgDim : Theme.fgFaint
         font.pixelSize: Config.fontSmall
     }

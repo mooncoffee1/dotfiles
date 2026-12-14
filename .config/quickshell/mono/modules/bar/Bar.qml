@@ -116,7 +116,7 @@ PanelWindow {
         anchors.rightMargin: Config.barPadding - 4
         anchors.top: parent.top
         height: Config.barHeight
-        spacing: 2
+        spacing: Config.barItemGap
 
         TrayGroup {
             id: tray
